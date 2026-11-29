@@ -1,3 +1,3 @@
-Browncraft Alpha 2.6.5 — Corpse Looting & Croaks
+Browncraft Alpha 2.11.0 — The Missing Minute
 
-Run with a local HTTP server and open index.html. See ALPHA_2.6.5_NOTES.md for changes.
+Run `python3 launch.py`, or serve this folder with a local HTTP server and open `index.html`. See [the 2.11.0 release notes](ALPHA_2.11.0_NOTES.md).

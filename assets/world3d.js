@@ -1,17 +1,23 @@
-import {modelSpecies} from './species-preview.js?v=2.6.9';
-import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.6.9';
+import {modelSpecies} from './species-preview.js?v=2.11.0';
+import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.11.0';
 import { captureLevel, applyProject, loadProject } from './level-project.js';
-import { REALMS, realmInfo, normalizeProgress, realmChoices, canTraverse, realmUnlocked } from './pootal-progression.js?v=2.6.9';
+import { REALMS, realmInfo, normalizeProgress, realmChoices, canTraverse, realmUnlocked, pootalChoices, rollTraverse, guardianChance, fragmentsHeld, GUARDIAN_REALMS } from './pootal-progression.js?v=2.11.0';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { poseFrogRigIdle, poseFrogRigWalk, poseFrogRigBlock, poseFrogRigAttack, poseFrogRigCast, poseFrogRigFlask, poseFrogRigDodge, poseFrogRigHit, updateFrogRigSecondary, resetFrogRigPose } from './frog-rig.js?v=2.6.9';
+import { realmMethods } from './realm-build.js?v=2.11.0';
+import { knightMethods } from './knight-combat.js?v=2.11.0';
+import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=2.11.0';
+import { AUTO_ATTACK, KNIGHT_KIT } from './knight-talents.js?v=2.11.0';
+import { poseFrogRigIdle, poseFrogRigWalk, poseFrogRigLocomotion, poseFrogRigBlock, poseFrogRigAttack, poseFrogRigCast, poseFrogRigFlask, poseFrogRigDodge, poseFrogRigHit, updateFrogRigSecondary, resetFrogRigPose } from './frog-rig.js?v=2.11.0';
 
 const TILE = 2;
 const DEFAULT_COLS = 30, DEFAULT_ROWS = 53;
 const GROUND = 0, PATH = 1, WATER = 2, ROCK = 3;
 
-const ROAM_SPEED = 9, FIGHT_SPEED = 6.2, ENEMY_SPEED = 3.4;
+const ROAM_SPEED = 6.8, FIGHT_SPEED = 5.0, ENEMY_SPEED = 3.4;
+// Ground speed ramps instead of snapping, and the turn is eased, so the first and last steps read as steps.
+const MOVE_ACCEL = 30, MOVE_DECEL = 42, TURN_RATE = 13;
 const AGGRO = 9, LEASH = 26;
 
 const BOUGH_SWEEP = {
@@ -25,7 +31,10 @@ const BOUGH_SWEEP = {
 
 const ATT = {
   light: { cost: 15, hit: 0.17, end: 0.46, dmg: [8, 12], reach: 3.1, arc: 1.5, swing: 1 },
-  heavy: { cost: 32, hit: 0.46, end: 1.0, dmg: [19, 27], reach: 3.6, arc: 1.9, swing: 1.5 }
+  heavy: { cost: 32, hit: 0.46, end: 1.0, dmg: [19, 27], reach: 3.6, arc: 1.9, swing: 1.5 },
+  // 2.10.0: auto-attack swings on its own while locked on; Brown Strike is the Knight's Pressure release.
+  auto: { cost: 0, hit: 0.17, end: 0.46, dmg: AUTO_ATTACK.dmg, reach: AUTO_ATTACK.reach, arc: 1.6, swing: 1 },
+  strike: { cost: 0, hit: 0.4, end: 0.86, dmg: KNIGHT_KIT.strike.dmg, reach: KNIGHT_KIT.strike.reach, arc: 2.0, swing: 1.6 }
 };
 const SPELLS = {
   bolt: { key: 'bolt', name: 'Brown Bolt', cost: 22, cast: 0.5, dmg: [12, 17] },
@@ -49,7 +58,7 @@ const ZONES = {
     foes: [], hp: 0, safe: true, cols: 34, rows: 34
   },
   fords: {
-    id: 'fords', name: 'Weeping Fjarts', mood: 'dusk', mask: 'assets/map-fords-bf.png', surface: 'assets/ground-swamp.png',
+    procedural: true, id: 'fords', name: 'Weeping Fjarts', mood: 'dusk', mask: 'assets/map-fords-bf.png', surface: 'assets/ground-swamp.png',
     blurb: 'A willow-choked wetland where amber sap weeps from old trees and every crossing feels remembered.',
     foes: ['Ash Revenant', 'Mire Stalker', 'Bone Suppliant', 'Hollow Warden'],
     hp: 88, damage: [12,18], cols: 34, rows: 34
@@ -60,13 +69,13 @@ const ZONES = {
     foes: [], hp: 0, safe: true, cols: 34, rows: 34
   },
   steppe: {
-    id: 'steppe', name: 'Assfall Steppes', mood: 'overcast', mask: 'assets/map-steppe-bf.png', surface: 'assets/ground-steppe-authored.png',
+    procedural: true, id: 'steppe', name: 'Assfall Steppes', mood: 'overcast', mask: 'assets/map-steppe-bf.png', surface: 'assets/ground-steppe-authored.png',
     blurb: 'Terraced badlands of mineral pools and rising steam. The earth here exhales in slow, hot breaths.',
     foes: ['Cinder Warden', 'Pale Drifter', 'Kiln Thrall', 'Ash-Choked Knight'],
     hp: 110, damage: [15,21], cols: 34, rows: 34
   },
   ember: {
-    id: 'ember', name: 'Emberpood', mood: 'night', mask: 'assets/map-ember-bf.png', surface: 'assets/ground-ember-authored.png',
+    procedural: true, id: 'ember', name: 'Emberpood', mood: 'night', mask: 'assets/map-ember-bf.png', surface: 'assets/ground-ember-authored.png',
     blurb: 'Charred fungal wilds lit by volcanic glow. Huge ember-caps bloom where the ground split open.',
     foes: ['Smouldering Hound', 'Coalwright', 'Root Suppliant', 'The Long Ember'],
     hp: 128, damage: [18,25], cols: 34, rows: 34
@@ -96,12 +105,12 @@ class World3D extends HTMLElement {
     this.state = {
       mode: 'roam', hp: 100, hpMax: 100, stam: 100, stamMax: 100, focus: 60, focusMax: 60,
       target: null, enemies: 0, nearby: 0, blocking: false, flash: 0,
-      flasks: FLASK.max, flasksMax: FLASK.max, spell: 'charge', shield: 0, paused: false,
+      flasks: FLASK.max + (this.flaskBonus || 0), flasksMax: FLASK.max + (this.flaskBonus || 0), spell: 'charge', shield: 0, paused: false,
       zone: 'hearth', zoneName: ZONES.hearth.name, loading: null, level: 1, xp: 0, xpNext: XP_BASE,
       growthFocus: 'vitality', vitality: this.profile.vitality || 2, might: this.profile.might || 2, arcana: this.profile.arcana || 2, endurance: this.profile.endurance || 2,
       characterName: this.profile.name || 'The Wanderer', discipline: this.profile.discipline || 'knight',
       attackPower: 1, magicPower: 1, bossDefeated: false, bossBattle: false, bossHud: null, slowed: false, objective: 'Enter the Weeping Fjarts and survive your first hunt.',
-      bossKills: {}, pootalKeys: {}, pootalDialog: null, bossDialog: null, interact: null,
+      bossKills: {}, pootalKeys: {}, story: normalizeStory(null), brownPity: 0, talentRanks: {}, talentPoints: 0, pressure: 0, kit: [], autoAttack: false, pootalDialog: null, bossDialog: null, interact: null,
       log: `You wake at A'jol, ${this.profile.name || 'wanderer'}. Where all life begins — or began.`
     };
     this.move = { x: 0, y: 0 };
@@ -114,7 +123,9 @@ class World3D extends HTMLElement {
     this.levelPreview = new URLSearchParams(globalThis.location?.search || "").has('levelPreview');
     if (!this.editorMode && !this.levelPreview) this.loadProgress();
     if (this.levelPreview) { this.zone=ZONES[new URLSearchParams(globalThis.location?.search || "").get('previewRealm')]||ZONES.hearth; this.state.pootalKeys={fords:true,steppe:true,ember:true}; }
+    if (!this.editorMode && !this.levelPreview) this.loadTalents(this._savedTalents);
     this.applyDerivedStats(true);
+    this.syncKit();
     if (this.state.discipline === 'knight') { if (!KNIGHT_SKILLS.includes(this.state.spell)) this.state.spell = 'charge'; }
     else if (!SPELL_ORDER.includes(this.state.spell)) this.state.spell='bolt';
     this.init();
@@ -478,6 +489,8 @@ class World3D extends HTMLElement {
   walkable(x, y) {
     if (Number.isInteger(x) && Number.isInteger(y) && x > 0 && y > 0 && x < this.cols-1 && y < this.rows-1 && this.levelCollision?.has(`${x},${y}`)) return !this.levelCollision.get(`${x},${y}`);
     if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return false;
+    // Procedural passages carry authored collision: water and stone both block.
+    if (this.realm) return x >= 1 && y >= 1 && x < this.cols - 1 && y < this.rows - 1 && !this.realmBlocked(x, y);
     // The adventure-realm masks are legacy concept paintings, not authored
     // collision maps. Keep a one-tile perimeter so the player cannot reach
     // the map edge, but do not let dark painted pixels create invisible walls.
@@ -588,6 +601,7 @@ class World3D extends HTMLElement {
       p.setY(i, this.hAt(g.x, g.y));
     }
     geo.computeVertexNormals();
+    if (this.realm) this.paintRealmTerrain(geo);
 
     const tex = surfaceTex.clone();
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -601,6 +615,7 @@ class World3D extends HTMLElement {
       map: tex,
       roughness: this.zone.id === 'ember' ? 0.92 : 0.97,
       metalness: 0.03,
+      vertexColors: !!this.realm,
       color: this.zone.id === 'ember' ? 0xf4e4d8 : this.zone.id === 'steppe' ? 0xf4ecd7 : 0xffffff
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -1262,23 +1277,10 @@ class World3D extends HTMLElement {
     return group;
   }
 
-  buildPootal(fx=.5,fy=.86) {
-    const pPos=this.nearestWalkable(Math.round(this.cols*fx),Math.round(this.rows*fy)) || this.spawn;
-    const portalGroup = new THREE.Group();
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x595349, roughness: 0.95, flatShading: true });
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.55, 12, 32), ringMat); arch.position.y = 3.0; arch.castShadow = true; portalGroup.add(arch);
-    for (let i=0;i<8;i++) { const rune = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.32,0.16), new THREE.MeshStandardMaterial({ color: 0x7a7468, emissive: 0x6cc4ff, emissiveIntensity: 0.28, roughness: 0.7 })); const a = i/8*Math.PI*2; rune.position.set(Math.cos(a)*2.55,3.0+Math.sin(a)*2.55,0); rune.lookAt(new THREE.Vector3(0,3,0)); portalGroup.add(rune); }
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(2.05, 40), new THREE.MeshStandardMaterial({ color: 0x4c7481, emissive: 0x7bcff6, emissiveIntensity: 1.6, transparent: true, opacity: 0.92, side: THREE.DoubleSide })); disc.position.y = 3.0; portalGroup.add(disc);
-    const inner = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.96, 32), new THREE.MeshStandardMaterial({ color: 0xc9dce8, emissive: 0x8edcff, emissiveIntensity: 0.65, side: THREE.DoubleSide })); inner.rotation.x = 0; inner.position.y = 3.0; portalGroup.add(inner);
-    const portalLight = new THREE.PointLight(0x92d9ff, 3.4, 16); portalLight.position.set(0, 3.0, 0); portalGroup.add(portalLight);
-    [-2.6, 2.6].forEach(dx => {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 6.0, 8), ringMat); pillar.position.set(dx, 3.0, 0); pillar.castShadow = true; portalGroup.add(pillar);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.86,0.3,0.86), ringMat); cap.position.set(dx,6.05,0); portalGroup.add(cap);
-    });
+  buildPootal(fx=.5,fy=.86,tile=null) {
+    const pPos=tile || this.nearestWalkable(Math.round(this.cols*fx),Math.round(this.rows*fy)) || this.spawn;
+    const portalGroup = this.buildRunePootal();
     portalGroup.position.copy(this.worldPos(pPos.x, pPos.y));
-    portalGroup.userData.isPootal = true;
-    portalGroup.userData.disc = disc;
-    portalGroup.userData.inner = inner;
     this.zoneGroup.add(portalGroup);
     this.hearthPortal = portalGroup;
     this.pootalTile=pPos;
@@ -1290,7 +1292,9 @@ class World3D extends HTMLElement {
 
   applyDerivedStats(refill = false) {
     const s = this.state;
-    const g=this.characterItemStats||{},legacy=this.characterLegacyBonuses||{};
+    const g=this.characterItemStats||{},base=this.characterLegacyBonuses||{};
+    // 2.10.0: talent attribute ranks stack with gear.
+    const legacy={vitality:(base.vitality||0)+this.talentAttr('vitality'),might:(base.might||0)+this.talentAttr('might'),arcana:(base.arcana||0)+this.talentAttr('arcana'),endurance:(base.endurance||0)+this.talentAttr('endurance')};
     const hp = Math.max(1,75 + (s.vitality+(legacy.vitality||0) - 1) * 12 + (s.level - 1) * 3+(g.HP||0));
     const stam = Math.max(1,60 + (s.endurance+(legacy.endurance||0) - 1) * 10 + (s.level - 1) * 2+(g.STA||0));
     const focus = Math.max(1,60 + (s.arcana+(legacy.arcana||0) - 1) * 14 + (s.level - 1) * 2+(g.BRC||0));
@@ -1340,7 +1344,7 @@ class World3D extends HTMLElement {
     if (this.editorMode || this.levelPreview) return;
     try {
       const s = this.state;
-      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, zone:s.zone, ...overrides }));
+      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
     } catch (_) {}
   }
 
@@ -1352,17 +1356,44 @@ class World3D extends HTMLElement {
       if (GROWTH.includes(d.growthFocus)) this.state.growthFocus = d.growthFocus;
       Object.assign(this.state,normalizeProgress(d));
       this.state.bossDefeated = !!this.state.bossKills.fords;
-      if(ZONES[d.zone]&&realmUnlocked(d.zone,this.state.pootalKeys)){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
+      this.state.brownPity=Math.max(0,Math.min(10,Number(d.brownPity)||0));
+      this.state.story=normalizeStory(d.story);
+      this._savedTalents={talentRanks:d.talentRanks||{}};
+      // Passages are never kept: a reload inside one wakes in A’jol.
+      if(ZONES[d.zone]&&!ZONES[d.zone].procedural&&realmUnlocked(d.zone,this.state.pootalKeys)){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
     } catch (_) {}
   }
 
   tradeWithMerchant() {
-    if (this.state.flasks >= this.state.flasksMax) { this.say('"Full up already," the merchant grunts. "Come back thirsty."'); return; }
-    this.state.flasks = this.state.flasksMax;
-    this.popup('restocked', '#f0d9a8', this.playerObj.position);
-    this.say('The merchant tops off your flasks for a coin you don\u2019t remember paying.');
+    if (this.state.flasks < this.state.flasksMax) { this.state.flasks = this.state.flasksMax; this.popup('restocked', '#f0d9a8', this.playerObj.position); }
+    this.dispatchEvent(new CustomEvent('merchant-open', { detail: { visit: this.zoneVisit || 0 } }));
     this.emit();
   }
+
+  // 2.8.1 trader goods. One effect per slot: food never stacks with food, each tonic with itself.
+  // heal: {pct, secs} total share of max HP over secs · focus: share of Brown restored now · atk/def: multiplier for secs.
+  useConsumable(use, name) {
+    if (!use || this.state.mode === 'dead') return false;
+    const s = this.state; this.buffs ||= {};
+    if (use.heal) { const slot = use.slot || 'food'; this.buffs[slot] = { kind: 'heal', perSec: s.hpMax * use.heal.pct / use.heal.secs, t: use.heal.secs, total: use.heal.secs, name }; }
+    if (use.hp) s.hp = Math.min(s.hpMax, s.hp + use.hp);
+    if (use.stam) s.stam = Math.min(s.stamMax, s.stam + use.stam);
+    if (use.focus) s.focus = Math.min(s.focusMax, s.focus + (use.focus <= 1 ? s.focusMax * use.focus : use.focus));
+    if (use.atk) this.buffs.atk = { kind: 'atk', mul: use.atk, t: use.secs, total: use.secs, name };
+    if (use.def) this.buffs.def = { kind: 'def', mul: use.def, t: use.secs, total: use.secs, name };
+    this.popup(name, '#e8cf8a', this.playerObj.position); this.publishBuffs(); this.emit(); return true;
+  }
+  buffMul(kind) { const b = this.buffs?.[kind]; return b && b.t > 0 ? b.mul : 1; }
+  tickBuffs(dt) {
+    if (!this.buffs) return; let changed = false;
+    for (const [k, b] of Object.entries(this.buffs)) {
+      if (b.kind === 'heal' && this.state.mode !== 'dead') this.state.hp = Math.min(this.state.hpMax, this.state.hp + b.perSec * Math.min(dt, b.t));
+      b.t -= dt; if (b.t <= 0) { delete this.buffs[k]; changed = true; }
+    }
+    this._buffPub = (this._buffPub || 0) + dt; if (changed || this._buffPub > 0.5) { this._buffPub = 0; this.publishBuffs(); }
+  }
+  publishBuffs() { this.state.buffs = Object.entries(this.buffs || {}).map(([slot, b]) => ({ slot, kind: b.kind, name: b.name, left: Math.max(0, Math.ceil(b.t)), frac: Math.max(0, b.t / b.total) })); }
+  setFlaskBonus(n = 0) { this.flaskBonus = Math.max(0, n | 0); if (!this.state) return; const max = FLASK.max + Math.max(0, n | 0); const gain = max - this.state.flasksMax; this.state.flasksMax = max; this.state.flasks = Math.max(0, Math.min(max, this.state.flasks + Math.max(0, gain))); this.emit(); }
 
   restAtTent() {
     this.rest();
@@ -1380,6 +1411,7 @@ class World3D extends HTMLElement {
     disc.material.emissive.setHex(0xb87b39);disc.material.emissiveIntensity=active?1.3:.06;
     inner.material.color.setHex(0xcaa66b);inner.material.emissive.setHex(0xb47b3f);inner.material.emissiveIntensity=active?.7:.06;
     this.hearthPortal.traverse(o=>{if(o.isPointLight){o.color.setHex(0xd4a366);o.intensity=active?2.8:.15;}});
+    if(this.hearthPortal.userData.runes)this.hearthPortal.userData.runes.emissiveIntensity=active?1.2:.08;
   }
 
   atPootal(){return this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<8.0;}
@@ -1393,8 +1425,11 @@ class World3D extends HTMLElement {
   }
   openPootal(){
     if(!this.atPootal()||this.paused||this._travelling||this.state.mode!=='roam'||this.act_||this.dodging)return;
-    const message=this.zone.id==='hearth'?'Choose a realm. The Brown remembers every passage.':this.zone.id==='stillwater'?'The Bayou Bazaar welcomes all who pass through. Return to A’jol whenever you wish.':`Return to A’jol at any time. Defeat ${realmInfo(this.zone.id).boss} to recover its sigil and unlock the next passage.`;
-    this.state.pootalDialog={from:this.zone.id,title:'Traverse the Brown',message,choices:realmChoices(this.zone.id,this.state.pootalKeys)};
+    const from=this.zone.id;
+    const message=from==='hearth'?'The Brown decides where you land. Only A’jol and the Bayou Bazaar can be chosen. Attune with a shard or Lodestone to draw a Guardian near.'
+      :from==='stillwater'?'The Bayou Bazaar welcomes all who pass through. Return to A’jol whenever you wish.'
+      :this.realm?.guardian&&!this.guardianDown?`Return to A’jol at any time. ${realmInfo(from).boss} still holds this domain.`:'Return to A’jol at any time. This passage will never open the same way again.';
+    this.state.pootalDialog={from,title:'Traverse the Brown',message,choices:pootalChoices(from),pity:this.state.brownPity||0,fragments:fragmentsHeld(this.state.pootalKeys)};
     this.setPaused(true);
   }
   closePootal(){if(this._travelling)return;this.state.pootalDialog=null;this.setPaused(false);}
@@ -1404,10 +1439,11 @@ class World3D extends HTMLElement {
     const info=realmInfo(id);if(!info)return false;
     this.state.pootalKeys[id]=true;
     this.refreshPootal();this.saveProgress();
-    const next=REALMS[REALMS.findIndex(r=>r.id===id)+1];
-    this.state.objective=next?`Return to A’jol through the awakened Pootal. ${next.name} is now unlocked.`:'All three sigils are yours. Return to A’jol through the awakened Pootal.';
+    const held=fragmentsHeld(this.state.pootalKeys);
+    this.state.objective=held>=3?'All three Fragments are yours. Return to A’jol. Something waits beyond the fourth symbol.':'Return to A’jol through the awakened Pootal. The Brown runs deeper with every Fragment.';
     this.popup(`${info.key} claimed`, '#d7a55b', this.playerObj.position);
-    this.state.log=`${info.boss} falls. The ${info.key} awakens this Pootal${next?` and unlocks ${next.name} from A’jol`:''}.`;
+    this.state.log=`${info.boss} falls. The ${info.key} is yours (${held} of 3). Every passage now runs deeper.`;
+    this.storyEvidence('fragment');
     this.emit();return true;
   }
 
@@ -1456,12 +1492,13 @@ class World3D extends HTMLElement {
     rig.userData.syncGear?.(this.characterGear);rig.userData.visualRoot=rig;return rig;
   }
 
-  buildEnemyFigure(bodyColor, cloakColor, ringColor, eye, bladeColor){
+  buildEnemyFigure(bodyColor, cloakColor, ringColor, eye, bladeColor, look=null){
     const g=new THREE.Group();
-    const cardboard=new THREE.MeshStandardMaterial({color:0xc6a171,roughness:.95,flatShading:true});
-    const trim=new THREE.MeshStandardMaterial({color:0x6e4c36,roughness:.92,flatShading:true});
-    const spectral=new THREE.MeshStandardMaterial({color:0xa7efff,emissive:0x7be5ff,emissiveIntensity:1.15,transparent:true,opacity:.78});
-    const capeMat=new THREE.MeshStandardMaterial({color:0x6b2730,roughness:1,side:THREE.DoubleSide});
+    // Procedural realms dress the same cardboard revenant in their own colours; elites burn brighter.
+    const cardboard=new THREE.MeshStandardMaterial({color:look?.cardboard??0xc6a171,roughness:.95,flatShading:true});
+    const trim=new THREE.MeshStandardMaterial({color:look?.trim??0x6e4c36,roughness:.92,flatShading:true});
+    const spectral=new THREE.MeshStandardMaterial({color:look?.glow??0xa7efff,emissive:look?.glow??0x7be5ff,emissiveIntensity:look?.elite?1.9:1.15,transparent:true,opacity:.78});
+    const capeMat=new THREE.MeshStandardMaterial({color:look?.elite?0x8a6a1e:look?.cape??0x6b2730,roughness:1,side:THREE.DoubleSide});
     const core=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),spectral); core.scale.set(1.0,1.55,1.0); core.position.set(0,1.0,0); g.add(core);
     const helm = new THREE.Mesh(new THREE.BoxGeometry(.62,.72,.5), cardboard); helm.position.set(0,2.0,0); helm.castShadow=true; g.add(helm);
     const helmTop = new THREE.Mesh(new THREE.BoxGeometry(.32,.2,.36), cardboard); helmTop.position.set(0,2.45,-0.02); helmTop.rotation.z = -0.1; helmTop.castShadow=true; g.add(helmTop);
@@ -1484,6 +1521,7 @@ class World3D extends HTMLElement {
   }
 
   async buildActors(fromDir) {
+    if (this.realm) return this.buildRealmActors(fromDir);
     let best = null, bd = 1e9;
     let tx = this.cols * 0.6, ty = this.rows * 0.52;
     if (fromDir === 'north') { tx = this.cols * 0.5; ty = 4; }
@@ -1561,14 +1599,22 @@ class World3D extends HTMLElement {
     this.zoneGroup = new THREE.Group();
     this.zoneGroup.name = 'zone-' + zone.id;
     this.scene.add(this.zoneGroup);
+    this.realm = null; this.realmHazards = []; this.realmBursts = []; this.realmCaches = []; this.realmSeep = null; this.realmRunes = null; this.ajolFalls = null; this.ajolLanterns = null;
+    this.locoSpeed = 0; this.locoPhase = 0;
+    // Guardian realms are laid out afresh on every traverse. The Realm Workshop keeps the authored 2.6 scenes.
+    const procedural = !!zone.procedural && !this.editorMode && !this.levelPreview;
 
     const loader = new THREE.TextureLoader();
-    const maskTex = await loader.loadAsync(zone.mask || zone.map);
-    maskTex.colorSpace = THREE.SRGBColorSpace;
-    maskTex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    this._tex = maskTex;
-
-    this.buildGrid(maskTex.image);
+    if (procedural) {
+      this.beginRealm(zone);
+      this._tex = null;
+    } else {
+      const maskTex = await loader.loadAsync(zone.mask || zone.map);
+      maskTex.colorSpace = THREE.SRGBColorSpace;
+      maskTex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      this._tex = maskTex;
+      this.buildGrid(maskTex.image);
+    }
     if (zone.id === 'hearth') {
       // Keep the collision mask independent from the authored A'jol ground art.
       const color = await loader.loadAsync(zone.surface || zone.mask || zone.map);
@@ -1582,11 +1628,13 @@ class World3D extends HTMLElement {
     if (zone.id === 'stillwater') this.buildStillwaterWater();
     else this.buildWater();
     this.buildRealmHorizon();
-    this.buildProps();
+    if (procedural) this.buildRealmScenery(); else this.buildProps();
     if(zone.id==='stillwater')this.buildStillwaterPier();
     await this.buildActors(fromDir);
+    this.zoneVisit=(this.zoneVisit||0)+1;this.guardianDown=false;
     this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.state.interact=null;
-    if (zone.id === 'hearth') this.buildHearthFeatures();else if(zone.id==='stillwater')this.buildPootal(.23,.73);else this.buildPootal();
+    if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater')this.buildPootal(.23,.73);else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();}else this.buildPootal();
+    if (procedural) this.buildRealmMinimap(); else this.removeRealmMinimap();
     // Leave character shadows intact, but exclude all static props and portal
     // details from the expensive second (shadow-map) render pass.
     const actorRoots=new Set([this.playerObj,...this.enemies.map(e=>e.obj)]);
@@ -1606,7 +1654,8 @@ class World3D extends HTMLElement {
       const fillC = new THREE.PointLight(0x8f6b78, 0.7, 40, 2); fillC.position.set(0, 10, 0); this.zoneGroup.add(fillC);
     }
     this.state.zone = zone.id;
-    this.state.zoneName = zone.name;
+    this.state.zoneName = this.realm?.blend ? `${zone.name} · ${ZONES[this.realm.blend]?.name||''} verge` : zone.name;
+    this.state.passage = this.realm ? { id: this.realm.passage, movement: this.realm.movement.name, omen: this.realm.movement.omen, blurb: this.realm.blurb, cleared: this.realm.cleared, guardian: this.realm.guardian, blend: this.realm.blend } : null;
     if (zone.id === 'hearth') {
       this.state.hp=this.state.hpMax; this.state.stam=this.state.stamMax; this.state.focus=this.state.focusMax;
       this.state.flasks=this.state.flasksMax; this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
@@ -1619,28 +1668,43 @@ class World3D extends HTMLElement {
     this.state.mode = 'roam';
     this.state.bossBattle = false;
     this.state.target = null;
-    captureLevel(this);
-    await applyProject(this, this.levelProject);
+    if (procedural) this.levelEntries = [];
+    else { captureLevel(this); await applyProject(this, this.levelProject); }
     if (fromDir === 'pootal') {const tile=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+2)||this.pootalTile;this.spawn=tile;this.playerObj.position.copy(this.worldPos(tile.x,tile.y));}
+    this.storyAfterZone(zone);
     this.recenter();
     this.emit();
     this.dispatchEvent(new CustomEvent("leveleditorready"));
   }
 
-  async traversePootal(next){
-    if(!this.state.pootalDialog||!this.atPootal()||this._travelling||this.state.mode!=='roam'||!canTraverse(this.zone.id,next,this.state.pootalKeys))return;
+  // 2.9.0: from A’jol the Brown chooses. attune = {kind:'shard'|'lodestone', realm} or null; the app has already taken the item from the bag.
+  async traverseBrown(attune=null){
+    if(!this.state.pootalDialog||this.zone.id!=='hearth'||!this.atPootal()||this._travelling||this.state.mode!=='roam')return null;
+    const roll=rollTraverse({attune,pity:this.state.brownPity||0});
+    this.state.brownPity=roll.pity;
+    this._realmOpts={guardian:roll.guardian,blend:roll.blend,fragments:fragmentsHeld(this.state.pootalKeys)};
+    this.lastTraverse={...roll,attune};
+    await this.traversePootal(roll.realm,{brown:true});
+    return roll;
+  }
+  async traversePootal(next,opts={}){
+    if(!this.state.pootalDialog||!this.atPootal()||this._travelling||this.state.mode!=='roam'||(!opts.brown&&!canTraverse(this.zone.id,next,this.state.pootalKeys)))return;
     const previous=this.zone,zone=ZONES[next];this._travelling=true;
-    this.state.pootalDialog=null;this.state.loading={name:zone.name,blurb:zone.blurb,from:previous.name};this.setPaused(true);
+    // A direct jump into a Guardian realm (tests, Realm Workshop links) keeps the older rules: Guardian unless slain.
+    if(!opts.brown)this._realmOpts=zone.procedural?{guardian:!this.state.bossKills[next]}:null;
+    this.state.pootalDialog=null;this.state.loading={name:zone.name,blurb:zone.blurb,from:previous.name,procedural:!!zone.procedural};this.setPaused(true);
     try{
       await this.buildZone(zone,'pootal');
-      this.state.log=zone.blurb;
-      this.state.objective=next==='hearth'?'Approach or select the Pootal to choose your next realm.':next==='stillwater'?'Explore the Bayou Bazaar. The Pootal returns to A’jol.':`Defeat ${realmInfo(next).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
+      const r=this.realm;
+      this.state.log=r?`${r.movement.omen} ${r.guardian?`${realmInfo(next).boss} stirs at the far end.`:'No Guardian answers here. Its ring holds a hoard instead.'}`:zone.blurb;
+      this.state.objective=next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Explore the Bayou Bazaar. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
+      this.storyObjective();
       this.saveProgress();
     }catch(error){
       console.error('Pootal travel failed',error);
       try{await this.buildZone(previous,'pootal');}catch(recovery){console.error('Pootal recovery failed',recovery);}
-      this.state.log='The passage faltered. Please retry; your sigils are safe.';
-    }finally{this.state.loading=null;this._travelling=false;this.setPaused(false);}
+      this.state.log='The passage faltered. Please retry; your Fragments are safe.';
+    }finally{this._realmOpts=null;this.state.loading=null;this._travelling=false;this.setPaused(false);}
   }
 
   nearestWalkable(x, y) {
@@ -1711,6 +1775,8 @@ class World3D extends HTMLElement {
     foe.engaged = true;
     foe.ai = 'chase';
     foe.at = 0;
+    // A pack fights together: the rest of it comes when one is roused.
+    if (foe.pack != null) for (const mate of this.enemies) if (mate !== foe && mate.pack === foe.pack && mate.hp > 0 && !mate.engaged && !mate.boss) { mate.engaged = true; mate.ai = 'chase'; mate.at = 0; mate.cool = 0; }
     if (foe.boss && !this.state.bossBattle) this.state.bossBattle = true;
     if (this.state.mode !== 'fight') {
       this.state.mode = 'fight';
@@ -1761,11 +1827,12 @@ class World3D extends HTMLElement {
       ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
       ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
       ray.setFromCamera(ndc, this.camera);
-      const candidates = [...(this.hearthPortal?[this.hearthPortal]:[]), ...(this.enemies?.filter(e => e.hp > 0 || (e.lootable && !e.looted)).map(e => e.obj) || [])];
+      const candidates = [...(this.hearthPortal?[this.hearthPortal]:[]), ...(this.enemies?.filter(e => e.hp > 0 || (e.lootable && !e.looted)).map(e => e.obj) || []), ...(this.realmCaches||[]).filter(c=>!c.opened).map(c=>c.obj)];
       const hits = ray.intersectObjects(candidates, true);
       if (!hits.length) { this.clearTarget(); return; }
       let hitObj=hits[0].object;
       if(this.useClickedPootal(hitObj))return;
+      for(let node=hitObj;node;node=node.parent){const cache=this.realmCaches?.find(c=>c.obj===node);if(cache){if(this.state.mode==='fight')this.say('Not while something is still swinging at you.');else this.searchCache(cache);return;}}
       let obj = hitObj, foe = null;
       while (obj && !foe) { foe = this.enemies.find(e => e.obj === obj) || null; obj = obj.parent; }
       if (foe && foe.hp <= 0 && foe.lootable && !foe.looted) { if (this.playerObj.position.distanceTo(foe.obj.position) > 7) { this.say('Move closer to search the remains.'); return; } this.dispatchEvent(new CustomEvent('corpse-loot',{detail:{enemyId:foe.lootId,name:foe.name,boss:!!foe.boss}})); return; }
@@ -1858,10 +1925,10 @@ class World3D extends HTMLElement {
   hurtPlayer(dmg, from) {
     if (this.dodging && this.dodging.t < 0.3) { this.popup('miss', '#e7e0d0', this.playerObj.position); return; }
     if(Math.random()<Math.max(0,Math.min(.75,(this.characterItemStats?.EVA||0)/100))){this.popup('evade','#e7e0d0',this.playerObj.position);return;}
-    let taken = dmg;
+    let taken = Math.max(1, Math.round(dmg / this.buffMul('def')));
     if (this.blocking) {
       taken = Math.max(1, Math.round(dmg * 0.25));
-      this.state.stam = Math.max(0, this.state.stam - 26);
+      this.state.stam = Math.max(0, this.state.stam - this.blockCost(26));
       this.stamHold = 0.7;
       if (this.state.stam === 0) {
         this.stagger = 0.9;
@@ -1871,12 +1938,14 @@ class World3D extends HTMLElement {
       }
     }
     taken=Math.max(1,taken-(this.characterItemStats?.DEF||0));
+    taken=this.talentTaken(taken);
     if (this.state.shield > 0) {
       const absorbed=Math.min(this.state.shield, Math.ceil(taken*0.65));
-      this.state.shield-=absorbed; taken-=absorbed;
+      this.state.shield-=absorbed; taken-=absorbed; this.shieldAbsorbed=(this.shieldAbsorbed||0)+absorbed;
       this.popup(`shield ${absorbed}`, '#cfa974', this.playerObj.position);
     }
     if(this.state.shield<=0 && this.shieldVisual)this.shieldVisual.visible=false;
+    if (this.state.hp - taken <= 0 && this.tryEndure()) taken = 0;
     this.state.hp = Math.max(0, this.state.hp - taken);
     this.state.flash = (this.state.flash || 0) + 1;
     this.playerHitT = 0.22;
@@ -1925,40 +1994,53 @@ class World3D extends HTMLElement {
   hurtFoe(foe, dmg, label, magic=false) {
     if(foe.hp<=0)return;
     dmg=Math.max(1,dmg+(this.characterItemStats?.[magic?'BRC':'ATK']||0));
+    dmg=this.talentDmg(foe,dmg);
     if(Math.random()<Math.max(0,Math.min(1,(this.characterItemStats?.CRIT||0)/100)))dmg=Math.round(dmg*1.5);
     foe.hp = Math.max(0, foe.hp - dmg);
     foe.flash = 0.3;
-    foe.staggerT = 0.24;
+    foe.staggerT = foe.affix === 'burdened' ? 0 : 0.24;
     this.hitStop = Math.max(this.hitStop || 0, 0.045);
     this.cameraKick = Math.max(this.cameraKick || 0, 0.16);
     this.popup(String(dmg), label || '#f0d9a8', foe.obj.position);
-    this.slide(foe.obj, new THREE.Vector3().subVectors(foe.obj.position, this.playerObj.position).setY(0).normalize(), 0.35);
+    if (foe.affix !== 'burdened') this.slide(foe.obj, new THREE.Vector3().subVectors(foe.obj.position, this.playerObj.position).setY(0).normalize(), 0.35);
+    if (foe.hp === 0 && foe.affix === 'returned' && !foe.hasReturned) {
+      // Return, too early: it gets back up once.
+      foe.hasReturned = true; foe.hp = Math.max(1, Math.round(foe.hpMax * 0.4)); foe.stunT = 1.5; foe.ai = 'chase'; foe.at = 0;
+      this.clearEnemyAttack(foe);
+      this.popup('RETURNS', '#9fe8d0', foe.obj.position);
+      this.state.log = `${foe.name} is returned before its time. Put it down again.`;
+      this.mark();
+      return;
+    }
     if (foe.hp === 0) {
       this.clearEnemyAttack(foe);
+      if (foe.affix === 'venting' && this.realm) this.spawnRealmBurst(foe.obj.position, 3.4, Math.round((foe.damage?.[1] || 20) * 0.9), `${foe.name}'s last venting`);
       foe.deathT = 0;
       foe.lootable = true;
       foe.looted = false;
       foe.lootId = `${this.zone.id}-${this.enemies.indexOf(foe)}-${Date.now()}`;
-      this.dispatchEvent(new CustomEvent('corpse-created',{detail:{enemyId:foe.lootId,name:foe.name,boss:!!foe.boss,zone:this.zone.id}}));
+      this.dispatchEvent(new CustomEvent('corpse-created',{detail:{enemyId:foe.lootId,name:foe.name,boss:!!foe.boss,zone:this.zone.id,resin:foe.homeRealm||this.zone.id,elite:!!foe.elite,depth:foe.depth||0,movement:this.realm?.movement.id||null}}));
       foe.engaged = false;
       this.state.enemies = this.enemies.filter(e => e.hp > 0).length;
       if (foe.boss) {
+        const firstKill=!this.state.pootalKeys[this.zone.id];this.guardianDown=true;
         this.state.bossKills[this.zone.id]=true;
         this.state.bossDefeated=!!this.state.bossKills.fords;
         this.awakenRealmPootal(this.zone.id);
-        const next=REALMS[REALMS.findIndex(r=>r.id===this.zone.id)+1];
-        this.dispatchEvent(new CustomEvent('guardian-slay',{detail:{name:foe.name,access:next?next.name:'the awakened Pootal'}}));
+        if(!firstKill)this.state.log=`${foe.name} falls again. You already hold its Fragment, but its hoard is yours.`;
+        this.dispatchEvent(new CustomEvent('guardian-slay',{detail:{name:foe.name,access:'the awakened Pootal',firstKill}}));
         this.state.bossBattle = false;
       }
       this.awardXP(foe.xp || 25, `${foe.name} falls`);
       if(foe.boss){this.state.objective='Return to A’jol through the awakened Pootal.';this.saveProgress();}
       if (this.lockOn === foe) this.clearTarget();
-      if (!this.foes().length) { this.disengage(foe.boss ? `${foe.name} collapses. The ${realmInfo(this.zone.id).key} is yours; the Pootal awakens.` : `${foe.name} falls apart into ash. The Weeping Fjarts fall quiet.`); return; }
+      if (!this.foes().length) { this.disengage(foe.boss ? `${foe.name} collapses. The ${realmInfo(this.zone.id).key} is yours; the Pootal awakens.` : `${foe.name} falls apart into ash. ${this.zone.name} falls quiet.`); return; }
     }
     this.mark();
   }
 
   markCorpseLooted(id) {
+    if(this.closeCache(id))return;
     const foe=this.enemies.find(e=>e.lootId===id);
     if(!foe)return;
     foe.looted=true;
@@ -2024,10 +2106,11 @@ class World3D extends HTMLElement {
   act(kind) {
     if(kind==='boss-intro-close'){this.beginPendingBoss();return;}
     if(kind==='pootal-close'){this.closePootal();return;}
-    if(kind?.startsWith('pootal:')){this.traversePootal(kind.slice(7));return;}
+    if(kind?.startsWith('pootal:')){const id=kind.slice(7);if(id==='hearth'||id==='stillwater')this.traversePootal(id);return;}
     if(this._travelling||this.state.pootalDialog||(this.paused&&!kind?.startsWith('growthset:')))return;
     if (kind === 'light' || kind === 'heavy') this.strike(kind);
     else if (kind === 'cast') this.cast();
+    else if (kind?.startsWith('skill:')) this.useSkill(kind.slice(6));
     else if (kind === 'spellswap') this.swapSpell();
     else if (kind === 'flask') this.drink();
     else if (kind === 'rest') this.rest();
@@ -2062,9 +2145,9 @@ class World3D extends HTMLElement {
     this.controls.enableRotate = true;
     this.playerObj.position.copy(this.worldPos(this.spawn.x, this.spawn.y));
     this.enemies.forEach(e => {
-      if (e.boss && this.state.bossKills[this.zone.id]) { e.hp = 0; e.obj.visible = false; return; }
+      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
-      e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(e.boss ? 1.72 : 1.2);
+      e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
     });
     this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
@@ -2085,6 +2168,7 @@ class World3D extends HTMLElement {
       this.act_ = null; this.dodging = null; this.stagger = 0; this.slowT = 0; this.blocking = false;
       this.state.log = 'You wake again at A’jol. The Brown has not finished with you.';
       this.state.objective = 'Approach or select the Pootal to choose your next realm.';
+      this.storyObjective();
       this.saveProgress({zone:'hearth'});
       return true;
     } catch (error) {
@@ -2110,9 +2194,9 @@ class World3D extends HTMLElement {
     this.state.flasks = this.state.flasksMax;
     this.slowT=0;this.state.slowed=false;
     this.enemies.forEach(e => {
-      if (e.boss && this.state.bossKills[this.zone.id]) { e.hp = 0; e.obj.visible = false; return; }
+      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
-      e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(e.boss ? 1.72 : 1.2);
+      e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
     });
     this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
@@ -2149,11 +2233,9 @@ class World3D extends HTMLElement {
       if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(k)) ev.preventDefault();
       if (this.paused) return;
       if (this.state.mode === 'dead') return;
-      if (k === '1' || k === 'j') this.strike('light');
-      else if (k === '2' || k === 'k') this.strike('heavy');
-      else if (k === 'q') this.cast();
-      else if (k === 'e') this.swapSpell();
-      else if (k === 'f' || k === '3') this.drink();
+      // 2.10.1: keys 1-8 fire the action bar. The app owns what sits in each slot. F still drinks.
+      if (k >= '1' && k <= '8' && k.length === 1) { this.dispatchEvent(new CustomEvent('hotbar-key', { detail: { index: Number(k) - 1 } })); return; }
+      if (k === 'f') this.drink();
       else if (k === 'x') this.interactAt();
       else if (k === ' ') this.dodge();
       else if (k === 'Shift') this.setBlock(true);
@@ -2192,6 +2274,7 @@ class World3D extends HTMLElement {
   }
 
   update(dt, time) {
+    this.tickBuffs(dt);
     if (this.editorMode) return;
     // Preserve the original waves in other realms, but do no per-frame water
     // work at all in Stillwater Basin (including opacity changes).
@@ -2228,22 +2311,20 @@ class World3D extends HTMLElement {
       this.regen(dt);
       this.updateInteract();
     }
-    if (this.hearthCrystal) {
-      if (this.hearthCrystal.userData.waterGlow) {
-        this.hearthCrystal.userData.waterGlow.material.emissiveIntensity = 0.48 + Math.sin(time * 1.7) * 0.13;
-        this.hearthCrystal.userData.waterGlow.rotation.z = time * 0.05;
-      }
-      if (this.hearthCrystal.userData.glow) this.hearthCrystal.userData.glow.intensity = 1.35 + Math.sin(time * 2.0) * 0.32;
-    }
+    this.updateStory(dt, time);
     if (this.hearthPortal) {
-      this.hearthPortal.userData.disc.material.emissiveIntensity = 1.35 + Math.sin(time*3)*.3;
+      this.hearthPortal.userData.disc.material.emissiveIntensity = 0.95 + Math.sin(time*3)*.2;
       this.hearthPortal.userData.disc.rotation.z = time * 0.12;
       this.hearthPortal.userData.inner.rotation.z = time * 0.2;
+      if (this.hearthPortal.userData.runes) this.hearthPortal.userData.runes.emissiveIntensity = 1.05 + Math.sin(time * 1.6) * 0.35;
+      this.hearthPortal.userData.flames?.forEach((f, i) => { f.scale.y = 1 + Math.sin(time * 9 + i * 2) * 0.16; f.rotation.y = time * 2; });
     }
     this.updateBolt(dt);
     if (!dead) {
     }
     this.enemyAI(dt, time);
+    this.updateRealm(dt, time);
+    if (this.zone.id === 'hearth') this.updateAjolDressing(time);
     this.updateCamera(dt);
     this.updatePopups(dt);
 
@@ -2273,6 +2354,7 @@ class World3D extends HTMLElement {
     const p = this.playerObj.position;
     const fighting = this.state.mode === 'fight';
     const rigged = !!(this.playerObj.userData.rig && this.playerObj.userData.bones);
+    let moved = 0;
 
     if (this.stagger > 0) {
       this.stagger = Math.max(0, this.stagger - dt);
@@ -2304,14 +2386,27 @@ class World3D extends HTMLElement {
         if (rigged) resetFrogRigPose(this.playerObj);
       }
     } else {
-      const dir = this.inputDir();
-      const speed = fighting ? FIGHT_SPEED : ROAM_SPEED;
-      if (dir.lengthSq() > 0.01) {
-        this.slide(this.playerObj, dir, speed * dt * (this.blocking ? 0.45 : 1) * (this.act_ ? 0.25 : 1) * (this.slowT>0 ? .5 : 1));
+      const dir = this.inputDir(), pressed = dir.lengthSq() > 0.01;
+      const top = (fighting ? FIGHT_SPEED : ROAM_SPEED) * (this.blocking ? 0.4 : 1) * (this.act_ ? 0.25 : 1) * (this.slowT>0 ? .5 : 1);
+      const want = pressed ? top * Math.min(1, dir.length()) : 0;
+      const rate = (want > (this.locoSpeed || 0) ? MOVE_ACCEL : MOVE_DECEL) * dt;
+      this.locoSpeed = (this.locoSpeed || 0) + Math.max(-rate, Math.min(rate, want - (this.locoSpeed || 0)));
+      if (pressed) this.locoDir = dir.clone().normalize();
+      if (this.locoSpeed > 0.02 && this.locoDir) {
+        const bx = p.x, bz = p.z;
+        this.slide(this.playerObj, this.locoDir, this.locoSpeed * dt);
+        moved = Math.hypot(p.x - bx, p.z - bz);
         if (fighting && this.lockOn && this.lockOn.hp > 0) this.faceObj(this.playerObj, this.lockOn.obj.position);
-        else this.playerObj.rotation.y = Math.atan2(dir.x, dir.z);
+        else if (pressed) {
+          // Ease the turn instead of snapping to the stick.
+          const target = Math.atan2(dir.x, dir.z);
+          let delta = target - this.playerObj.rotation.y;
+          delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+          this.playerObj.rotation.y += delta * Math.min(1, TURN_RATE * dt);
+        }
         p.y = this.groundY(p); // Imported animation supplies body motion above the grounded root.
       } else {
+        this.locoSpeed = pressed ? this.locoSpeed : 0;
         if (fighting && this.lockOn && this.lockOn.hp > 0) this.faceObj(this.playerObj, this.lockOn.obj.position);
         p.y = this.groundY(p);
       }
@@ -2324,8 +2419,10 @@ class World3D extends HTMLElement {
       // Locomotion is a full skeletal pose; actions are applied afterward in playerAction().
       if (!this.act_ && !this.dodging && !this.stagger && !(this.playerHitT > 0)) {
         resetFrogRigPose(this.playerObj);
-        if (moving) poseFrogRigWalk(this.playerObj, time, this.blocking ? .48 : 1, fighting && !this.blocking);
-        else poseFrogRigIdle(this.playerObj, time, 1, fighting && !this.blocking);
+        // Animate from distance actually covered: a wall stops the feet as well as the body.
+        const actual = dt > 0 ? moved / dt : 0;
+        this.locoAnim = (this.locoAnim || 0) + (actual - (this.locoAnim || 0)) * Math.min(1, dt * 14);
+        poseFrogRigLocomotion(this.playerObj, { speed: this.locoAnim, moved, time, scale: this.playerObj.scale.x, fighting: fighting && !this.blocking });
         if (this.blocking) poseFrogRigBlock(this.playerObj, time, 1);
       }
     } else {
@@ -2365,7 +2462,7 @@ class World3D extends HTMLElement {
       }
       if (!a.done && a.t >= FLASK.time * 0.72) {
         a.done = true;
-        const gain = Math.min(FLASK.heal, this.state.hpMax - this.state.hp);
+        const gain = Math.min(this.flaskHeal(FLASK.heal), this.state.hpMax - this.state.hp);
         this.state.hp += gain;
         this.popup('+' + Math.round(gain), '#f0d9a8', this.playerObj.position);
         this.state.log = `You drain the flask — ${Math.round(gain)} mended. ${this.state.flasks} left.`;
@@ -2377,6 +2474,7 @@ class World3D extends HTMLElement {
       }
     } else if (a.kind === 'spell') {
       const sp = a.spell || SPELLS.bolt;
+      const knightSp = !!KNIGHT_KIT[sp.key];
       const nt = Math.min(1, a.t / Math.max(.001, sp.cast));
       if (rigged) { resetFrogRigPose(this.playerObj); poseFrogRigCast(this.playerObj, nt); }
       else {
@@ -2384,17 +2482,18 @@ class World3D extends HTMLElement {
         if (torso) torso.rotation.x = -0.08 - Math.sin(nt*Math.PI)*0.08;
         if (shield) shield.position.x = -0.92;
       }
-      if (sp.key==='charge' && a.t>=0.12 && a.t<=sp.cast+0.12) {
+      if (knightSp) this.knightSpellTick(a, dt);
+      else if (sp.key==='charge' && a.t>=0.12 && a.t<=sp.cast+0.12) {
         const direction=new THREE.Vector3(Math.sin(this.playerObj.rotation.y),0,Math.cos(this.playerObj.rotation.y));
         this.slide(this.playerObj,direction,Math.min(dt,0.04)*16);
         const foe=a.foe;
         if (!a.done && foe?.hp>0 && foe.obj.position.distanceTo(this.playerObj.position)<2.8) {
-          a.done=true; this.hurtFoe(foe,Math.round(rnd(...sp.dmg)*this.state.attackPower),'#cfa974');
+          a.done=true; this.hurtFoe(foe,Math.round(rnd(...sp.dmg)*this.state.attackPower*this.buffMul('atk')),'#cfa974');
           if(foe.hp>0){this.clearEnemyAttack(foe);foe.ai='chase';foe.at=0;foe.stunT=1;this.popup('stunned','#f0d9a8',foe.obj.position);}
           this.popup('FART CHARGE','#cfa974',this.playerObj.position);
         }
       }
-      if (!a.done && a.t >= sp.cast) {
+      if (!knightSp && !a.done && a.t >= sp.cast) {
         a.done = true;
         if (sp.key==='guard') {
           this.state.shield=Math.min(Math.round(this.state.hpMax*0.30),Math.max(0,this.state.shield)+Math.round(this.state.hpMax*0.30));
@@ -2426,7 +2525,7 @@ class World3D extends HTMLElement {
       const wind = P.hit / P.end;
       if (rigged) {
         resetFrogRigPose(this.playerObj);
-        poseFrogRigAttack(this.playerObj, a.kind, k);
+        poseFrogRigAttack(this.playerObj, a.kind === 'strike' ? 'heavy' : a.kind === 'auto' ? 'light' : a.kind, k);
       } else {
         const strikePhase = k < wind ? k / wind : (k - wind) / Math.max(.001,1-wind);
         arm.rotation.x = k < wind ? -0.35 - strikePhase * 1.5 : -1.85 + strikePhase * (1.5 + P.swing);
@@ -2435,7 +2534,7 @@ class World3D extends HTMLElement {
         if (breast) breast.rotation.y = torso ? torso.rotation.y * 0.65 : 0;
         if (shield) shield.position.x = -0.82 - (a.kind === 'heavy' ? 0.12 : 0.04) * Math.sin(k*Math.PI);
       }
-      if (trail && k >= wind*.72 && k <= Math.min(1, wind + (a.kind==='heavy'?.38:.32))) trail.material.opacity = a.kind === 'heavy' ? .42 : .28;
+      if (trail && k >= wind*.72 && k <= Math.min(1, wind + (a.kind==='heavy'||a.kind==='strike'?.38:.32))) trail.material.opacity = a.kind === 'strike' ? .55 : a.kind === 'heavy' ? .42 : .28;
       if (!a.lunged && a.t >= P.hit * .82) {
         a.lunged = true;
         const fwdStep = new THREE.Vector3(Math.sin(this.playerObj.rotation.y),0,Math.cos(this.playerObj.rotation.y));
@@ -2449,12 +2548,13 @@ class World3D extends HTMLElement {
           const to = new THREE.Vector3().subVectors(e.obj.position, this.playerObj.position).setY(0);
           if (to.length() > P.reach) continue;
           if (to.normalize().angleTo(fwd) > P.arc / 2 + 0.35) continue;
-          const dmg = Math.round(rnd(P.dmg[0], P.dmg[1]) * this.state.attackPower);
+          const dmg = Math.round(rnd(P.dmg[0], P.dmg[1]) * this.state.attackPower * this.buffMul('atk') * this.meleeMul(a.kind));
           this.hurtFoe(e, dmg);
           hit = true;
-          if (e.ai === 'wind' && a.kind === 'heavy') { e.ai = 'recover'; e.at = 0; this.popup('stagger', '#f0d9a8', e.obj.position); }
+          if (e.ai === 'wind' && (a.kind === 'heavy' || a.kind === 'strike')) { e.ai = 'recover'; e.at = 0; this.popup('stagger', '#f0d9a8', e.obj.position); }
         }
-        if (!hit) this.state.log = 'Your blade cuts empty air.';
+        this.afterMelee(a.kind, hit);
+        if (!hit && a.kind !== 'auto') this.state.log = 'Your blade cuts empty air.';
         this.mark();
       }
       if (a.t >= P.end) {
@@ -2496,7 +2596,8 @@ class World3D extends HTMLElement {
     }
     if (s.focus < s.focusMax) { s.focus = Math.min(s.focusMax, s.focus + 3.4 * dt); this.mark(); }
     if (s.mode === 'roam' && s.hp < s.hpMax) { s.hp = Math.min(s.hpMax, s.hp + 0.5 * dt); this.mark(); }
-    if (this.shieldT > 0) { this.shieldT=Math.max(0,this.shieldT-dt); if (!this.shieldT) {s.shield=0;this.mark();} }
+    if (this.shieldT > 0) { this.shieldT=Math.max(0,this.shieldT-dt); if (!this.shieldT) {s.shield=0;this.shieldEnded();this.mark();} }
+    this.knightTick(dt);
     if(this.shieldVisual){const active=s.shield>0 && this.shieldT>0;this.shieldVisual.visible=active;if(active){this.shieldVisual.position.copy(this.playerObj.position).add(new THREE.Vector3(0,1.4,0));this.shieldVisual.material.opacity=0.28+0.07*Math.sin(performance.now()*0.007);}}
   }
 
@@ -2512,7 +2613,7 @@ class World3D extends HTMLElement {
           const k = Math.min(1, e.deathT / 0.62);
           e.obj.rotation.z = k * 1.15;
           e.obj.position.y = this.groundY(e.obj.position) - k * 0.45;
-          e.obj.scale.setScalar((e.boss ? 1.72 : 1.2) * (1 - k * 0.22));
+          e.obj.scale.setScalar(this.foeScale(e) * (1 - k * 0.22));
           if (e.obj.userData.core) e.obj.userData.core.material.opacity = Math.max(0, .78 * (1-k));
           if (k >= 1) { e.obj.visible = !!e.lootable && !e.looted; e.obj.rotation.z = 1.15; }
         }
@@ -2523,14 +2624,15 @@ class World3D extends HTMLElement {
       else e.obj.rotation.z *= 0.82;
       if (e.flash > 0) {
         e.flash = Math.max(0, e.flash - dt);
-        const baseScale = e.boss ? 1.72 : 1.2;
+        const baseScale = this.foeScale(e);
         e.obj.scale.setScalar(baseScale * (1 + e.flash * 0.38));
       } else {
-        e.obj.scale.setScalar(e.boss ? 1.72 : 1.2);
+        e.obj.scale.setScalar(this.foeScale(e));
       }
       e.cool = Math.max(0, e.cool - dt);
       const to = new THREE.Vector3().subVectors(p, e.obj.position).setY(0);
       const d = to.length();
+      if (!e.engaged && d > 70) continue; // far side of a long passage: leave it be
       if (d < AGGRO * 1.5) near++;
 
       if (!e.engaged) {
@@ -2569,7 +2671,7 @@ class World3D extends HTMLElement {
             to.normalize();
             const strafe = Math.sin(time * 0.8 + e.hpMax) * 0.25;
             const side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(strafe);
-            this.slide(e.obj, to.clone().add(side).normalize(), ENEMY_SPEED * dt);
+            this.slide(e.obj, to.clone().add(side).normalize(), (e.speed || ENEMY_SPEED) * dt);
           } else if (e.at > rnd(0.25, 0.55)) {
             if(e.bossMove==='boughSweep'){
               e.attackCycle=(e.attackCycle||0)+1;
@@ -2618,15 +2720,16 @@ class World3D extends HTMLElement {
           arm.rotation.x=.55-e.at*.6;
           if(e.at>=.9){this.clearEnemyAttack(e);e.ai='chase';}
         } else if (e.ai === 'wind') {
-          arm.rotation.x = -0.35 - (e.at / 0.62) * 1.6;
+          const windup = e.windup || 0.62;
+          arm.rotation.x = -0.35 - (e.at / windup) * 1.6;
           e.obj.rotation.x = -Math.min(.24, e.at * .34);
-          tell = Math.max(tell, e.at / 0.62);
+          tell = Math.max(tell, e.at / windup);
           this.tellRing.position.copy(e.obj.position).setY(this.groundY(e.obj.position) + 0.12);
-          if (e.at >= 0.62) { e.ai = 'strike'; e.at = 0; }
+          if (e.at >= windup) { e.ai = 'strike'; e.at = 0; }
         } else if (e.ai === 'strike') {
           arm.rotation.x = -1.95 + (e.at / 0.16) * 2.6;
           e.obj.rotation.x = 0.18 - Math.min(.4,e.at*1.9);
-          if (e.at < .12 && d > 1.2) this.slide(e.obj, to.clone().normalize(), ENEMY_SPEED * 1.4 * dt);
+          if (e.at < .12 && d > 1.2) this.slide(e.obj, to.clone().normalize(), (e.speed || ENEMY_SPEED) * 1.4 * dt);
           if (!e.hitDone && e.at > 0.09) {
             e.hitDone = true;
             const now = new THREE.Vector3().subVectors(p, e.obj.position).setY(0).length();
@@ -2709,5 +2812,7 @@ class World3D extends HTMLElement {
     }
   }
 }
+
+Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
 
 if (!customElements.get('world-3d')) customElements.define('world-3d', World3D);

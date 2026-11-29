@@ -4,15 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Browncraft — Shroud Fitting Test</title>
-  <link rel="stylesheet" href="./character-lab.css?v=2.6.9" />
+  <link rel="stylesheet" href="./rig-test.css?v=2.11.0" />
   <script type="importmap">
-  {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/"}}
+  {"imports":{"three":"./assets/vendor/three/build/three.module.js","three/addons/":"./assets/vendor/three/examples/jsm/"}}
   </script>
 </head>
 <body>
   <main class="lab-shell">
     <header class="lab-header">
-      <div class="brand-block"><img src="./assets/title-browncraft-shadow.png" alt="Browncraft"><div><strong>Shroud Fitting Test</strong><span>Alpha 2.6.9 · Tree Frog / Swamp Toad · Modular armor</span></div></div>
+      <div class="brand-block"><img src="./assets/title-browncraft-shadow.png" alt="Browncraft"><div><strong>Shroud Fitting Test</strong><span>Alpha 2.6.11 · Tree Frog / Swamp Toad · Soft shroud fitting</span></div></div>
       <div class="header-actions"><a href="./index.html">← Back to Browncraft</a></div>
     </header>
     <section class="lab-workspace" style="grid-template-columns:1fr">
@@ -26,7 +26,7 @@
           <label><input id="wireframeToggle" type="checkbox"> Wireframe</label>
           <label><input id="turntableToggle" type="checkbox"> Turntable</label>
         </div>
-        <div class="viewport-stats" id="viewportStats">Loading imported model…</div>
+        <div class="viewport-stats" id="viewportStats">Starting rig viewer…</div>
         <div class="animation-deck">
           <div class="anim-row primary-row">
             <select id="speciesSelect" aria-label="Frog species"><option value="toad">Swamp Toad</option><option value="tree">Tree Frog</option></select><label><input id="shroudToggle" type="checkbox" checked> Shroud</label><select id="animationSelect"><option value="tpose">T-pose / alignment</option><option value="rest">Rest / bind pose</option><option value="idle" selected>Idle</option><option value="walk">Walk</option><option value="run">Run</option><option value="combatIdle">Combat Idle</option><option value="block">Block</option><option value="light">Light Slash</option><option value="heavy">Heavy Slash</option><option value="cast">Brown Cast</option><option value="flask">Flask</option><option value="dodge">Dodge</option><option value="hit">Hit Reaction</option><option value="death">Death</option></select>
@@ -35,7 +35,7 @@
         </div>
       </div>
     </section>
-  </main>
-  <script type="module" src="./rig-test.js?v=2.6.9"></script>
+  <p class="boot-help">Run <code>python3 launch_rig_test.py</code> from the extracted game folder. This inspection page does not change character saves.</p></main>
+  <script src="./rig-test-bootstrap.js?v=2.11.0"></script>
 </body>
 </html>

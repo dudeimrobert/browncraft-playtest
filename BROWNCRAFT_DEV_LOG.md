@@ -1,0 +1,89 @@
+# Browncraft Dev Log
+
+Last updated: 2026-11-28
+Current build: Alpha 2.10.1 · The Action Bar
+Next build: to be decided
+
+This is the running record of where Browncraft stands. It is updated with every release: pending work moves to Released, and new work is added to Pending. Full detail for each release is in that version's ALPHA_<version>_NOTES.md, inside its folder under BROWNCRAFT/_Alpha. The Google Doc "Browncraft Dev Log" in BROWNCRAFT/_Alpha is the live copy.
+
+## Status by version
+
+| Version | Status | Title | Date |
+|---|---|---|---|
+| 2.10.1 | Released | The Action Bar | 2026-11-28 |
+| 2.10.0 | Released | The Disciplined Vessel | 2026-11-27 |
+| 2.9.5 | Released | Layout fixes | 2026-11-26 |
+| 2.9.4 | Released | A'jol at dusk | 2026-11-26 |
+| 2.9.3 | Released | Resin art | 2026-11-26 |
+| 2.9.2 | Released | Attunement art | 2026-11-26 |
+| 2.9.1 | Released | Standard item IDs | 2026-11-25 |
+| 2.9.0 | Released | Pootal Progression | 2026-11-25 |
+| 2.8.1 | Released | Loot Tiers & A'jol Trader | 2026-11-25 |
+| 2.8.0 | Released | Bag | 2026-11-24 |
+
+## Pending
+
+### Art and item tracking
+- [ ] Item Vault loads the Items tab instead of its own saved copy, and adds the 26 items it is missing, using the new BC-STR and BC-RSN IDs.
+
+### Backlog (not scheduled)
+- [ ] Talent trees for the Warlock, Rogue and Shaman (points banked).
+- [ ] The Diarrhea as an encounter (planned as the fourth Guardian tier).
+- [ ] Class loot tables: tag every item with classes and weight drops toward the player's class. Every item stays usable by every class.
+- [ ] Item level from realm depth, so the same tier drops stronger deeper in.
+- [ ] Armor models and visuals (separate track, later).
+- [ ] Painted icons for Fart Charge, Brown Strike and Brown Shield (keys 1-3 still use drawn glyphs).
+
+## Open decisions (Rob)
+- None right now.
+
+## Released
+
+### 2.10.1 · The Action Bar (2026-11-28)
+- One 8-slot action bar on keys 1-8 for abilities, usable items and the Brown Flask. F still drinks.
+- Customizable per character: click or right-click a slot to choose, drag to swap, drag consumables from the bag, long-press on phones.
+- Dodge and Guard sit beside the bar. Q no longer raises Brown Shield.
+- Traverse the Brown and the Guardian health bar moved above the bar. Phones get two rows of four.
+
+### 2.10.0 · The Disciplined Vessel (2026-11-27)
+- Knight keys 1 Fart Charge, 2 Brown Strike, 3/Q Brown Shield; talents add 4 and 5. Cooldowns.
+- Auto-attack for every class. Knight Pressure (5 max) released by Brown Strike.
+- Automatic leveling, 1 Talent Point per level spent at the Brownwell, cap 30.
+- Knight tree: Pressure, Release, Return. 23 talents, 40 ranks. Balance model in tools/knight-balance.mjs.
+- Guardian base 420 HP, 20-26 damage. Realm foes 2.5% per level.
+- Trader and character creator rebuilt.
+- Art lead's painted icons on all 23 talents and keys 4-5 (added 2026-11-28).
+
+### 2.9.5 · Layout fixes (2026-11-26)
+- Phone character select: list below the frog, two whole rows, scrolls to the selected wanderer.
+- Phones sideways: Enter the Realm stays on screen.
+- Realm Workshop link in the top bar, hidden in game.
+- Soft shadow instead of a dark floor disc under the frog.
+
+### 2.9.4 · A'jol at dusk (2026-11-26)
+- Character select uses the A'jol at dusk scene with a scoped stylesheet.
+
+### 2.9.3 · Resin art (2026-11-26)
+- Final icons for BC-RSN-0001 to 0003. No placeholder art is left.
+
+### 2.9.2 · Attunement art (2026-11-26)
+- Final icons from the art lead for BC-ATN-0001 to 0006, replacing the placeholders.
+- Placeholder PNGs in the Drive art folder moved to the trash.
+
+### 2.9.1 · Standard item IDs (2026-11-25)
+- Starter gear uses BC-STR-0001 to 0011 and realm resin uses BC-RSN-0001 to 0003.
+- Old saves convert on load.
+- Resin art moved into assets/items. All 197 items have an icon there.
+- Placeholder PNGs for the attunement items and resins added to the Drive art folder. The 11 starter PNGs were renamed to their BC-STR IDs.
+
+### 2.9.0 · Pootal Progression (2026-11-25)
+- Traverse the Brown from A'jol lands in Weeping Fjarts, Assfall Steppes or Emberpood at random. Realm Pootals lead back to A'jol or Bayou Bazaar.
+- No fixed realm order. Enemy and Guardian strength scale with Fragments held, not with the realm.
+- 5% of traverses open a Guardian domain. Other landings have no Guardian and a hoard chest instead, and 40% of them blend in a second realm's creatures.
+- Realm resin drops: 15% from common enemies and trash, 60% from elites (1 to 2), 2 to 4 from chests, 3 to 5 from Guardians.
+- New Attune tab at the A'jol trader. 10 resin makes an Attunement Shard (+10%, 50% pull to its realm). 5 shards make a Resonant Lodestone (+50%, and the Guardian is that realm's).
+- The Pootal dialog has an attunement picker and shows the Guardian odds before you go. Pity guarantees a Guardian after 10 traverses without one.
+- Teammate art in the build: final icons for the 6 trader items and all 11 starter items, including Warped Wand and Carved Branch.
+- Sell all Worn removed from the trader. Junk is the only bulk sale.
+
+Earlier releases: see the Google Doc and each version's notes file.

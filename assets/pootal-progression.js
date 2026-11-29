@@ -13,8 +13,42 @@ export function normalizeProgress(data={}){
  if(!data.bossKills && data.bossDefeated){bossKills.fords=true;pootalKeys.fords=true;}
  return {bossKills,pootalKeys};
 }
-export function realmUnlocked(id,keys={}){if(id==='stillwater')return true;const i=['hearth','fords','steppe','ember'].indexOf(id);if(i<0)return false;return i<2||['fords','steppe','ember'].slice(0,i-1).every(k=>keys[k]===true);}
+// 2.9.0: there is no fixed realm order any more. Every Guardian realm is reachable, but only by chance (see rollTraverse).
+export function realmUnlocked(id,keys={}){return id==='stillwater'||['hearth','fords','steppe','ember'].includes(id);}
 export function canTraverse(from,to,keys={}){
  return from!==to&&realmUnlocked(from,keys)&&realmUnlocked(to,keys)&&(from==='hearth'||to==='hearth');
 }
 export function realmChoices(from,keys={}){return REALMS.map(r=>({...r,available:canTraverse(from,r.id,keys),reason:r.id===from?'You are here':!realmUnlocked(r.id,keys)?`Requires ${r.id==='steppe'?'Fragment of Return':'Fragment of Pressure'}`:from!=='hearth'&&r.id!=='hearth'?'Travel through A’jol':r.id==='hearth'?'Return waypoint ready':r.neutral?'Neutral sanctuary · Open passage':'Waypoint ready'}));}
+
+// ── 2.9.0 · Traverse the Brown ──────────────────────────────────────────
+// A traverse from A'jol lands somewhere random. Attunement items bend the odds; a Lodestone also picks the Guardian.
+export const GUARDIAN_REALMS=['fords','steppe','ember'];
+export const TRAVERSE={base:0.05,shard:0.10,lodestone:0.50,pity:10,pull:0.5,blend:0.4};
+export const fragmentsHeld=keys=>GUARDIAN_REALMS.filter(id=>keys?.[id]).length;
+/** Guardian chance for one traverse. attune: {kind:'shard'|'lodestone', realm} or null. */
+export function guardianChance(attune=null,pity=0){
+ if(pity>=TRAVERSE.pity)return 1;
+ return Math.min(1,TRAVERSE.base+(attune?.kind==='lodestone'?TRAVERSE.lodestone:attune?.kind==='shard'?TRAVERSE.shard:0));
+}
+/** Roll where a traverse lands. Returns {realm, guardian, blend, chance, pity}. pity is the new counter to save. */
+export function rollTraverse({attune=null,pity=0,rng=Math.random}={}){
+ const chance=guardianChance(attune,pity);
+ const guardian=pity>=TRAVERSE.pity||rng()<chance;
+ const pick=()=>GUARDIAN_REALMS[Math.floor(rng()*GUARDIAN_REALMS.length)%GUARDIAN_REALMS.length];
+ let realm;
+ if(attune&&GUARDIAN_REALMS.includes(attune.realm)&&((guardian&&attune.kind==='lodestone')||rng()<TRAVERSE.pull))realm=attune.realm;
+ else realm=pick();
+ // Guardian domains stay pure. Wild landings often bleed a second realm's creatures and resin into the first.
+ let blend=null;
+ if(!guardian&&rng()<TRAVERSE.blend){const others=GUARDIAN_REALMS.filter(r=>r!==realm);blend=others[Math.floor(rng()*others.length)%others.length];}
+ return {realm,guardian,blend,chance,pity:guardian?0:pity+1};
+}
+/** Cards for the Pootal dialog. The Brown card only appears in A'jol. */
+export function pootalChoices(from){
+ const card=(id,o)=>({id,icon:'portal',available:true,...o});
+ const out=[];
+ if(from==='hearth')out.push(card('brown',{name:'Traverse the Brown',icon:'portal',subtitle:'A random passage. Never the same twice.',reason:'Attune below to seek a Guardian'}));
+ if(from!=='hearth')out.push(card('hearth',{name:"A’jol",icon:'portal',subtitle:'Where all life began',reason:'Return waypoint ready'}));
+ if(from!=='stillwater')out.push(card('stillwater',{name:'Bayou Bazaar',icon:'bazaar',subtitle:'Stillwater Basin · Neutral sanctuary',reason:'Open passage'}));
+ return out;
+}

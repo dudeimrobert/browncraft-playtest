@@ -1,0 +1,275 @@
+// Alpha 2.9.0 — Attunement Shards and Resonant Lodestones, crafted in A’jol from realm resin. Final icons from the art lead (2.9.2).
+export default {
+"items": [
+{
+"name": "Weeping Fjarts Attunement Shard",
+"slot": "material",
+"category": "material",
+"visual_guidance": "A splinter of amber resin bead fused into a glowing shard",
+"id": "BC-ATN-0001",
+"rarity": "rare",
+"tier": null,
+"realm": "fords",
+"level_required": 1,
+"stackable": true,
+"max_stack": 20,
+"bind_on_pickup": false,
+"tradeable": true,
+"base_value_gold": 0,
+"attune": {
+"kind": "shard",
+"realm": "fords"
+},
+"recipe": "10 Amber Resin Bead",
+"stats": {
+"DEF": 0,
+"ATK": 0,
+"BRC": 0,
+"HP": 0,
+"STA": 0,
+"EVA": 0,
+"CRIT": 0
+},
+"effects": [
+"+10% Guardian chance on one traverse. Pulls the landing toward Weeping Fjarts.",
+"Crafted in A’jol from 10 Amber Resin Bead."
+],
+"display_stats": "+10% Guardian chance on one traverse. Pulls the landing toward Weeping Fjarts.",
+"loot_pools": [],
+"equip_slot": null,
+"occupies": [],
+"set_id": null,
+"asset_model": null,
+"asset_icon": null,
+"asset_material": null,
+"rig_attachment": null,
+"implementation_status": "alpha_2.9.0",
+"notes": "Attunement item. Final icon (2.9.2)."
+},
+{
+"name": "Weeping Fjarts Resonant Lodestone",
+"slot": "material",
+"category": "material",
+"visual_guidance": "Five Weeping Fjarts shards pressed into one humming stone",
+"id": "BC-ATN-0002",
+"rarity": "epic",
+"tier": null,
+"realm": "fords",
+"level_required": 1,
+"stackable": true,
+"max_stack": 20,
+"bind_on_pickup": false,
+"tradeable": true,
+"base_value_gold": 0,
+"attune": {
+"kind": "lodestone",
+"realm": "fords"
+},
+"recipe": "5 Weeping Fjarts Attunement Shards",
+"stats": {
+"DEF": 0,
+"ATK": 0,
+"BRC": 0,
+"HP": 0,
+"STA": 0,
+"EVA": 0,
+"CRIT": 0
+},
+"effects": [
+"+50% Guardian chance on one traverse. If a Guardian answers, it is the Guardian of Weeping Fjarts.",
+"Crafted in A’jol from 5 Weeping Fjarts Attunement Shards."
+],
+"display_stats": "+50% Guardian chance on one traverse. If a Guardian answers, it is the Guardian of Weeping Fjarts.",
+"loot_pools": [],
+"equip_slot": null,
+"occupies": [],
+"set_id": null,
+"asset_model": null,
+"asset_icon": null,
+"asset_material": null,
+"rig_attachment": null,
+"implementation_status": "alpha_2.9.0",
+"notes": "Attunement item. Final icon (2.9.2)."
+},
+{
+"name": "Assfall Steppes Attunement Shard",
+"slot": "material",
+"category": "material",
+"visual_guidance": "A splinter of brownstone condensate fused into a glowing shard",
+"id": "BC-ATN-0003",
+"rarity": "rare",
+"tier": null,
+"realm": "steppe",
+"level_required": 1,
+"stackable": true,
+"max_stack": 20,
+"bind_on_pickup": false,
+"tradeable": true,
+"base_value_gold": 0,
+"attune": {
+"kind": "shard",
+"realm": "steppe"
+},
+"recipe": "10 Brownstone Condensate",
+"stats": {
+"DEF": 0,
+"ATK": 0,
+"BRC": 0,
+"HP": 0,
+"STA": 0,
+"EVA": 0,
+"CRIT": 0
+},
+"effects": [
+"+10% Guardian chance on one traverse. Pulls the landing toward Assfall Steppes.",
+"Crafted in A’jol from 10 Brownstone Condensate."
+],
+"display_stats": "+10% Guardian chance on one traverse. Pulls the landing toward Assfall Steppes.",
+"loot_pools": [],
+"equip_slot": null,
+"occupies": [],
+"set_id": null,
+"asset_model": null,
+"asset_icon": null,
+"asset_material": null,
+"rig_attachment": null,
+"implementation_status": "alpha_2.9.0",
+"notes": "Attunement item. Final icon (2.9.2)."
+},
+{
+"name": "Assfall Steppes Resonant Lodestone",
+"slot": "material",
+"category": "material",
+"visual_guidance": "Five Assfall Steppes shards pressed into one humming stone",
+"id": "BC-ATN-0004",
+"rarity": "epic",
+"tier": null,
+"realm": "steppe",
+"level_required": 1,
+"stackable": true,
+"max_stack": 20,
+"bind_on_pickup": false,
+"tradeable": true,
+"base_value_gold": 0,
+"attune": {
+"kind": "lodestone",
+"realm": "steppe"
+},
+"recipe": "5 Assfall Steppes Attunement Shards",
+"stats": {
+"DEF": 0,
+"ATK": 0,
+"BRC": 0,
+"HP": 0,
+"STA": 0,
+"EVA": 0,
+"CRIT": 0
+},
+"effects": [
+"+50% Guardian chance on one traverse. If a Guardian answers, it is the Guardian of Assfall Steppes.",
+"Crafted in A’jol from 5 Assfall Steppes Attunement Shards."
+],
+"display_stats": "+50% Guardian chance on one traverse. If a Guardian answers, it is the Guardian of Assfall Steppes.",
+"loot_pools": [],
+"equip_slot": null,
+"occupies": [],
+"set_id": null,
+"asset_model": null,
+"asset_icon": null,
+"asset_material": null,
+"rig_attachment": null,
+"implementation_status": "alpha_2.9.0",
+"notes": "Attunement item. Final icon (2.9.2)."
+},
+{
+"name": "Emberpood Attunement Shard",
+"slot": "material",
+"category": "material",
+"visual_guidance": "A splinter of emberpood spore cinder fused into a glowing shard",
+"id": "BC-ATN-0005",
+"rarity": "rare",
+"tier": null,
+"realm": "ember",
+"level_required": 1,
+"stackable": true,
+"max_stack": 20,
+"bind_on_pickup": false,
+"tradeable": true,
+"base_value_gold": 0,
+"attune": {
+"kind": "shard",
+"realm": "ember"
+},
+"recipe": "10 Emberpood Spore Cinder",
+"stats": {
+"DEF": 0,
+"ATK": 0,
+"BRC": 0,
+"HP": 0,
+"STA": 0,
+"EVA": 0,
+"CRIT": 0
+},
+"effects": [
+"+10% Guardian chance on one traverse. Pulls the landing toward Emberpood.",
+"Crafted in A’jol from 10 Emberpood Spore Cinder."
+],
+"display_stats": "+10% Guardian chance on one traverse. Pulls the landing toward Emberpood.",
+"loot_pools": [],
+"equip_slot": null,
+"occupies": [],
+"set_id": null,
+"asset_model": null,
+"asset_icon": null,
+"asset_material": null,
+"rig_attachment": null,
+"implementation_status": "alpha_2.9.0",
+"notes": "Attunement item. Final icon (2.9.2)."
+},
+{
+"name": "Emberpood Resonant Lodestone",
+"slot": "material",
+"category": "material",
+"visual_guidance": "Five Emberpood shards pressed into one humming stone",
+"id": "BC-ATN-0006",
+"rarity": "epic",
+"tier": null,
+"realm": "ember",
+"level_required": 1,
+"stackable": true,
+"max_stack": 20,
+"bind_on_pickup": false,
+"tradeable": true,
+"base_value_gold": 0,
+"attune": {
+"kind": "lodestone",
+"realm": "ember"
+},
+"recipe": "5 Emberpood Attunement Shards",
+"stats": {
+"DEF": 0,
+"ATK": 0,
+"BRC": 0,
+"HP": 0,
+"STA": 0,
+"EVA": 0,
+"CRIT": 0
+},
+"effects": [
+"+50% Guardian chance on one traverse. If a Guardian answers, it is the Guardian of Emberpood.",
+"Crafted in A’jol from 5 Emberpood Attunement Shards."
+],
+"display_stats": "+50% Guardian chance on one traverse. If a Guardian answers, it is the Guardian of Emberpood.",
+"loot_pools": [],
+"equip_slot": null,
+"occupies": [],
+"set_id": null,
+"asset_model": null,
+"asset_icon": null,
+"asset_material": null,
+"rig_attachment": null,
+"implementation_status": "alpha_2.9.0",
+"notes": "Attunement item. Final icon (2.9.2)."
+}
+]
+};

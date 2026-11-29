@@ -113,3 +113,521 @@
 /* 2.6.7 catalog and expanded equipment */
 .bag-slot small{font-size:9px;line-height:1.2;max-width:100%;padding:2px 3px;text-align:center;overflow-wrap:anywhere;align-self:end}.bag-slot span{align-self:center}.bag-slot{grid-template-rows:1fr auto}.bag-slot em{top:3px;bottom:auto;background:#111b;padding:2px}.inventory-pane .bag-grid{max-height:440px;overflow-y:auto;padding:3px}.equipment-stage{align-items:start}.equipment-slots{gap:5px}.equipment-slot{min-height:64px}.equipment-character-viewer{position:sticky;top:0}.equipment-slot .slot-icon{font-size:20px}.equipment-slot .slot-name{font-size:8px}.equipment-slot .slot-item{font-size:10px}.inventory-caption button{margin-left:auto;font:12px Georgia,serif;color:#e3c98f;background:#252117;border:1px solid #8a7047;padding:7px;cursor:pointer}
 [data-rarity="uncommon"]{border-color:#629d66!important}[data-rarity="rare"]{border-color:#6191cb!important}[data-rarity="epic"]{border-color:#aa74ce!important}[data-rarity="legendary"]{border-color:#d89543!important}[data-rarity="quest"]{border-color:#dbcb7d!important}
+
+/* Alpha 2.7.0 — procedural passages */
+.passage-label{display:block;margin-top:2px;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:#c9a15a;opacity:.9;min-height:.8em}
+.traverse-veil{position:absolute;inset:0;z-index:40;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 45%,rgba(120,78,34,.55),rgba(10,8,6,.96) 62%);color:#f0d9a8;animation:traverseIn .25s ease-out}
+.traverse-veil[hidden]{display:none}
+.traverse-veil small{display:block;letter-spacing:.3em;text-transform:uppercase;font-size:.68rem;color:#c9a15a;margin-bottom:10px}
+.traverse-veil strong{display:block;font-size:clamp(1.5rem,5vw,2.4rem);font-weight:600;letter-spacing:.06em}
+.traverse-veil p{max-width:34ch;margin:12px auto 0;font-size:.9rem;line-height:1.5;color:#d8c8a6;opacity:.9}
+@keyframes traverseIn{from{opacity:0}to{opacity:1}}
+
+/* Alpha 2.7.1 — item art */
+.item-art{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))}
+.bag-slot span.has-art{width:78%;aspect-ratio:1;display:block;justify-self:center}
+.bag-slot.filled:hover span.has-art .item-art{transform:scale(1.07);transition:transform .12s}
+.equipment-slot .slot-icon.has-art{width:34px;height:34px;display:block}
+.corpse-loot-icon .item-art{padding:3px}
+.tooltip-art{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto 6px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
+
+/* Alpha 2.7.2 — art-only slots: names on hover, art fills the slot, square equipment slots */
+.bag-slot{grid-template-rows:1fr}
+.bag-slot span.has-art{width:88%;height:88%;aspect-ratio:auto}
+.bag-slot.filled:hover span.has-art .item-art{transform:scale(1.05)}
+.equipment-slots{align-items:center;gap:6px}
+.equipment-slot{aspect-ratio:1;width:min(100%,70px);min-height:0!important;padding:4px;gap:0;position:relative}
+.equipment-slot[aria-disabled="true"]{cursor:default}
+.equipment-slot:not(.filled) .slot-icon{opacity:.32;font-size:22px}
+.equipment-slot.reserved{opacity:.45}
+.equipment-slot .slot-icon.has-art{width:100%;height:100%}
+.equipment-slot.filled{border-color:#b89656;background:radial-gradient(circle at 50% 40%,#3a3122,#16140f)}
+.equipment-weapons{grid-template-columns:repeat(2,82px);justify-content:center;max-width:none}
+.equipment-weapons .equipment-slot{width:82px}
+@media(max-width:440px){.equipment-slot{width:min(100%,56px)}.equipment-weapons{grid-template-columns:repeat(2,64px)}.equipment-weapons .equipment-slot{width:64px}}
+.bag-slot span.has-art{position:absolute;inset:5%;width:auto;height:auto}
+.bag-slot em{z-index:1}
+
+/* Alpha 2.7.3 — Brown Flask art follows charges */
+[data-act="flask"].has-flask-art{position:relative}
+[data-act="flask"] .flask-art{display:block;width:34px;height:34px;margin:0 auto 2px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))}
+.mobile-actions [data-act="flask"] .flask-art{width:78%;height:78%;margin:auto}
+.mobile-actions [data-act="flask"]::after{content:attr(data-charges);position:absolute;right:6px;bottom:4px;font:700 12px Georgia,serif;color:#fff;text-shadow:0 1px 3px #000}
+
+/* Alpha 2.7.4 — stacks */
+.bag-slot em{font:700 13px Georgia,serif;text-shadow:0 1px 3px #000,0 0 2px #000;background:none;right:5px;left:auto}
+.tip-count{color:#e8c27a;font-weight:400}
+
+/* 2.8.0 — 12-slot bag, flask on the HUD only, bag always fits the window */
+.bag-window{max-height:calc(100dvh - 20px)}
+.inventory-pane .bag-grid{grid-template-columns:repeat(6,minmax(0,1fr));max-height:none;overflow:visible}
+.inventory-caption{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bag-capacity{font:700 12px Georgia,serif;color:#e3c98f;border:1px solid #8a704788;padding:2px 7px;letter-spacing:.04em}
+.bag-capacity.full{color:#ffb38a;border-color:#d0703f}
+.bag-slot.over{border-color:#d0703f;box-shadow:inset 0 0 0 1px #d0703f66}
+.bag-keyring{display:flex;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid #8d754833}
+.bag-keyring::before{content:'KEYRING';font:9px 'Cinzel',serif;letter-spacing:.16em;color:#a99876;align-self:center;margin-right:4px}
+.keyring-item{width:34px;height:34px;display:grid;place-items:center;background:#171711;border:1px solid #b08c55;color:#efd4a0;font-size:16px;cursor:help}
+.corpse-loot-full{margin:8px 0 0;font-size:13px;color:#ffb38a}
+@media(max-width:860px){.inventory-pane{order:-1}}
+@media(max-width:440px){.inventory-pane .bag-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.bag-window{padding:12px}}
+.inventory-pane .bag-grid{max-width:calc(6 * clamp(44px,13dvh,96px) + 40px)}
+@media(max-width:440px){.inventory-pane .bag-grid{max-width:none}}
+.bag-discard-toggle{font:12px Georgia,serif;color:#e3c98f;background:#252117;border:1px solid #8a7047;padding:5px 9px;cursor:pointer}
+.bag-discard-toggle[aria-pressed="true"]{color:#fff;background:#6b2a17;border-color:#d0703f}
+.bag-grid.discarding .bag-slot.filled{border-color:#d0703f;cursor:pointer}
+.bag-grid.discarding .bag-slot.filled:hover{background:#3a1a10;outline-color:#d0703f}
+.bag-tooltip .tip-discard{display:block;margin-top:8px;color:#ffb38a;font:13px Georgia,serif}
+.bag-grid.discarding .bag-slot.filled{box-shadow:inset 0 0 0 2px #d0703f,inset 0 0 18px #d0703f55}
+/* 2.8.1 — lore tiers */
+.bag-slot[data-tier="discarded"]{border-color:#5b5446!important;filter:saturate(.75)}
+.bag-slot[data-tier="covenant"]{border-color:#3fc9a0!important;box-shadow:inset 0 0 14px #3fc9a044}
+.corpse-loot-row[data-tier="brownmarked"] strong{color:#7fb0e6}.corpse-loot-row[data-tier="brownbound"] strong{color:#c494e6}.corpse-loot-row[data-tier="brownforged"] strong{color:#efa75a}.corpse-loot-row[data-tier="covenant"] strong{color:#5fe0b8}.corpse-loot-row[data-tier="discarded"] strong{color:#a59c8a}
+
+/* 2.8.1 — A'jol trader */
+.trader-window{position:fixed;inset:0;margin:auto;z-index:400;width:min(760px,calc(100vw - 20px));max-height:calc(100dvh - 20px);display:flex;flex-direction:column;background:linear-gradient(#1c1913,#13110d);border:1px solid #8a7047;box-shadow:0 30px 80px #000c;color:#eadcbc;font-family:Georgia,serif;padding:18px 20px;box-sizing:border-box}
+.trader-window[hidden]{display:none}
+.trader-window header{display:flex;align-items:center;gap:14px;border-bottom:1px solid #8d754844;padding-bottom:10px}
+.trader-window header>div:first-child{flex:1}.trader-window header small{font:10px 'Cinzel',serif;letter-spacing:.18em;color:#a99876}.trader-window h2{margin:2px 0 0;font-weight:400;font-size:26px}
+#traderClose{width:40px;height:40px;background:none;border:1px solid #8a7047;color:#eadcbc;font-size:22px;cursor:pointer}
+.trader-wallet{display:flex;gap:10px}.trader-wallet .croak-unit{display:flex;align-items:center;gap:5px;font-size:15px}
+.trader-tabs{display:flex;gap:6px;align-items:center;margin:12px 0 8px}
+.trader-tabs button{font:13px 'Cinzel',serif;letter-spacing:.1em;padding:7px 16px;background:#1a1712;border:1px solid #6d5a3c;color:#bfae8a;cursor:pointer}
+.trader-tabs button[aria-selected="true"]{background:#3a2e1c;color:#f3e2bd;border-color:#c49a5a}
+.trader-slots{margin-left:auto;font-size:12px;color:#a99876}
+.trader-body{overflow-y:auto;min-height:0;flex:1;padding-right:2px}
+.trader-quick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.trader-quick button{flex:1 1 220px;padding:9px 12px;font:13px Georgia,serif;color:#eadcbc;background:#2a2318;border:1px solid #8a7047;cursor:pointer;text-align:left}
+.trader-quick button b{display:block;font-weight:400;color:#e3c98f;font-size:12px}
+.trader-quick button:disabled{opacity:.45;cursor:default}
+#sellWorn.confirm{background:#5a2414;border-color:#d0703f;color:#fff}
+.trader-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
+.trader-slot,.trader-bb{position:relative;aspect-ratio:1;background:#171711;border:1px solid #6d5a3c;cursor:pointer;padding:4px 4px 16px;display:grid;place-items:center;color:#eadcbc}
+.trader-slot span,.trader-bb span{width:100%;height:100%;display:grid;place-items:center;font-size:22px}
+.trader-slot .item-art,.trader-bb .item-art,.trader-pick-art .item-art,.trader-row-art .item-art{width:100%;height:100%;object-fit:contain}
+.trader-slot em,.trader-bb em{position:absolute;top:3px;right:5px;font:700 11px Georgia,serif;font-style:normal;color:#fff;text-shadow:0 1px 2px #000}
+.trader-slot small,.trader-bb small{position:absolute;left:0;right:0;bottom:2px;font-size:10px;color:#e3c98f;text-align:center}
+.trader-slot.picked{border-color:#e3c98f;box-shadow:0 0 0 1px #e3c98f}
+.trader-slot.unsellable{opacity:.45}
+.trader-slot[data-tier="covenant"]{border-color:#3fc9a0}.trader-slot[data-tier="brownmarked"]{border-color:#5f89b8}.trader-slot[data-tier="brownbound"]{border-color:#9a6fbf}.trader-slot[data-tier="brownforged"]{border-color:#c98a45}
+.trader-pick{display:flex;gap:12px;align-items:center;margin:12px 0;padding:10px;border:1px solid #8d754844;background:#1a1712;min-height:64px;flex-wrap:wrap}
+.trader-pick-art{width:56px;height:56px;display:grid;place-items:center;font-size:26px}
+.trader-pick-text{flex:1;display:flex;flex-direction:column;gap:2px;min-width:140px}.trader-pick-text small{color:#a99876}.trader-pick-text span{color:#e3c98f;font-size:13px}
+.trader-pick-actions{display:flex;gap:8px;flex-wrap:wrap}
+.trader-pick-actions button,.trader-row button{padding:8px 14px;font:13px Georgia,serif;color:#1b140a;background:#d9b977;border:1px solid #f0d9a8;cursor:pointer;white-space:nowrap}
+.trader-row button:disabled{background:#3a3326;color:#8c7f66;border-color:#55493a;cursor:default}
+.trader-hint,.trader-empty{color:#a99876;font-size:13px;margin:0}
+.trader-buyback-wrap h3{font:11px 'Cinzel',serif;letter-spacing:.16em;color:#a99876;margin:6px 0}
+.trader-buyback{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}
+.trader-stock{display:flex;flex-direction:column;gap:8px}
+.trader-row{display:flex;gap:12px;align-items:center;padding:8px;border:1px solid #6d5a3c55;background:#1a1712}
+.trader-row.locked .trader-row-text{opacity:.6}
+.trader-row-art{width:48px;height:48px;flex:none;display:grid;place-items:center;font-size:26px;color:#e3c98f}
+.trader-row-text{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}.trader-row-text span{font-size:13px;color:#d6c7a5}.trader-row-text small{font-size:11px;color:#a99876}
+.trader-note{min-height:18px;margin:8px 0 0;font-size:13px;color:#e3c98f}
+@media(max-width:520px){.trader-window{padding:12px}.trader-window h2{font-size:21px}.trader-wallet{gap:6px}.trader-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.buff-bar{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.buff-bar[hidden]{display:none}
+.buff-chip{position:relative;overflow:hidden;font:10px Georgia,serif;color:#f3e2bd;padding:2px 6px;border:1px solid #8a7047;background:#1b1710}
+.buff-chip i{position:absolute;left:0;bottom:0;height:2px;width:calc(var(--f)*100%);background:#e3c98f}
+.buff-chip.atk{border-color:#c9603f}.buff-chip.def{border-color:#6f8fb0}.buff-chip.heal{border-color:#6fa35a}
+
+/* 2.9.0 — Pootal progression */
+.pootal-realms:has(.realm-card:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.pootal-attune{margin-top:16px;border-top:1px solid #86603a55;padding-top:12px}
+.pootal-attune[hidden]{display:none}
+.pootal-odds{margin:0 0 10px;color:#c5985b;font:14px Georgia,serif}.pootal-odds strong{color:#f0d9a8;font-size:17px}
+.pootal-attune-list{display:flex;flex-wrap:wrap;gap:8px}
+.pootal-attune-list button{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#1a1410;border:1px solid #6d5a3c;color:#d7b17b;font:13px Georgia,serif;cursor:pointer}
+.pootal-attune-list button.picked{border-color:#f0d9a8;background:#3a2a18;color:#fff}
+.pootal-attune-list .has-art{width:28px;height:28px;display:grid;place-items:center}.pootal-attune-list .item-art{width:100%;height:100%;object-fit:contain}
+.pootal-attune-empty{margin:8px 0 0;color:#a99876;font-size:13px}
+
+/* 2.9.5 · Realm Workshop link: out of the game world, clear of buttons on phones. */
+.workshop-link{position:fixed;right:122px;top:32px;z-index:90;color:#dcc598;background:#18251de6;padding:7px 12px;border:1px solid #63725a;border-radius:5px;font:12px system-ui;text-decoration:none}
+body.in-game .workshop-link{display:none}
+/* 2.9.5 · Character select on phones: roster sits under the frog instead of on top of it. */
+@media(max-width:820px){
+  .workshop-link{top:80px;bottom:auto;right:10px;padding:5px 9px;font-size:11px}
+  .character-header{height:72px;padding:10px 14px}
+  .character-layout{display:flex;flex-direction:column;gap:8px;height:calc(100% - 72px);padding:8px 10px 10px}
+  .character-stage{flex:1 1 auto;min-height:0}
+  .character-preview{inset:0 0 78px;min-height:0}
+  .character-plaque{padding:8px 10px}
+  .character-plaque p{margin:3px 0 7px}
+  .character-roster{position:relative;right:auto;bottom:auto;width:100%;height:auto;flex:0 0 auto;padding:10px 12px}
+  .roster-heading{padding:2px 2px 8px}
+  .character-list{max-height:117px;padding:6px 0}
+  .enter-realm{min-height:42px;margin-top:7px}
+}
+/* 2.9.5 · Short screens (phones in landscape): compact header, roster fits the height. */
+@media(max-height:520px) and (min-width:821px){
+  .workshop-link{top:13px;bottom:auto;right:104px;padding:5px 9px;font-size:11px}
+  .character-header{height:52px;padding:6px 14px}
+  .character-header img{height:40px;width:150px}
+  .character-layout{height:calc(100% - 52px);padding:6px 12px 8px;gap:14px}
+  .character-preview{inset:0 0 70px;min-height:0}
+  .character-plaque{padding:7px 10px}
+  .character-plaque h1{font-size:17px}
+  .character-plaque p{margin:2px 0 5px;font-size:13px}
+  .character-roster{padding:8px 10px;min-height:0;overflow:hidden}
+  .roster-heading{padding:0 2px 6px}
+  .character-list{padding:4px 0;min-height:0}
+  .roster-actions{padding-top:6px}
+  .roster-actions button{padding:7px 10px}
+  .enter-realm{min-height:36px;margin-top:6px}
+}
+
+/* ── 2.10.0 · Combat status: Pressure and auto-attack ─────────────────────────────── */
+.combat-status{flex-direction:column;align-items:stretch;gap:6px;min-width:176px}
+.combat-status .pressure-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.combat-status .pressure-row[hidden]{display:none}
+.combat-status small{font-size:8px;color:#a48d69}
+.pressure-pips{display:flex!important;gap:5px}
+.pressure-pips i{width:13px;height:13px;transform:rotate(45deg);border:1px solid #8a6a3e;background:#16120d;transition:background .18s,box-shadow .18s}
+.pressure-pips i.on{background:linear-gradient(135deg,#f0c375,#9c6526);border-color:#f0c375}
+.pressure-pips i.on.full{box-shadow:0 0 9px #ffb84d;animation:pressureFull 1s ease-in-out infinite alternate}
+@keyframes pressureFull{to{box-shadow:0 0 15px #ffcf70}}
+.combat-status .auto-row{display:flex;align-items:center;gap:7px}
+.combat-status .auto-row span{display:block!important;font:9px 'EB Garamond',serif;letter-spacing:.04em;text-transform:none;color:#b7a98d}
+.combat-status #autoDot{width:7px;height:7px;border-radius:50%;background:#3b352b}
+.combat-status #autoDot.on{background:#8fd16a;box-shadow:0 0 6px #8fd16a;animation:autoPulse .9s ease-in-out infinite alternate}
+@keyframes autoPulse{to{opacity:.45}}
+
+/* ── 2.10.0 · Ability bar (desktop) ───────────────────────────────────────────── */
+.desktop-controls.action-bar{display:flex;flex-direction:column;align-items:flex-end;gap:8px;grid-template-columns:none}
+.kit-bar{display:flex;gap:7px}
+.kit-btn{position:relative;width:62px;height:62px;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#2a2218,#0b0a08 75%);border:1px solid #8a6a3e;color:#e9d4ac;cursor:pointer;overflow:hidden;font-family:'Cinzel',serif}
+.kit-btn:hover{border-color:#e0b46a;box-shadow:0 0 0 1px #e0b46a55,0 0 14px #e0b46a33}
+.kit-btn .kit-icon svg{width:30px;height:30px;fill:none;stroke:#e9cf9c;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.kit-btn .kit-icon .accent{stroke:#f0a64a}
+.kit-btn .kit-cd{position:absolute;inset:0;background:conic-gradient(#000b calc(var(--cd,0)*360deg),transparent 0);pointer-events:none}
+.kit-btn .kit-key{position:absolute;left:4px;top:2px;font:600 10px 'Cinzel',serif;font-style:normal;color:#f3dfb7;text-shadow:0 1px 2px #000}
+.kit-btn .kit-name{position:absolute;left:0;right:0;bottom:-1px;font-size:6.5px;letter-spacing:.06em;text-transform:uppercase;color:#cdb48a;background:#000a;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kit-btn .kit-cost{position:absolute;right:4px;top:3px;font:600 9px 'EB Garamond',serif;color:#8fc6ea}
+.kit-btn.cooling .kit-cost{position:absolute;inset:0;display:grid;place-items:center;font:700 17px 'EB Garamond',serif;color:#fff;text-shadow:0 1px 3px #000}
+.kit-btn.cooling .kit-icon{opacity:.45}
+.kit-btn.starved .kit-icon svg{stroke:#6f88a5}.kit-btn.starved .kit-cost{color:#e26a5a}
+.kit-btn.free{border-color:#f0c375;box-shadow:0 0 12px #f0c37566}.kit-btn.free .kit-cost{color:#f0c375}
+.kit-btn .kit-charges{position:absolute;right:4px;bottom:12px;font:700 11px 'EB Garamond',serif;color:#ffd27a}
+.kit-btn.unlearned{opacity:.35}
+.kit-utility{display:flex;gap:7px}
+.util-btn{width:62px;height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:rgba(7,8,10,.78);border:1px solid rgba(201,161,90,.32);color:#d7c6a4;cursor:pointer}
+.util-btn b{font:500 9px 'Cinzel',serif;letter-spacing:.08em;text-transform:uppercase}
+.util-btn small{font:9px 'EB Garamond',serif;color:#857e70}
+.util-btn.flask-btn{position:relative}
+.util-btn.flask-btn .flask-art{position:absolute;left:3px;top:50%;width:22px;height:22px;transform:translateY(-50%)}
+.util-btn.flask-btn b,.util-btn.flask-btn small{margin-left:16px}
+/* ── 2.10.0 · Ability bar (phones) ─────────────────────────────────────────────── */
+.mobile-actions{grid-template-columns:repeat(3,52px)!important}
+.mobile-kit{display:contents}
+.mobile-kit .kit-btn{width:52px;height:52px;border-radius:50%;min-height:0}
+.mobile-kit .kit-btn .kit-icon svg{width:24px;height:24px}
+.mobile-kit .kit-btn .kit-key{left:50%;top:auto;bottom:2px;transform:translateX(-50%);font-size:8px}
+.mobile-kit .kit-btn .kit-cost{right:50%;transform:translateX(50%);top:1px;font-size:8px}
+.mobile-kit .kit-btn.cooling .kit-cost{transform:none;font-size:14px}
+
+/* ── 2.10.0 · Talents ──────────────────────────────────────────────────────── */
+.talents-window{position:fixed;inset:0;z-index:60;display:grid;grid-template-rows:auto auto 1fr auto;gap:0;background:radial-gradient(ellipse at 50% 0%,#2a2116f2,#0a0907fa 70%);color:#eadbc0;pointer-events:auto;padding:22px clamp(16px,4vw,56px) 18px}
+.talents-window[hidden]{display:none}
+.talents-head{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:22px;padding-bottom:14px;border-bottom:1px solid #6b5333}
+.talents-head small{font:500 10px 'Cinzel',serif;letter-spacing:.2em;color:#a48d69}
+.talents-head h2{margin:4px 0 2px;font:500 clamp(22px,2.6vw,32px) 'Cinzel',serif;letter-spacing:.04em}
+.talents-head p{margin:0;font:italic 15px 'EB Garamond',serif;color:#b9a888}
+.talents-points{display:grid;justify-items:center;padding:8px 18px;border:1px solid #8a6a3e;background:#120f0b}
+.talents-points strong{font:600 30px 'Cinzel',serif;color:#ffd27a;line-height:1}
+.talents-points span{font:500 9px 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase;color:#cdb48a}
+.talents-points small{font:12px 'EB Garamond',serif;letter-spacing:0;color:#8f8268}
+.talents-close{width:44px;height:44px;border:1px solid #6b5333;background:#120f0b;color:#eadbc0;font-size:22px;cursor:pointer}
+.talents-tabs{display:none}
+.talents-tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:16px 0;overflow:auto;min-height:0}
+.talent-branch{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #3e3223;background:linear-gradient(#17130ecc,#0d0b09cc)}
+.talent-branch header{position:relative;padding-bottom:8px;border-bottom:1px solid #3e3223}
+.talent-branch header small{font:500 9px 'Cinzel',serif;letter-spacing:.18em;text-transform:uppercase;color:#a48d69}
+.talent-branch header h3{margin:2px 0 0;font:500 20px 'Cinzel',serif;color:#f0d6a2}
+.talent-branch header em{font:italic 14px 'EB Garamond',serif;color:#c9b28a}
+.talent-branch header p{margin:6px 0 0;font:13px/1.35 'EB Garamond',serif;color:#9d8f75}
+.branch-spent{position:absolute;right:0;top:0;font:600 12px 'Cinzel',serif;color:#ffd27a}
+.talent-tier{position:relative;padding:6px 0 6px 44px;border-left:2px solid #3e3223;margin-left:14px}
+.talent-tier::before{content:'';position:absolute;left:-6px;top:50%;width:10px;height:10px;transform:translateY(-50%) rotate(45deg);background:#0d0b09;border:1px solid #8a6a3e}
+.talent-tier.locked{opacity:.5}
+.talent-tier.locked::before{border-color:#3e3223}
+.tier-req{position:absolute;left:12px;top:50%;transform:translateY(-50%);font:600 9px 'EB Garamond',serif;color:#8f8268;white-space:nowrap}
+.tier-nodes{display:flex;flex-wrap:wrap;gap:8px}
+.talent-node{position:relative;flex:1 1 130px;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;text-align:left;background:#120f0b;border:1px solid #4a3b28;color:#cdb895;cursor:pointer;font:15px 'EB Garamond',serif}
+.talent-node .tn-rank{font:600 12px 'Cinzel',serif;color:#8f8268}
+.talent-node .tn-key{position:absolute;right:-6px;top:-7px;width:18px;height:18px;display:grid;place-items:center;font:700 10px 'Cinzel',serif;background:#e0b46a;color:#140f08;border-radius:50%}
+.talent-node.active-skill{border-style:double;border-width:3px}
+.talent-node.can{border-color:#c9a15a;color:#f0dcb4;box-shadow:inset 0 0 0 1px #c9a15a33}
+.talent-node.can:hover{background:#21190f}
+.talent-node.learned{background:linear-gradient(#2c2213,#1a140c);border-color:#d9a55a;color:#fbe7bf}
+.talent-node.learned .tn-rank{color:#ffd27a}
+.talent-node.maxed{border-color:#ffd27a;box-shadow:0 0 10px #ffd27a33}
+.talent-node.picked{outline:2px solid #ffd27a;outline-offset:2px}
+.talent-node.locked{cursor:pointer}
+.talents-foot{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px;padding-top:12px;border-top:1px solid #6b5333;min-height:92px}
+.talents-detail{display:flex;align-items:center;gap:18px}
+.talents-detail .td-text{flex:1}
+.talents-detail small{font:500 9px 'Cinzel',serif;letter-spacing:.16em;text-transform:uppercase;color:#a48d69}
+.talents-detail strong{display:block;margin:2px 0 4px;font:500 18px 'Cinzel',serif;color:#f0d6a2}
+.talents-detail strong span{font-size:12px;color:#8f8268;margin-left:6px}
+.talents-detail p{margin:2px 0;font:15px/1.35 'EB Garamond',serif;color:#d6c6a5}
+.talents-detail p b{font-weight:600;color:#f0d6a2}
+.talents-detail .td-why{color:#d98a6a;font-style:italic}
+.talents-hint{margin:0;font:italic 15px 'EB Garamond',serif;color:#a99a7d}
+.td-learn{min-width:170px;height:48px;border:1px solid #e0b46a;background:linear-gradient(#5a3f1c,#2c1f0f);color:#fde9c2;font:600 12px 'Cinzel',serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.td-learn:disabled{opacity:.4;cursor:default}
+.talents-reset{height:40px;padding:0 16px;border:1px solid #6b5333;background:#120f0b;color:#bca987;font:500 10px 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.talents-reset[hidden]{display:none}
+.talents-empty{grid-column:1/-1;text-align:center;font:italic 18px 'EB Garamond',serif;color:#a99a7d;padding:60px 0}
+.talents-window.view-only .talent-node{cursor:help}
+@media(max-width:900px){
+  .talents-window{padding:12px 12px 10px}
+  .talents-head{grid-template-columns:1fr auto auto;gap:10px}
+  .talents-head p{display:none}
+  .talents-points{padding:4px 10px}.talents-points strong{font-size:22px}
+  .talents-tabs{display:flex;gap:6px;padding-top:10px}
+  .talents-tabs button{flex:1;height:40px;border:1px solid #4a3b28;background:#120f0b;color:#cdb895;font:500 11px 'Cinzel',serif;letter-spacing:.1em;text-transform:uppercase}
+  .talents-tabs button small{color:#ffd27a;margin-left:4px}
+  .talents-tabs button[aria-selected="true"]{border-color:#e0b46a;color:#fde9c2;background:#21190f}
+  .talents-tree{grid-template-columns:1fr;padding:10px 0}
+  .talent-branch{display:none}.talent-branch.current{display:flex}
+  .talent-branch header p{display:none}
+  .talents-foot{grid-template-columns:1fr;gap:8px;min-height:0}
+  .talents-detail{flex-direction:column;align-items:stretch;gap:8px}
+  .td-learn{width:100%}
+  .talents-actions{display:flex;justify-content:flex-end}
+}
+
+/* ── 2.10.0 · Trader: wares on the left, your bag on the right ─────────────────────── */
+.trader-window{inset:0;margin:0;width:auto;max-height:none;padding:0;background:#000b;border:0;box-shadow:none;display:grid;place-items:center}
+.trader-window[hidden]{display:none}
+.trader-frame{width:min(1120px,calc(100vw - 32px));height:min(720px,calc(100dvh - 32px));display:grid;grid-template-rows:auto auto 1fr auto;background:linear-gradient(#1d1912,#120f0b);border:1px solid #8a7047;box-shadow:0 30px 90px #000d,inset 0 0 0 1px #00000080;color:#eadcbc}
+.trader-window .trader-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 22px 12px;border-bottom:1px solid #8d754855}
+.trader-head small{font:500 10px 'Cinzel',serif;letter-spacing:.2em;color:#a48d69}
+.trader-head h2{margin:3px 0 0;font:500 28px 'Cinzel',serif;letter-spacing:.03em}
+.trader-head p{margin:2px 0 0;font:italic 15px 'EB Garamond',serif;color:#a99a7d}
+.trader-x{width:42px;height:42px;border:1px solid #6b5333;background:#120f0b;color:#eadcbc;font-size:22px;cursor:pointer}
+.trader-switch{display:none}
+.trader-panes{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);min-height:0}
+.trader-pane{display:flex;flex-direction:column;min-height:0;padding:14px 18px}
+.trader-wares{border-right:1px solid #8d754833}
+.trader-window .trader-tabs{display:flex;gap:4px;border-bottom:1px solid #8d754833;padding:0;margin:0}
+.trader-window .trader-tabs button{flex:0 0 auto;height:38px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:#a99a7d;font:500 11px 'Cinzel',serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.trader-window .trader-tabs button[aria-selected="true"]{color:#fde9c2;border-bottom-color:#e0b46a}
+.trader-window .trader-tabs small{color:#ffd27a;margin-left:3px}
+.trader-window .trader-hint{margin:10px 2px 8px;font:italic 14px 'EB Garamond',serif;color:#9d8f75}
+.trader-window .trader-stock{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;padding-right:4px}
+.trader-window .trader-row{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:12px;padding:8px 10px;background:#15120d;border:1px solid #3e3223}
+.trader-window .trader-row:hover{border-color:#6b5333}
+.trader-window .trader-row.locked{opacity:.62}
+.trader-window .trader-row-art{width:48px;height:48px;display:grid;place-items:center;font-size:24px;color:#cdb895}
+.trader-window .trader-row-art .item-art{width:44px;height:44px}
+.trader-window .trader-row-text strong{display:block;font:500 16px 'EB Garamond',serif;color:#f0dcb4}
+.trader-window .trader-row-text span{display:block;font:14px 'EB Garamond',serif;color:#c9b896}
+.trader-window .trader-row-text small{display:block;font:12px 'EB Garamond',serif;color:#8f8268}
+.trader-window .trader-row-text small.why{color:#d98a6a}
+.trader-window .trader-row button{min-width:86px;height:38px;padding:0 12px;border:1px solid #c9a15a;background:linear-gradient(#4a3418,#2a1d0e);color:#fde9c2;font:600 13px 'EB Garamond',serif;cursor:pointer}
+.trader-window .trader-row button:disabled{border-color:#4a3b28;background:#15120d;color:#7d725f;cursor:default}
+.trader-bag-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid #8d754833}
+.trader-bag-head h3{margin:0;font:500 15px 'Cinzel',serif;letter-spacing:.08em;color:#f0d6a2}
+.trader-bag-head small{font:13px 'EB Garamond',serif;color:#8f8268}
+.sell-junk{height:36px;padding:0 12px;border:1px solid #8a6a3e;background:#1a150e;color:#e6cf9f;font:13px 'EB Garamond',serif;cursor:pointer}
+.sell-junk b{color:#ffd27a;font-weight:600;margin-left:4px}
+.sell-junk:disabled{opacity:.45;cursor:default}
+.trader-window .trader-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;align-content:start;overflow:auto;min-height:0;flex:1;padding:10px 2px}
+.trader-window .trader-grid.empty{display:flex;align-items:center;justify-content:center}
+.trader-window .trader-empty{margin:0;padding:24px;text-align:center;font:italic 15px 'EB Garamond',serif;color:#8f8268}
+.trader-window .trader-stock .trader-empty{border:1px dashed #3e3223}
+.trader-window .trader-slot{position:relative;aspect-ratio:1;display:grid;place-items:center;padding:4px 4px 14px;background:#15120d;border:1px solid #3e3223;color:#cdb895;cursor:pointer}
+.trader-window .trader-slot .item-art{width:100%;height:100%;object-fit:contain}
+.trader-window .trader-slot em{position:absolute;right:4px;top:2px;font:700 11px 'EB Garamond',serif;font-style:normal;color:#fff;text-shadow:0 1px 2px #000}
+.trader-window .trader-slot small{position:absolute;left:0;right:0;bottom:1px;font:11px 'EB Garamond',serif;color:#ffd27a;text-align:center}
+.trader-window .trader-slot.unsellable small{color:#6f665a}
+.trader-window .trader-slot.picked{border-color:#ffd27a;box-shadow:0 0 0 1px #ffd27a,0 0 12px #ffd27a44}
+.trader-window .trader-slot[data-tier="discarded"]{border-color:#4b4337}
+.trader-window .trader-slot[data-tier="kept"]{border-color:#3f6a8a}
+.trader-window .trader-slot[data-tier="brownmarked"]{border-color:#7d4fa8}
+.trader-window .trader-slot[data-tier="brownbound"]{border-color:#c78a2c}
+.trader-window .trader-pick{min-height:78px;display:flex;align-items:center;gap:12px;padding:10px 4px 0;border-top:1px solid #8d754833}
+.trader-window .trader-pick .trader-hint{margin:0}
+.trader-window .trader-pick-art{width:56px;height:56px;display:grid;place-items:center;border:1px solid #6b5333;background:#15120d}
+.trader-window .trader-pick-art .item-art{width:50px;height:50px}
+.trader-window .trader-pick-text{flex:1;min-width:0}
+.trader-window .trader-pick-text strong{display:block;font:500 16px 'EB Garamond',serif;color:#f0dcb4}
+.trader-window .trader-pick-text small{display:block;font:500 10px 'Cinzel',serif;letter-spacing:.12em;text-transform:uppercase;color:#a48d69}
+.trader-window .trader-pick-text span{display:block;font:14px 'EB Garamond',serif;color:#ffd27a}
+.trader-window .trader-pick-actions{display:flex;flex-direction:column;gap:5px}
+.trader-window .trader-pick-actions button{height:32px;padding:0 12px;border:1px solid #c9a15a;background:linear-gradient(#4a3418,#2a1d0e);color:#fde9c2;font:13px 'EB Garamond',serif;cursor:pointer}
+.trader-window .trader-foot{display:flex;align-items:center;gap:18px;padding:10px 22px;border-top:1px solid #8d754855;background:#0e0c09}
+.trader-window .trader-foot .trader-wallet{display:flex;gap:8px}
+.trader-window .trader-note{margin:0;font:italic 15px 'EB Garamond',serif;color:#e6cf9f}
+@media(max-width:820px){
+  .trader-frame{width:100vw;height:100dvh;border:0}
+  .trader-window .trader-head{padding:12px 14px 8px}.trader-head h2{font-size:22px}.trader-head p{display:none}
+  .trader-switch{display:flex;gap:4px;padding:8px 14px 0}
+  .trader-switch button{flex:1;height:38px;border:1px solid #4a3b28;background:#120f0b;color:#cdb895;font:500 11px 'Cinzel',serif;letter-spacing:.1em;text-transform:uppercase}
+  .trader-switch button[aria-selected="true"]{border-color:#e0b46a;color:#fde9c2;background:#21190f}
+  .trader-switch small{color:#ffd27a;margin-left:4px}
+  .trader-panes{grid-template-columns:1fr}
+  .trader-pane{padding:10px 14px}
+  .trader-window[data-pane="wares"] .trader-bag,.trader-window[data-pane="bag"] .trader-wares{display:none}
+  .trader-wares{border-right:0}
+  .trader-window .trader-tabs{overflow-x:auto}
+  .trader-window .trader-tabs button{padding:0 10px;font-size:10px}
+  .trader-window .trader-row{grid-template-columns:40px 1fr auto;gap:8px}
+  .trader-window .trader-row-art{width:40px;height:40px}.trader-window .trader-row-art .item-art{width:38px;height:38px}
+  .trader-window .trader-foot{padding:8px 14px;flex-wrap:wrap;gap:8px}
+}
+
+/* ── 2.10.0 · Character creator: frog left, model centre, class right, appearance along the bottom ─── */
+.character-modal.creator-screen{position:fixed;inset:0;display:block;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#1d241c 0%,#0b0d0b 62%,#060706 100%);backdrop-filter:none;z-index:40}
+.character-modal.creator-screen[hidden]{display:none}
+.creator-layout{position:absolute;inset:0;display:grid;grid-template-columns:minmax(220px,290px) minmax(0,1fr) minmax(250px,330px);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head head" "races stage classes" "races confirm classes" "app app app";gap:0 22px;padding:18px 28px 0;color:#eadbc0}
+.cr-head{grid-area:head;display:flex;align-items:flex-start;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #6b533388}
+.cr-head small{font:500 10px 'Cinzel',serif;letter-spacing:.22em;color:#a48d69}
+.cr-head h2{margin:4px 0 0;font:500 28px 'Cinzel',serif;letter-spacing:.05em}
+.cr-close{width:44px;height:44px;border:1px solid #6b5333;background:#120f0b;color:#eadbc0;font-size:22px;cursor:pointer}
+.creator-layout h3{margin:16px 0 10px;font:500 14px 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase;color:#f0d6a2}
+.creator-layout h3 small{display:block;margin-top:2px;font:italic 13px 'EB Garamond',serif;letter-spacing:0;text-transform:none;color:#8f8268}
+.cr-races{grid-area:races;min-height:0;overflow:auto;padding-right:4px}
+.cr-classes{grid-area:classes;min-height:0;overflow:auto;padding-left:4px}
+.creator-layout .frog-type-grid{display:flex;flex-direction:column;gap:6px}
+.creator-layout .frog-type-grid button{display:grid;grid-template-columns:22px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;padding:10px 12px;background:#100f0c;border:1px solid #3e3223;color:#d9c8a6;cursor:pointer;min-height:0}
+.creator-layout .frog-type-grid button i{grid-row:1/3;width:22px;height:22px;border-radius:50%;background:var(--sw);box-shadow:inset 0 -3px 6px #0006,0 0 0 2px #0008}
+.creator-layout .frog-type-grid strong{font:500 16px 'EB Garamond',serif;color:#f0dcb4}
+.creator-layout .frog-type-grid small{font:13px 'EB Garamond',serif;color:#8f8268}
+.creator-layout .frog-type-grid button:hover,.creator-layout .discipline-grid button:hover{border-color:#8a6a3e}
+.creator-layout .frog-type-grid button.active,.creator-layout .discipline-grid button.active{border-color:#e0b46a;background:linear-gradient(90deg,#2a2113,#14110c);box-shadow:inset 3px 0 0 #e0b46a}
+.cr-stage{grid-area:stage;position:relative;min-height:0;display:flex;flex-direction:column}
+.cr-stage #creatorPreviewMount{flex:1;min-height:0;position:relative}
+.cr-stage #creatorPreviewMount canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+.cr-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;font:500 9px 'Cinzel',serif;letter-spacing:.2em;text-transform:uppercase;color:#8f8268;pointer-events:none}
+#creatorPreviewLabel{margin:0;text-align:center;font:italic 17px 'EB Garamond',serif;color:#e0b46a}
+.cr-confirm{grid-area:confirm;justify-self:center;width:min(440px,100%);display:grid;gap:8px;padding:12px 0 14px}
+.creator-layout .creator-name{display:grid;gap:5px}
+.creator-layout .creator-name>span:first-child{font:500 10px 'Cinzel',serif;letter-spacing:.16em;text-transform:uppercase;color:#a48d69;text-align:center}
+.cr-name-row{display:flex;gap:6px}
+.cr-name-row input{flex:1;height:48px;padding:0 14px;background:#0c0b09;border:1px solid #6b5333;color:#fbe7bf;font:20px 'EB Garamond',serif;text-align:center}
+.cr-name-row input:focus{outline:none;border-color:#e0b46a;box-shadow:0 0 0 1px #e0b46a55}
+.cr-dice{width:48px;height:48px;border:1px solid #6b5333;background:#120f0b;color:#e0b46a;font-size:24px;cursor:pointer}
+.creator-layout .creator-submit{height:52px;border:1px solid #e0b46a;background:linear-gradient(#5a3f1c,#2c1f0f);color:#fde9c2;font:600 13px 'Cinzel',serif;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;width:100%}
+.creator-layout .creator-submit:hover{background:linear-gradient(#6b4b22,#3a2913)}
+.cr-error{margin:0;min-height:18px;text-align:center;font:italic 14px 'EB Garamond',serif;color:#e08a6a}
+.creator-layout .discipline-grid{display:flex;flex-direction:column;gap:6px}
+.creator-layout .discipline-grid button{display:grid;text-align:left;padding:10px 14px;background:#100f0c;border:1px solid #3e3223;color:#d9c8a6;cursor:pointer;min-height:0}
+.creator-layout .discipline-grid strong{font:500 16px 'Cinzel',serif;letter-spacing:.06em;color:#f0dcb4}
+.creator-layout .discipline-grid em{font:italic 14px 'EB Garamond',serif;color:#c9b28a}
+.creator-layout .discipline-grid small{font:13px 'EB Garamond',serif;color:#8f8268}
+.class-detail{margin-top:10px;padding:12px;border:1px solid #3e3223;background:#0d0c0a}
+.class-detail .cd-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}
+.class-detail .cd-stats span{display:grid;justify-items:center;padding:5px 0;background:#15120d;font:10px 'Cinzel',serif;letter-spacing:.06em;color:#a48d69}
+.class-detail .cd-stats b{font:600 17px 'EB Garamond',serif;color:#ffd27a}
+.class-detail p{margin:6px 0 0;font:14px 'EB Garamond',serif;color:#cdbb98}
+.class-detail p small{display:block;font:500 9px 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase;color:#8f8268}
+.class-detail p em{display:inline-grid;place-items:center;width:16px;height:16px;font:700 10px 'Cinzel',serif;font-style:normal;background:#3e3223;color:#f0dcb4;border-radius:2px}
+.class-detail .cd-tree{color:#8f8268;font-style:italic}.class-detail .cd-tree.ready{color:#9fd08a}
+.cr-appearance{grid-area:app;display:flex;align-items:center;justify-content:center;gap:28px;margin:0 -28px;padding:14px 28px 16px;border-top:1px solid #6b533388;background:#0a0908e6;flex-wrap:wrap}
+.cr-slider{display:flex;align-items:center;gap:10px;font:500 10px 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase;color:#a48d69}
+.cr-slider input{width:200px;accent-color:#e0b46a}
+.cr-slider output{min-width:40px;font:14px 'EB Garamond',serif;letter-spacing:0;color:#f0dcb4}
+.cr-skin{display:flex;align-items:center;gap:10px;font:500 10px 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase;color:#a48d69}
+.skin-swatches{display:flex;gap:6px}
+.skin-swatches button{width:26px;height:26px;border-radius:50%;border:2px solid #0008;background:var(--sw);cursor:pointer;box-shadow:inset 0 -3px 6px #0006}
+.skin-swatches button.active{border-color:#ffd27a;box-shadow:0 0 0 2px #ffd27a55}
+.cr-custom{position:relative;width:26px;height:26px;border-radius:50%;overflow:hidden;border:2px dashed #8a6a3e;cursor:pointer}
+.cr-custom input{position:absolute;inset:-6px;width:40px;height:40px;border:0;padding:0;cursor:pointer}
+@media(max-width:900px){
+  .character-modal.creator-screen{overflow-y:auto}
+  .creator-layout{position:relative;inset:auto;min-height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"head" "stage" "races" "classes" "app" "confirm";padding:12px 14px 0;gap:0}
+  .cr-head h2{font-size:22px}
+  .cr-stage{height:38vh;min-height:240px}
+  .creator-layout h3{margin:12px 0 8px}
+  .cr-races,.cr-classes,.cr-stage,.cr-appearance,.cr-head{min-width:0}
+  .cr-races,.cr-classes{overflow:visible;padding:0}
+  .creator-layout .frog-type-grid,.creator-layout .discipline-grid{flex-direction:row;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+  .creator-layout .frog-type-grid button{flex:0 0 150px;scroll-snap-align:start}
+  .creator-layout .discipline-grid button{flex:0 0 190px;scroll-snap-align:start}
+  .cr-appearance{margin:12px -14px 0;padding:12px 14px;gap:12px;justify-content:stretch}
+  .cr-slider{flex:1 1 100%}.cr-slider input{flex:1;width:auto}
+  .cr-confirm{position:sticky;bottom:0;width:auto;margin:0 -14px;padding:10px 14px 14px;background:#0a0908;box-shadow:0 -12px 18px #0a0908;border-top:1px solid #6b533388;z-index:3}
+  .cr-name-row input{height:44px}.cr-dice{height:44px;width:44px}
+}
+
+body.creating .workshop-link{display:none}
+@media(min-width:901px){.talents-window{grid-template-rows:auto auto auto auto;align-content:center}.talents-tree{max-height:calc(100dvh - 300px)}.talents-foot{min-height:86px}}
+/* 2.10.0 · Painted talent icons: art is the tile, states are overlays. */
+.talent-node{justify-content:flex-start;padding:6px 10px 6px 6px}
+.talent-node .tn-art{flex:0 0 40px;width:40px;height:40px;display:block;filter:saturate(.55) brightness(.78);transition:filter .15s}
+.talent-node .tn-name{flex:1;min-width:0;line-height:1.15}
+.talent-node.can .tn-art,.talent-node.learned .tn-art{filter:none}
+.talent-node.locked .tn-art{filter:grayscale(1) brightness(.55)}
+.talent-node.learned .tn-art{box-shadow:0 0 0 1px #ffd27a}
+.talent-node.active-skill .tn-art{border-radius:2px}
+.talents-detail .td-art{flex:0 0 72px;width:72px;height:72px;align-self:flex-start;box-shadow:0 0 0 1px #8a6a3e}
+.kit-btn .kit-art{width:46px;height:46px;display:block;pointer-events:none}
+.kit-btn.cooling .kit-art,.kit-btn.starved .kit-art{filter:saturate(.4) brightness(.6)}
+.mobile-kit .kit-btn .kit-art{width:40px;height:40px;border-radius:50%}
+@media(max-width:900px){.talents-detail .td-art{width:56px;height:56px;flex-basis:56px}.talent-node .tn-art{flex-basis:36px;width:36px;height:36px}}
+.kit-btn .kit-key,.kit-btn .kit-cost{z-index:2;padding:0 3px;background:#0b0907d9;border-radius:2px;line-height:13px}
+.kit-btn.cooling .kit-cost{background:none}
+.kit-btn .kit-cd{z-index:1}
+.kit-btn .kit-name{z-index:2}
+/* ── 2.10.1 · Action bar: 8 slots along the bottom, keys 1-8 ─────────────────────── */
+.desktop-controls.hotbar-dock{left:50%;right:auto;bottom:14px;transform:translateX(-50%);display:flex;flex-direction:row;align-items:flex-end;gap:10px;padding:7px 8px;background:linear-gradient(180deg,rgba(12,10,8,.78),rgba(5,5,4,.9));border:1px solid rgba(201,161,90,.3);box-shadow:0 10px 34px #000a,inset 0 1px rgba(255,220,160,.06)}
+.hotbar{display:flex;gap:6px}
+.hb-slot.kit-btn{width:58px;height:58px}
+.hb-slot.kit-btn:nth-child(5){margin-right:8px}
+.hb-slot.kit-btn:nth-child(5)::after{content:'';position:absolute;right:-8px;top:8px;bottom:8px;width:1px;background:rgba(201,161,90,.25)}
+.hb-slot.empty{background:rgba(0,0,0,.42);border-style:dashed;border-color:rgba(201,161,90,.3)}
+.hb-slot.empty:hover{border-color:#e0b46a;background:rgba(201,161,90,.08)}
+.hb-plus{font:300 22px 'EB Garamond',serif;color:rgba(231,214,180,.35)}
+.hb-slot .item-art,.hb-slot .kit-art.flask{width:42px;height:42px;object-fit:contain;display:block;pointer-events:none}
+.hb-slot .kit-icon{display:grid;place-items:center;font-size:24px}
+.hb-slot .kit-charges{bottom:13px;z-index:2;padding:0 3px;background:#0b0907d9;border-radius:2px;line-height:13px}
+.hb-slot.none-left .kit-icon{opacity:.35;filter:grayscale(1)}
+.hb-slot.none-left .kit-charges{color:#e26a5a}
+.hb-slot.drop{border-color:#f0c375;box-shadow:0 0 0 2px #f0c37566}
+.hb-slot.unlearned{opacity:.5}
+.hb-lock{position:absolute;right:4px;bottom:13px;z-index:2;font-size:10px;filter:grayscale(1)}
+.hotbar-dock .kit-utility{flex-direction:column;gap:5px}
+.hotbar-dock .util-btn{min-height:0;width:58px;height:27px;flex-direction:row;gap:5px}
+.hotbar-dock .util-btn small{font-size:8px}
+.objective-wrap{bottom:98px}
+.boss-hud{bottom:96px;width:min(620px,calc(100vw - 120px))}
+.game-shell.boss-active .objective-wrap{bottom:150px}
+.game-shell.boss-active .spell-hud{bottom:18px}
+@media(max-width:1120px) and (min-width:761px){.spell-hud,.game-shell.boss-active .spell-hud{bottom:96px}}
+/* The picker: what goes in this slot */
+.hotbar-picker{position:absolute;z-index:30;width:300px;max-height:min(420px,70vh);overflow:auto;background:#0b0a08f2;border:1px solid rgba(201,161,90,.5);box-shadow:0 18px 50px #000c;padding:0 0 8px}
+.hotbar-picker[hidden]{display:none}
+.hotbar-picker header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 8px;border-bottom:1px solid rgba(201,161,90,.18);font:500 11px 'Cinzel',serif;letter-spacing:.12em;text-transform:uppercase;color:#e7d3a8;position:sticky;top:0;background:#0b0a08}
+.hbp-x{background:none;border:0;font-size:20px;line-height:1;cursor:pointer;color:#a59a86;padding:0 4px}
+.hotbar-picker section{padding:6px 8px 0}
+.hotbar-picker section>small{display:block;padding:6px 4px 4px;font:8px 'Cinzel',serif;letter-spacing:.18em;text-transform:uppercase;color:#8f887a}
+.hbp-opt{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border:1px solid transparent;background:none;cursor:pointer;text-align:left}
+.hbp-opt:hover{background:rgba(201,161,90,.08);border-color:rgba(201,161,90,.3)}
+.hbp-opt.current{border-color:rgba(240,195,117,.6);background:rgba(240,195,117,.08)}
+.hbp-art{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#2a2218,#0b0a08 75%);border:1px solid #5c4628}
+.hbp-art svg{width:22px;height:22px;fill:none;stroke:#e9cf9c;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hbp-art img{width:30px;height:30px;object-fit:contain}
+.hbp-opt strong{display:block;font:500 13px 'EB Garamond',serif;color:#efe4cc}
+.hbp-opt small{display:block;font-size:11px;color:#8f887a}
+.hbp-none{margin:2px 6px 6px;font-size:12px;color:#8f887a;font-style:italic}
+.hotbar-picker footer{padding:8px 12px 0}
+.hbp-clear{width:100%;padding:7px;background:none;border:1px solid rgba(166,64,44,.5);color:#d98b78;cursor:pointer;font:9px 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase}
+/* Phones: two rows of four beside Dodge and Guard */
+.mobile-actions.has-hotbar,.mobile-actions{display:flex!important;align-items:flex-end;gap:8px}
+.mobile-hotbar{display:grid;grid-template-columns:repeat(4,42px);gap:6px}
+.mobile-hotbar .hb-slot.kit-btn{width:42px;height:42px;border-radius:10px;min-height:0}
+.mobile-hotbar .hb-slot.kit-btn:nth-child(5){margin-right:0}
+.mobile-hotbar .hb-slot.kit-btn:nth-child(5)::after{display:none}
+.mobile-hotbar .kit-art,.mobile-hotbar .item-art,.mobile-hotbar .kit-art.flask{width:31px;height:31px}
+.mobile-hotbar .kit-icon svg{width:22px;height:22px}
+.mobile-hotbar .kit-key{font-size:8px;left:2px;top:1px}
+.mobile-hotbar .kit-cost{font-size:8px;right:2px;top:1px}
+.mobile-hotbar .hb-slot.cooling .kit-cost{font-size:13px}
+.mobile-hotbar .kit-charges{bottom:2px;right:2px;font-size:10px}
+.mobile-actions .m-util{width:42px;height:42px;min-height:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.mobile-actions .m-util small{font:7px 'Cinzel',serif;letter-spacing:.06em;margin-top:2px}
+.mobile-utils{display:flex;flex-direction:column;gap:6px}
+@media(max-width:760px){.hotbar-picker{left:8px!important;right:8px;bottom:128px!important;width:auto}.objective-wrap{bottom:132px}.boss-hud{bottom:126px}.game-shell.boss-active .objective-wrap{bottom:180px}.move-pad{width:108px;height:108px}.mobile-controls{inset:auto 10px 14px 10px}}

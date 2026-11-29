@@ -1,0 +1,56 @@
+{
+  "tree": {
+    "rotationDegreesY": 180,
+    "vertices": 45148,
+    "triangles": 65836,
+    "faceRays": [
+      {
+        "y": 1.5534212112426757,
+        "faceZ": 0.2436746060848236,
+        "blockedBefore": 1,
+        "blockedAfter": 0
+      },
+      {
+        "y": 1.5768847465515137,
+        "faceZ": 0.2400621920824051,
+        "blockedBefore": 1,
+        "blockedAfter": 0
+      },
+      {
+        "y": 1.6003482818603516,
+        "faceZ": 0.2328529953956604,
+        "blockedBefore": 1,
+        "blockedAfter": 0
+      }
+    ],
+    "floorSupportVertices": 2902,
+    "faceOpeningTrianglesRemoved": 3806
+  },
+  "toad": {
+    "rotationDegreesY": 180,
+    "vertices": 45148,
+    "triangles": 64630,
+    "faceRays": [
+      {
+        "y": 1.810103605389595,
+        "faceZ": 0.2860383093357086,
+        "blockedBefore": 2,
+        "blockedAfter": 0
+      },
+      {
+        "y": 1.8476301610469816,
+        "faceZ": 0.2963981330394745,
+        "blockedBefore": 1,
+        "blockedAfter": 0
+      },
+      {
+        "y": 1.8851567167043686,
+        "faceZ": 0.27619415521621704,
+        "blockedBefore": 1,
+        "blockedAfter": 0
+      }
+    ],
+    "floorSupportVertices": 2975,
+    "faceOpeningTrianglesRemoved": 5012
+  }
+}

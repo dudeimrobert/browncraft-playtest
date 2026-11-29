@@ -703,6 +703,13 @@ export function poseFrogRigIdle(model,time=0,amount=1,fighting=false){
   }
 }
 
+// Distance-locked locomotion (Alpha 2.7.0): idle, walk and run are blended by ground speed and the
+// step cycle advances by distance actually covered, so the feet do not slide.
+export function poseFrogRigLocomotion(model,{speed=0,moved=0,time=0,scale=1,fighting=false}={}){
+  if(model?.userData?.poseLocomotion)return model.userData.poseLocomotion({speed,moved,time,scale});
+  if(speed>.25)return poseFrogRigWalk(model,time,Math.min(1,speed/5),fighting);
+  return poseFrogRigIdle(model,time,1,fighting);
+}
 export function poseFrogRigWalk(model,time=0,strength=1,fighting=false){
   if(model?.userData?.nativeAnimations)return model.userData.poseNative(strength>1?'Run_Anime':'Walk',time*strength,true);
   const speed=fighting?8.9:10.6, ph=time*speed;

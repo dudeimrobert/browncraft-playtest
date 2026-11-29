@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Browncraft — Alpha 2.6.0</title>
+  <title>Browncraft — Alpha 2.11.0 · The Missing Minute</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=2.6.9" />
+  <link rel="stylesheet" href="./styles.css?v=2.11.0" />
+  <link rel="stylesheet" href="./assets/character-select-dusk.css?v=2.11.0" />
   <script type="importmap">
   {
     "imports": {
@@ -50,14 +51,14 @@
         </div>
       </div>
       <div class="original-login-footer">
-        <span>Alpha 2.6.9 · SHROUD ARMOR TEST</span>
+        <span>Alpha 2.11.0 · THE MISSING MINUTE</span>
         <button id="soundBtn" type="button">Sound · On</button>
       </div>
     </section>
 
 
     <section id="characterSelect" class="character-select" hidden>
-      <img class="character-bg" src="./assets/region-overview-bf.png" alt="" />
+      <img class="character-bg" src="./assets/ajol-dusk.webp" alt="" fetchpriority="high" />
       <div class="character-shade"></div>
       <header class="character-header">
         <div>
@@ -86,35 +87,46 @@
         </aside>
       </div>
 
-      <div id="newCharacterModal" class="character-modal" hidden>
-        <div class="creator-shell"><div class="creator-live"><div class="creator-live-heading">YOUR WANDERER <small>DRAG TO ROTATE</small></div><div id="creatorPreviewMount"></div><p id="creatorPreviewLabel">Tree Frog · Knight</p><p>Prototype species silhouettes and class starter gear</p></div><form id="newCharacterForm" class="creator-card">
-          <div class="creator-title"><span>Create Wanderer</span><button id="closeCreatorBtn" type="button">×</button></div>
-          <label class="creator-name"><span>Name</span><input id="newCharacterName" maxlength="18" autocomplete="off" placeholder="Name your wanderer" required /></label>
-          <div class="creator-label">Frog Archetype <small>— placeholders, all classes available</small></div>
-          <div class="frog-type-grid" id="frogTypeGrid">
-            <button type="button" data-frog="tree" class="active">🐸 <strong>Tree Frog</strong><small>Lean · lanky</small></button>
-            <button type="button" data-frog="bull">🐸 <strong>Bullfrog</strong><small>Broad · robust</small></button>
-            <button type="button" data-frog="dart">🐸 <strong>Dart Frog</strong><small>Small · vivid</small></button>
-            <button type="button" data-frog="horned">🐸 <strong>Horned Frog</strong><small>Round · stout</small></button>
-            <button type="button" data-frog="glass">🐸 <strong>Glass Frog</strong><small>Slender · pale</small></button>
-            <button type="button" data-frog="toad">🐸 <strong>Swamp Toad</strong><small>Stocky · earthy</small></button>
+      <div id="newCharacterModal" class="character-modal creator-screen" hidden>
+        <form id="newCharacterForm" class="creator-layout" novalidate>
+          <header class="cr-head"><div><small>A'JOL · WHERE ALL LIFE BEGINS</small><h2>Create Wanderer</h2></div><button id="closeCreatorBtn" class="cr-close" type="button" aria-label="Close">×</button></header>
+          <section class="cr-races" aria-labelledby="crRacesTitle">
+            <h3 id="crRacesTitle">Frog <small>Appearance only</small></h3>
+            <div class="frog-type-grid" id="frogTypeGrid">
+              <button type="button" data-frog="tree" class="active"><i style="--sw:#789c55"></i><strong>Tree Frog</strong><small>Lean · lanky</small></button>
+              <button type="button" data-frog="bull"><i style="--sw:#6f8650"></i><strong>Bullfrog</strong><small>Broad · robust</small></button>
+              <button type="button" data-frog="dart"><i style="--sw:#389cbd"></i><strong>Dart Frog</strong><small>Small · vivid</small></button>
+              <button type="button" data-frog="horned"><i style="--sw:#aaa054"></i><strong>Horned Frog</strong><small>Round · stout</small></button>
+              <button type="button" data-frog="glass"><i style="--sw:#9bbc98"></i><strong>Glass Frog</strong><small>Slender · pale</small></button>
+              <button type="button" data-frog="toad"><i style="--sw:#857050"></i><strong>Swamp Toad</strong><small>Stocky · earthy</small></button>
+            </div>
+          </section>
+          <section class="cr-stage">
+            <span class="cr-hint">Drag to rotate</span>
+            <div id="creatorPreviewMount"></div>
+            <p id="creatorPreviewLabel">Tree Frog · Knight</p>
+          </section>
+          <section class="cr-classes" aria-labelledby="crClassTitle">
+            <h3 id="crClassTitle">Class <small>Shapes how you fight</small></h3>
+            <div class="discipline-grid">
+              <button type="button" data-discipline="knight" class="active"><strong>Knight</strong><em>The disciplined vessel</em><small>Armor, endurance and controlled force</small></button>
+              <button type="button" data-discipline="caster"><strong>Warlock</strong><em>The bargainer</em><small>Forbidden Brown arts</small></button>
+              <button type="button" data-discipline="rogue"><strong>Rogue</strong><em>The silent release</em><small>Speed and precision</small></button>
+              <button type="button" data-discipline="shaman"><strong>Shaman</strong><em>The listener</em><small>Primal rites and renewal</small></button>
+            </div>
+            <div id="classDetail" class="class-detail" aria-live="polite"></div>
+          </section>
+          <div class="cr-confirm">
+            <label class="creator-name"><span>Name your wanderer</span><span class="cr-name-row"><input id="newCharacterName" maxlength="18" autocomplete="off" placeholder="Name" /><button type="button" id="randomNameBtn" class="cr-dice" aria-label="Random name" title="Random name">⚄</button></span></label>
+            <button class="creator-submit" id="creatorSubmit" type="submit">Begin as Knight</button>
+            <p id="creatorError" class="cr-error" aria-live="polite"></p>
           </div>
-          <div class="creator-label">Appearance</div>
-          <div class="frog-appearance-controls">
-            <label>Head <input id="frogHead" type="range" min="85" max="125" value="110"/><output id="frogHeadOut">110%</output></label>
-            <label>Build <input id="frogBuild" type="range" min="85" max="120" value="100"/><output id="frogBuildOut">100%</output></label>
-            <label>Skin <input id="frogColor" type="color" value="#789c55"/></label>
-          </div>
-          <div class="creator-label">Class</div>
-          <div class="discipline-grid">
-            <button type="button" data-discipline="knight" class="active"><strong>Knight</strong><small>Steel, guard & balance</small></button>
-            <button type="button" data-discipline="caster"><strong>Warlock</strong><small>Brown arts & curses</small></button>
-            <button type="button" data-discipline="rogue"><strong>Rogue</strong><small>Speed & precision</small></button>
-            <button type="button" data-discipline="shaman"><strong>Shaman</strong><small>Primal rites & resilience</small></button>
-          </div>
-          <p class="creator-note">Your frog determines appearance, not stats. Each class begins with modest starter gear; future talents may branch into other playstyles.</p>
-          <button class="creator-submit" type="submit">Create Character</button>
-        </form></div>
+          <footer class="cr-appearance">
+            <label class="cr-slider"><span>Head</span><input id="frogHead" type="range" min="85" max="125" value="110"/><output id="frogHeadOut">110%</output></label>
+            <label class="cr-slider"><span>Build</span><input id="frogBuild" type="range" min="85" max="120" value="100"/><output id="frogBuildOut">100%</output></label>
+            <div class="cr-skin"><span>Skin</span><div id="skinSwatches" class="skin-swatches"></div><label class="cr-custom" title="Custom color"><input id="frogColor" type="color" value="#789c55"/></label></div>
+          </footer>
+        </form>
       </div>
     </section>
 
@@ -139,17 +151,21 @@
         </div>
       </section>
 
+      <div id="traverseVeil" class="traverse-veil" hidden aria-live="polite"><div><small>Traversing the Brown</small><strong id="traverseName"></strong><p id="traverseBlurb"></p></div></div>
+
       <header class="hud-top">
         <div class="player-status">
           <div class="player-title"><span id="playerName">The Wanderer</span><span id="levelLabel">Lv 1</span></div>
           <div class="status-row"><span class="label">HP</span><div class="bar"><i id="hpBar"></i></div><span id="hpText">100 / 100</span></div>
           <div class="status-row"><span class="label">Gut</span><div class="bar"><i id="stamBar"></i></div><span id="stamText">100 / 100</span></div>
           <div class="status-row"><span class="label">Brown</span><div class="bar"><i id="brownBar"></i></div><span id="brownText">60 / 60</span></div>
+          <div id="buffBar" class="buff-bar" aria-label="Active effects" hidden></div>
           <div class="essence-row"><span>Brown Essence</span><strong id="xpText">0 / 100</strong></div>
         </div>
         <div class="realm-status">
           <button id="menuBtn" class="menu-button" aria-label="Open menu">◇ Menu</button>
           <div id="regionName">A’jol</div>
+          <small id="passageLabel" class="passage-label"></small>
           <small id="modeLabel">ROAM</small>
         </div>
       </header>
@@ -159,9 +175,9 @@
         <div class="bar enemy"><i id="targetBar"></i></div>
       </div>
 
-      <div id="spellHud" class="spell-hud" aria-live="polite">
-        <div id="spellIcon" class="spell-icon" aria-hidden="true"></div>
-        <div><small>Selected Brown Skill</small><strong id="spellName">Fart Charge</strong><span>E to switch · Q to cast</span></div>
+      <div id="spellHud" class="spell-hud combat-status" aria-live="polite">
+        <div class="pressure-row" id="pressureRow"><small>Pressure</small><span id="pressurePips" class="pressure-pips"></span></div>
+        <div class="auto-row"><i id="autoDot"></i><span id="autoText">Select a foe to start swinging</span></div>
       </div>
 
       <div id="bossHud" class="boss-hud" hidden>
@@ -176,26 +192,25 @@
         <button id="interactBtn" class="context-btn" hidden>Interact</button>
       </div>
 
-      <div id="desktopControls" class="desktop-controls">
-        <button data-act="light">Light<br><small>J / 1</small></button>
-        <button data-act="heavy">Heavy<br><small>K / 2</small></button>
-        <button data-act="cast"><span data-spell-label>Fart Charge</span><br><small>Q</small></button>
-        <button data-act="dodge">Dodge<br><small>Space</small></button>
-        <button data-block="true">Guard<br><small>Shift</small></button>
-        <button data-act="flask">Flask<br><small>F / 3</small></button>
+      <div id="desktopControls" class="desktop-controls action-bar hotbar-dock">
+        <div id="hotbar" class="hotbar" role="toolbar" aria-label="Action bar, keys 1 to 8"></div>
+        <div class="kit-utility">
+          <button data-act="dodge" class="util-btn"><b>Dodge</b><small>Space</small></button>
+          <button data-block="true" class="util-btn"><b>Guard</b><small>Shift</small></button>
+        </div>
       </div>
+      <div id="hotbarPicker" class="hotbar-picker" role="dialog" aria-label="Choose what goes in this slot" hidden></div>
 
       <div id="mobileControls" class="mobile-controls" hidden>
         <div id="movePad" class="move-pad" aria-label="Movement pad">
           <div id="moveKnob" class="move-knob"></div>
         </div>
         <div class="mobile-actions">
-          <button data-act="light">⚔</button>
-          <button data-act="heavy">✦</button>
-          <button data-act="cast" aria-label="Cast Fart Charge"><span data-spell-label>Charge</span></button>
-          <button data-act="dodge">↻</button>
-          <button data-block="true">▣</button>
-          <button data-act="flask">◒</button>
+          <div id="mobileHotbar" class="mobile-hotbar" role="toolbar" aria-label="Action bar"></div>
+          <div class="mobile-utils">
+            <button data-act="dodge" class="m-util" aria-label="Dodge">↻ <small>Dodge</small></button>
+            <button data-block="true" class="m-util" aria-label="Guard">▣ <small>Guard</small></button>
+          </div>
         </div>
       </div>
 
@@ -207,6 +222,39 @@
           <button id="resumeBtn" class="resume">Resume</button>
         </nav>
         <section id="menuPanel" class="menu-panel"></section>
+      </aside>
+      <aside id="talents" class="talents-window" role="dialog" aria-modal="true" aria-label="Talents" hidden>
+        <header class="talents-head">
+          <div><small id="talentsWhere">A'JOL · THE BROWNWELL</small><h2 id="talentsTitle">The Disciplined Vessel</h2><p id="talentsBlurb"></p></div>
+          <div class="talents-points"><strong id="talentsFree">0</strong><span>Talent Points</span><small id="talentsLevel">Level 1</small></div>
+          <button id="talentsClose" class="talents-close" aria-label="Close talents">×</button>
+        </header>
+        <nav id="talentsTabs" class="talents-tabs" role="tablist"></nav>
+        <div id="talentsTree" class="talents-tree"></div>
+        <footer class="talents-foot">
+          <div id="talentsDetail" class="talents-detail" aria-live="polite"></div>
+          <div class="talents-actions"><button id="talentsReset" type="button" class="talents-reset">Unlearn all</button></div>
+        </footer>
+      </aside>
+
+      <aside id="trader" class="trader-window" role="dialog" aria-modal="true" aria-label="A'jol trader" hidden>
+        <div class="trader-frame">
+          <header class="trader-head"><div><small>A'JOL · BAYOU-SIDE STALL</small><h2>The Trader</h2><p>“Coin for what you carry. Supplies for what's ahead.”</p></div><button id="traderClose" class="trader-x" aria-label="Close trader">×</button></header>
+          <nav class="trader-switch" role="tablist"><button data-trader-pane="wares" role="tab">Wares</button><button data-trader-pane="bag" role="tab">Your bag <small id="traderBagCount"></small></button></nav>
+          <div class="trader-panes">
+            <section class="trader-pane trader-wares" data-pane="wares">
+              <nav class="trader-tabs" role="tablist"><button data-trader-tab="buy" role="tab">Supplies</button><button data-trader-tab="upgrades" role="tab">Upgrades</button><button data-trader-tab="attune" role="tab">Attune</button><button data-trader-tab="buyback" role="tab">Buy back <small id="traderBuybackCount"></small></button></nav>
+              <p id="traderTabHint" class="trader-hint"></p>
+              <div id="traderStock" class="trader-stock"></div>
+            </section>
+            <section class="trader-pane trader-bag" data-pane="bag">
+              <header class="trader-bag-head"><div><h3>Your bag</h3><small id="traderSlots"></small></div><button id="sellJunk" type="button" class="sell-junk"></button></header>
+              <div id="traderSellGrid" class="trader-grid"></div>
+              <div id="traderPick" class="trader-pick"></div>
+            </section>
+          </div>
+          <footer class="trader-foot"><div id="traderWallet" class="trader-wallet" aria-label="Your Croaks"></div><p id="traderNote" class="trader-note" aria-live="polite"></p></footer>
+        </div>
       </aside>
       <aside id="bag" class="bag-window" role="dialog" aria-modal="true" aria-label="Inventory" hidden>
         <header><div><small>THE WANDERER'S POSSESSIONS</small><h2>Equipment & Inventory</h2></div><button id="bagClose" aria-label="Close inventory">×</button></header>
@@ -222,8 +270,9 @@
             <div class="equipment-statline" id="equipmentBonusLine"></div>
           </section>
           <section class="inventory-pane" aria-label="Bag inventory">
-            <div class="inventory-caption">IN YOUR BAG <small>SELECT GEAR TO EQUIP</small></div>
+            <div class="inventory-caption">IN YOUR BAG <span id="bagCapacity" class="bag-capacity" title="Slots used / bag size">0 / 12</span><small>SELECT GEAR TO EQUIP</small><button id="bagDiscardToggle" class="bag-discard-toggle" type="button" aria-pressed="false">Discard</button></div>
             <div id="bagGrid" class="bag-grid"></div>
+            <div id="bagKeyring" class="bag-keyring" aria-label="Keyring" hidden></div>
             <div id="croaksWallet" class="croaks-wallet" aria-label="Croaks wallet"></div><footer>Click gear to equip · Click occupied slots to unequip · B to close</footer>
           </section>
         </div>
@@ -231,13 +280,14 @@
       <aside id="corpseLoot" class="corpse-loot-window" role="dialog" aria-modal="true" aria-label="Search remains" hidden>
         <header><div><small>SCAVENGE THE FALLEN</small><h2>Search Remains</h2><p id="corpseLootName"></p></div><button id="corpseLootClose" aria-label="Close loot">×</button></header>
         <div id="corpseLootRows" class="corpse-loot-rows"></div>
+        <p id="corpseLootFull" class="corpse-loot-full" hidden>Your bag is full. Open the bag (B) and use Discard to make room. Stacks still fill.</p>
         <footer><button id="corpseLootAll">Loot All</button><small>Click individual items to take them</small></footer>
       </aside>
       <div id="bagTooltip" class="bag-tooltip" role="tooltip" hidden></div>
     </section>
   </main>
 
-  <script type="module" src="./assets/world3d.js?v=2.6.9"></script>
-  <script type="module" src="./app.js?v=2.6.9"></script>
-<a href="level-editor.html" style="position:fixed;right:16px;bottom:14px;z-index:90;color:#dcc598;background:#18251de6;padding:7px 12px;border:1px solid #63725a;border-radius:5px;font:12px system-ui;text-decoration:none">Realm Workshop ↗</a></body>
+  <script type="module" src="./assets/world3d.js?v=2.11.0"></script>
+  <script type="module" src="./app.js?v=2.11.0"></script>
+<a class="workshop-link" href="level-editor.html">Realm Workshop ↗</a></body>
 </html>

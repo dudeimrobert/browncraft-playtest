@@ -1,10 +1,10 @@
 {
-  "name": "browncraft-alpha-2-6-9",
-  "version": "2.6.9",
+  "name": "browncraft-alpha-2-7-4",
+  "version": "2.11.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tools/verify-alpha23.mjs && node tools/verify-level-project.mjs && node tools/verify-swamp-frog.mjs && node tools/verify-species-preview.mjs && node tools/verify-swamp-frog.mjs --tree && node tools/verify-items.mjs && node tools/verify-shroud.mjs"
+    "test": "node tools/verify-alpha23.mjs && node tools/verify-level-project.mjs && node tools/verify-swamp-frog.mjs && node tools/verify-species-preview.mjs && node tools/verify-swamp-frog.mjs --tree && node tools/verify-items.mjs && node tools/verify-shroud.mjs && node tools/verify-rig-page.mjs && node tools/verify-realm-gen.mjs && node tools/verify-gait.mjs && node tools/verify-item-icons.mjs && node tools/verify-loot-tiers.mjs && node tools/verify-pootal-progression.mjs && node tools/verify-knight-talents.mjs && node tools/verify-missing-minute.mjs && node tools/knight-balance.mjs"
   },
   "devDependencies": {
     "three": "0.184.0"

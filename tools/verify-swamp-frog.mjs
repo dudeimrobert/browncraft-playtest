@@ -26,7 +26,7 @@ for(const name of a.userData.animationNames)for(const t of [0,.25,.5,.75,1]){
  assert.deepEqual(a.position.toArray(),origin.toArray());
 }
 for(const fn of [poseFrogRigWalk,poseFrogRigCast,poseFrogRigDeath]){resetFrogRigPose(a);fn(a,.5);}poseFrogRigAttack(a,'heavy',.4);
-a.userData.syncGear({equipped:{mainHand:'rusty_sword',offhand:'wooden_guard'}});assert.ok(a.userData.weapon.visible&&a.userData.shield.visible);
+a.userData.syncGear({equipped:{mainHand:'BC-STR-0001',offhand:'BC-STR-0005'}});assert.ok(a.userData.weapon.visible&&a.userData.shield.visible);
 a.userData.syncGear({equipped:{}});assert.ok(!a.userData.weapon.visible&&!a.userData.shield.visible);
 assert.equal(a.userData.weapon.parent,a.userData.bones.hand_r);assert.equal(a.userData.shield.parent,a.userData.bones.hand_l);
 console.log('PASS: actual Swamp Frog skin, 27 clips sampled, independent cloned skeletons, in-place root, pose adapters, equipment sockets and unequip visibility.');

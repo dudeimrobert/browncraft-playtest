@@ -1,3 +1,27 @@
+# Alpha 2.7.4 — Starter art, keepsake art, stacking
+
+Read ALPHA_2.7.4_NOTES.md.
+
+# Alpha 2.7.3 — Brown Flask art
+
+The flask icon now shows how many charges remain. Read ALPHA_2.7.3_NOTES.md.
+
+# Alpha 2.7.2 — Art-only slots
+
+Item names now appear on hover; slots show the art only. Read ALPHA_2.7.2_NOTES.md.
+
+# Alpha 2.7.1 — Item Art
+
+Item icons now show in the bag, equipment, tooltips and loot. Read ALPHA_2.7.1_NOTES.md.
+
+# Alpha 2.7.0 — Procedural Pootals
+
+Run `python3 launch.py`. The Guardian realms are generated fresh on every traverse. Read ALPHA_2.7.0_NOTES.md.
+
+# Alpha 2.6.10 — Rig viewer repair
+
+Run `python3 launch_rig_test.py` for the armor test page. Keep Terminal open.
+
 # Alpha 2.6.9: first modular shroud armor test
 
 Read SHROUD_ARMOR_TEST.md. Open rig-test.html through a local HTTP server to test both frog bodies without changing a save.

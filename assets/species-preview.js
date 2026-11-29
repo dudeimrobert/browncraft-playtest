@@ -1,4 +1,4 @@
-import {createSwampFrogRig} from './swamp-frog-rig.js?v=2.6.9';
+import {createSwampFrogRig} from './swamp-frog-rig.js?v=2.11.0';
 export const usesSwampFrog = species => species === 'toad';
 export const modelSpecies = species => usesSwampFrog(species) ? 'toad' : 'tree';
 export const usesImportedFrog = () => true;

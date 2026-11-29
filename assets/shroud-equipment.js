@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import supportBySpecies from './shroud-support.js?v=2.6.9';
+import supportBySpecies from './shroud-support.js?v=2.11.0';
 const sources=new Map();
 export const SHROUD_ITEM_ID='BC-ARM-0041';
 // One fitted mesh per body. All instances share geometry/textures but own cloth bones.
