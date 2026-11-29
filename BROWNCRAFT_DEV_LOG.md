@@ -1,7 +1,7 @@
 # Browncraft Dev Log
 
-Last updated: 2026-11-28
-Current build: Alpha 2.10.1 · The Action Bar
+Last updated: 2026-11-29
+Current build: Alpha 2.11.1 · Knight Ability Art
 Next build: to be decided
 
 This is the running record of where Browncraft stands. It is updated with every release: pending work moves to Released, and new work is added to Pending. Full detail for each release is in that version's ALPHA_<version>_NOTES.md, inside its folder under BROWNCRAFT/_Alpha. The Google Doc "Browncraft Dev Log" in BROWNCRAFT/_Alpha is the live copy.
@@ -10,6 +10,8 @@ This is the running record of where Browncraft stands. It is updated with every 
 
 | Version | Status | Title | Date |
 |---|---|---|---|
+| 2.11.1 | Released | Knight Ability Art | 2026-11-29 |
+| 2.11.0 | Released | The Missing Minute | 2026-11-29 |
 | 2.10.1 | Released | The Action Bar | 2026-11-28 |
 | 2.10.0 | Released | The Disciplined Vessel | 2026-11-27 |
 | 2.9.5 | Released | Layout fixes | 2026-11-26 |
@@ -32,12 +34,21 @@ This is the running record of where Browncraft stands. It is updated with every 
 - [ ] Class loot tables: tag every item with classes and weight drops toward the player's class. Every item stays usable by every class.
 - [ ] Item level from realm depth, so the same tier drops stronger deeper in.
 - [ ] Armor models and visuals (separate track, later).
-- [ ] Painted icons for Fart Charge, Brown Strike and Brown Shield (keys 1-3 still use drawn glyphs).
+
 
 ## Open decisions (Rob)
 - None right now.
 
 ## Released
+
+### 2.11.1 · Knight Ability Art (2026-11-29)
+- Painted, ochre-framed icons for Fart Charge, Brown Strike and Brown Shield.
+- The action bar and ability picker use the same art. Brownquake and Return to Soil retain their approved talent icons.
+- Art-only patch. Combat behavior and saves are unchanged.
+
+### 2.11.0 · The Missing Minute (2026-11-29)
+- The Brownwell falters on the first arrival in A'jol. A guaranteed clue appears on the first realm landing, and the first evidence-backed return changes the well and sets a lead.
+- Progress persists per character. Routing, loot and Guardian odds are unchanged.
 
 ### 2.10.1 · The Action Bar (2026-11-28)
 - One 8-slot action bar on keys 1-8 for abilities, usable items and the Brown Flask. F still drinks.
