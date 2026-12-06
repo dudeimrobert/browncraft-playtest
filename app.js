@@ -322,7 +322,7 @@ function transferGear(profile,itemId,source,slot){
  saveGear(profile,data);updateGearOnWorld(profile);return true;
 }
 function gearBonuses(profile){const bonuses={vitality:0,might:0,arcana:0,endurance:0};Object.values(getGear(profile)?.equipped||{}).forEach(id=>{Object.entries(GEAR[id]?.bonus||{}).forEach(([key,value])=>bonuses[key]+=value)});return bonuses;}
-function updateGearOnWorld(profile){if(world&&profile?.id===selectedProfile()?.id){world.setFlaskBonus?.(getFlaskVessels(profile));world.characterGear=getGear(profile);world.characterItemStats=equipmentStats(world.characterGear,GEAR);world.characterLegacyBonuses=gearBonuses(profile);world.applyDerivedStats(false);world.emit();world.dispatchEvent(new CustomEvent('character-gear-changed',{detail:world.characterGear}));}bagSignature='';if(!menu.hidden)renderMenu();if(!bag.hidden)renderBag();}
+function updateGearOnWorld(profile){if(world&&profile?.id===selectedProfile()?.id){world.setFlaskBonus?.(getFlaskVessels(profile));world.characterGear=getGear(profile);world.playerObj?.userData.syncGear?.(world.characterGear);world.characterItemStats=equipmentStats(world.characterGear,GEAR);world.characterLegacyBonuses=gearBonuses(profile);world.applyDerivedStats(false);world.emit();world.dispatchEvent(new CustomEvent('character-gear-changed',{detail:world.characterGear}));}bagSignature='';if(!menu.hidden)renderMenu();if(!bag.hidden)renderBag();}
 
 
 let world = null;

@@ -793,7 +793,7 @@ export function poseFrogRigAttack(model,kind='light',normalizedTime=0){
 }
 
 export function poseFrogRigCast(model,t=0){
-  if(model?.userData?.nativeAnimations)return model.userData.poseNative('Spell_Simple_Enter',t);
+  if(model?.userData?.nativeAnimations)return model.userData.poseNative(model.userData.usesFittedStaff?.()?'Two-hand_Blast':'Spell_Simple_Enter',t);
   const k=smooth(t), pulse=Math.sin(clamp01(t)*Math.PI);
   boneAdd(model,'pelvis',-.08,-.08,0); boneAdd(model,'spine2',-.08,-.12,0); boneAdd(model,'chest',-.12,-.18,0);
   boneAdd(model,'upperArmR',-1.05,-.25,.36); boneAdd(model,'forearmR',-1.00,.10,.16); boneAdd(model,'handR',-.22,.18,.10); extraOffset(model,'weapon',-.25,.10,0);

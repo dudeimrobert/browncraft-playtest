@@ -3,20 +3,38 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import {attachShroud,SHROUD_ITEM_ID} from './shroud-equipment.js?v=2.11.0';
+import {createCatalogEquipment} from './catalog-equipment.js';
 const sources=new Map();
+const originalToad='swamp-frog.glb', fitToad='swamp-toad-fit.glb';
+function loadBody(file){
+  if(!sources.has(file))sources.set(file,new GLTFLoader().loadAsync('./assets/models/'+file).catch(e=>{sources.delete(file);throw e;}));
+  return sources.get(file);
+}
 
 export async function createSwampFrogRig({ringColor=0xc9a15a,preview=false,species='tree'}={}) {
   species=species==='toad'?'toad':'tree';
-  const file=species==='toad'?'swamp-frog.glb':'tree-frog.glb';
-  if(!sources.has(file))sources.set(file,new GLTFLoader().loadAsync('./assets/models/'+file).catch(e=>{sources.delete(file);throw e;}));
-  const gltf=await sources.get(file), body=clone(gltf.scene), root=new THREE.Group();
+  let file=species==='toad'?fitToad:'tree-frog.glb';
+  const gltf=await loadBody(file).catch(error=>{
+    if(file!==fitToad)throw error;
+    console.warn('Fitted Swamp Toad unavailable; using the previous rig.',error);
+    file=originalToad;return loadBody(file);
+  });
+  const body=clone(gltf.scene),root=new THREE.Group();
+  const fitted=file===fitToad;
   root.name=species==='tree'?'tree_frog_hero':'swamp_frog_hero'; root.add(body);
   const bones={}; let mesh;
   body.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){mesh ||= o;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});
   if(!mesh?.isSkinnedMesh || !bones.hand_r || !bones.hand_l)throw new Error('Swamp Frog requires its supplied skin and hand bones');
+  if(fitted){
+    // The source was exported off-center on the DCC stage. Retain all local bind
+    // data; offset its whole scene horizontally so it shares the gameplay origin.
+    const placement=bones.root.position;
+    body.position.x-=placement.x;body.position.z-=placement.z;
+  }
   const mixer=new THREE.AnimationMixer(body), clips=new Map();
   for(const original of gltf.animations){const clip=original.clone();clip.tracks=clip.tracks.filter(t=>t.name!=='root.position');clips.set(clip.name,clip);}
   // Keep native clips where available; transferred clips extend the animation set.
+  let catalog=null;
   const preferred=name=>clips.get(name)||clips.get('Tree_'+name);
   const aliases={Sword_Attack_RM:'Sword_Attack',Jump_2:'Jump_Start'};
   let active,shroud=null,shroudPromise=null,wantsShroud=false;
@@ -45,7 +63,7 @@ export async function createSwampFrogRig({ringColor=0xc9a15a,preview=false,speci
     let main=list[0];
     for(const e of list){let action=playing.get(e.clip);if(!action){action=mixer.clipAction(e.clip);action.play();playing.set(e.clip,action);}action.setEffectiveWeight(e.weight);action.time=e.time;if(e.weight>main.weight)main=e;}
     active=playing.get(main.clip);
-    mixer.update(0);shroud?.update(main.clip.name,main.time);ground(main.clip.name);shroud?.ground(root);root.userData.activeClip=main.clip.name;
+    mixer.update(0);catalog?.update(main.clip.name,main.time);shroud?.update(main.clip.name,main.time);ground(main.clip.name);shroud?.ground(root);root.userData.activeClip=main.clip.name;
   }
   function pose(name,time,loop=false){const clip=preferred(name)||preferred(aliases[name])||preferred('Idle_Sword');if(!clip)return;
     applyClips([{clip,weight:1,time:loop?((time%clip.duration)+clip.duration)%clip.duration:THREE.MathUtils.clamp(time,0,1)*Math.max(0,clip.duration-.00001)}]);
@@ -94,7 +112,25 @@ export async function createSwampFrogRig({ringColor=0xc9a15a,preview=false,speci
   const grip=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.18,8),wood);grip.position.y=-.025;weapon.add(grip);
   const guard=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.045,12),wood);guard.rotation.x=Math.PI/2;shield.add(guard);
   weapon.rotation.z=Math.PI/2;shield.position.set(0,0,.08);
-  Object.assign(root.userData,{rig:true,importedMesh:true,nativeAnimations:true,bones,meshyMesh:mesh,skeleton:mesh.skeleton,skeletonHelper,poseRest(){for(const action of playing.values())action.stop();playing.clear();active=null;mesh.skeleton.pose();shroud?.update('rest',0);ground('rest');},ring,aura:ring,weapon,shield,customization:{overallScale:1},modelSource:file,poseNative:pose,poseLocomotion,gait,animationNames:[...clips.keys()],syncGear(gear){weapon.visible=!!gear?.equipped?.mainHand;shield.visible=!!gear?.equipped?.offhand;wantsShroud=gear?.equipped?.back===SHROUD_ITEM_ID;if(shroud)shroud.mesh.visible=wantsShroud;if(wantsShroud&&!shroudPromise){root.userData.shroudStatus='loading';shroudPromise=attachShroud({body,bodyMesh:mesh,species}).then(result=>{shroud=result;root.userData.shroud=result;result.mesh.visible=wantsShroud;root.userData.shroudStatus='ready';return result;}).catch(error=>{shroudPromise=null;root.userData.shroudStatus='error';console.error('Shroud equipment failed',error);throw error;});root.userData.shroudReady=shroudPromise;shroudPromise.catch(()=>{});}return shroudPromise;}});
+  let gearNow=null;
+  function placeholders(){
+    const equipped=gearNow?.equipped;
+    weapon.visible=!!equipped?.mainHand&&catalog?.status('mainHand')!=='ready';
+    shield.visible=!!equipped?.offhand&&catalog?.status('offhand')!=='ready';
+  }
+  if(fitted)catalog=createCatalogEquipment({body,bones,onChange:placeholders});
+  Object.assign(root.userData,{rig:true,importedMesh:true,nativeAnimations:true,bones,meshyMesh:mesh,skeleton:mesh.skeleton,skeletonHelper,poseRest(){
+    for(const action of playing.values())action.stop();
+    playing.clear();active=null;mesh.skeleton.pose();catalog?.update('rest',0);shroud?.update('rest',0);ground('rest');
+  },ring,aura:ring,weapon,shield,customization:{overallScale:1},modelSource:file,poseNative:pose,poseLocomotion,gait,animationNames:[...clips.keys()],
+  catalogEquipment:catalog,
+  usesFittedStaff:()=>gearNow?.equipped?.mainHand==='BC-WPN-0076'&&catalog?.status('mainHand')==='ready'&&clips.has('Two-hand_Blast'),
+  syncGear(gear){
+    gearNow=gear;
+    if(catalog){catalog.sync(gear);placeholders();return;}
+    placeholders();wantsShroud=gear?.equipped?.back===SHROUD_ITEM_ID;if(shroud)shroud.mesh.visible=wantsShroud;if(wantsShroud&&!shroudPromise){root.userData.shroudStatus='loading';shroudPromise=attachShroud({body,bodyMesh:mesh,species}).then(result=>{shroud=result;root.userData.shroud=result;result.mesh.visible=wantsShroud;root.userData.shroudStatus='ready';return result;}).catch(error=>{shroudPromise=null;root.userData.shroudStatus='error';console.error('Shroud equipment failed',error);throw error;});root.userData.shroudReady=shroudPromise;shroudPromise.catch(()=>{});}
+    return shroudPromise;
+  }});
   gait.walk=measureGait('Walk',1.25);gait.run=measureGait('Run_Anime',3.2);
   pose('Idle_Sword',0,true);airborneOffset=body.position.y-originalBodyY;
   root.userData.grounding={lowestFeet:()=>lowestFeet(),body,footVertices:groundMeshes.reduce((n,p)=>n+p.indices.length,0)};
