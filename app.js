@@ -1,10 +1,10 @@
-import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.1';
-import { rewardProfile } from './assets/realm-gen.js?v=2.11.1';
-import { createSpeciesPreview } from './assets/species-preview.js?v=2.11.1';
-import { createSwampFrogRig } from './assets/swamp-frog-rig.js?v=2.11.1';
+import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';
+import { rewardProfile } from './assets/realm-gen.js?v=2.11.2';
+import { createSpeciesPreview } from './assets/species-preview.js?v=2.11.2';
+import { createSwampFrogRig } from './assets/swamp-frog-rig.js?v=2.11.2';
 import * as THREE from 'three';
-import { KNIGHT_TREE, TALENT_BY_ID, TIER_REQ, spentIn, blockReason, PRESSURE_MAX } from './assets/knight-talents.js?v=2.11.1';
-import { poseFrogRigIdle, poseFrogRigAttack, resetFrogRigPose, updateFrogRigSecondary } from './assets/frog-rig.js?v=2.11.1';
+import { KNIGHT_TREE, TALENT_BY_ID, TIER_REQ, spentIn, blockReason, PRESSURE_MAX } from './assets/knight-talents.js?v=2.11.2';
+import { poseFrogRigIdle, poseFrogRigAttack, resetFrogRigPose, updateFrogRigSecondary } from './assets/frog-rig.js?v=2.11.2';
 
 const q = s => document.querySelector(s);
 const entry = q('#entry');
@@ -1055,10 +1055,10 @@ const KIT_ICON={
   mend:'<path d="M12 27v-9a3 3 0 0 1 6 0v7-12a3 3 0 0 1 6 0v12-9a3 3 0 0 1 6 0v10-6a3 3 0 0 1 6 0v11c0 8-5 13-13 13h-2c-5 0-9-3-12-7l-4-6a3 3 0 0 1 5-4l2 2Z"/>'
 };
 // 2.10.0 · Painted talent icons by the art lead (assets/talents/<talent id>.webp). Brownquake and Return to Soil reuse theirs on keys 4 and 5.
-const TALENT_ART=id=>`./assets/talents/${id}.webp?v=2.11.1`;
+const TALENT_ART=id=>`./assets/talents/${id}.webp?v=2.11.2`;
 const KIT_ART={quake:'quake',soil:'soil'};
 const SPELL_ART={charge:'fart-charge',strike:'brown-strike',guard:'brown-shield'};
-const kitSvg=k=>KIT_ART[k]?`<img class="kit-art" src="${TALENT_ART(KIT_ART[k])}" alt="" draggable="false">`:SPELL_ART[k]?`<img class="kit-art" src="./assets/abilities/${SPELL_ART[k]}.svg?v=2.11.1" alt="" draggable="false">`:`<svg viewBox="0 0 48 48" aria-hidden="true">${KIT_ICON[k]||KIT_ICON.charge}</svg>`;
+const kitSvg=k=>KIT_ART[k]?`<img class="kit-art" src="${TALENT_ART(KIT_ART[k])}" alt="" draggable="false">`:SPELL_ART[k]?`<img class="kit-art" src="./assets/abilities/${SPELL_ART[k]}.svg?v=2.11.2" alt="" draggable="false">`:`<svg viewBox="0 0 48 48" aria-hidden="true">${KIT_ICON[k]||KIT_ICON.charge}</svg>`;
 // ── 2.10.1 · Action bar: 8 slots on keys 1-8, per character ─────────────────────────
 // A slot holds an ability, a usable item from the bag, or the Brown Flask. Defaults fill it so no one starts empty.
 const HOTBAR_SIZE=8;

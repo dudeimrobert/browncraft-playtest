@@ -13,7 +13,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == '__main__':
     server = ThreadingHTTPServer(('localhost', 0), Handler)
-    url = f'http://localhost:{server.server_port}/?build=2.11.0'
-    print(f'Browncraft Alpha 2.11.0 — The Missing Minute\nServing: {ROOT}\nOpen: {url}', flush=True)
+    url = f'http://localhost:{server.server_port}/?build=2.11.2'
+    print(f'Browncraft Alpha 2.11.2 — The Missing Minute\nServing: {ROOT}\nOpen: {url}', flush=True)
     webbrowser.open(url)
     server.serve_forever()
