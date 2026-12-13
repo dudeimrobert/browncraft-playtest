@@ -1,5 +1,5 @@
 import {listBayouMarket,planBayouPurchase} from './bayou-market.js';
-import {ITEM_BY_ID,itemDescription} from './items.js';
+import {ITEM_BY_ID} from './items.js';
 export const BAYOU_TOUR_STALLS=[
   ['exchange','Dock Register'],['supplies','Towpath Provisions'],['salvage','Hook & Rivet'],['charms','The Reed Reliquary'],['ledger','Silt Ledger']
 ];
@@ -32,8 +32,11 @@ export function bayouSnapshot(stall,session){
   return {...raw,title:raw.label||BAYOU_TOUR_STALLS.find(x=>x[0]===stall)?.[1],subtitle:'The Gullet · Stillwater Basin',description:description[stall],wallet:croaks,context,nextRotationAt:raw.refreshAt,
     entries:raw.offers.map(o=>{
       const item=o.item??ITEM_BY_ID[o.id];const n=o.remaining;
+      const stats=item.use?(item.display_stats||item.stat):(item.stat||'');
+      const flavor=item.visual_guidance||item.flavor||'';
+      const description=[flavor,(!item.use&&item.effects?.length)?'Listed passive effects are not active in this build.':''].filter(Boolean).join(' ');
       const lock= o.soldOut?'Sold for this tide':o.requiredLevel>session.level?`Level ${o.requiredLevel} required`:o.requiredFragments>session.fragments?`${o.requiredFragments} Guardian Fragment required`:o.price>croaks?'Not enough Croaks':o.disabledReason;
-      return {...o,id:o.offerKey,name:item.name,description:itemDescription(item),rarity:item.rarity??item.tier,level:o.requiredLevel,iconUrl:item.iconUrl,
+      return {...o,id:o.offerKey,name:item.name,stats,description,rarity:item.rarity??item.tier,level:o.requiredLevel,iconUrl:item.iconUrl,
         stock:n==null||n===Infinity?null:n,disabledReason:lock};
     })
   };
