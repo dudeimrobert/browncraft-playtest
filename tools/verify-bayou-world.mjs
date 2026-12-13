@@ -40,7 +40,7 @@ assert.equal(last,1.05);
 assert.equal(bayouDeckHeight(20,10),null);
 let faces=0,meshes=0;
 market.group.traverse(o=>{if(!o.isMesh)return;meshes++;const a=o.geometry.attributes.position;assert(Array.from(a.array).every(Number.isFinite));faces+=(o.geometry.index?.count||a.count)/3;});
-assert(faces<56000&&meshes<85);
+assert(faces<56000&&meshes<85, `Market budget: ${faces} triangles and ${meshes} meshes`);
 console.log(`PASS: continuous slope, five approachable counters, solid rail/counter footprints and finite geometry (${Math.round(faces)} tris, ${meshes} meshes).`);
 // Exercise the real travel entry point, not only the destination selector.
 const tags=new Map();

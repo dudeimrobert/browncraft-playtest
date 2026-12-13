@@ -574,7 +574,15 @@ class World3D extends HTMLElement {
 
   hubClearStep(obj,x,z) {
     if(this.ajolInterior||obj!==this.playerObj)return true;
-    if(this.zone?.id==='stillwater')return bayouClearStep(this.bayouMarket,obj.position,x,z);
+    if(this.zone?.id==='stillwater'){
+      const p=obj.position,a=this.gridOf(p.x,p.z),b=this.gridOf(x,z);
+      const dockA=this.bayouSurface(a.x,a.y),dockB=this.bayouSurface(b.x,b.y);
+      // The mask has dry pixels beside the elevated ramp. Enter from the
+      // landing, not by snapping up the rail-less, high side of the pier.
+      if((dockA===null)!==(dockB===null) &&
+         Math.abs((dockA??this.hAt(a.x,a.y))-(dockB??this.hAt(b.x,b.y)))>.40)return false;
+      return bayouClearStep(this.bayouMarket,p,x,z);
+    }
     if(this.zone?.id!=='hearth')return true;
     const p=obj.position;
     for(const g of [this.ajolCamp,this.ajolForge,this.ajolTraining]){
@@ -907,7 +915,13 @@ class World3D extends HTMLElement {
     for(let j=0;j<coords.length-1;j++){const a=coords[j],b=coords[j+1],mid=a.clone().add(b).multiplyScalar(.5);
       const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);const ang=-Math.atan2(dz,dx);
       const startY=a.y,endY=b.y;
-      for(let n=0;n<4;n++){const f=(n+.5)/4;const bx=a.x+dx*f,bz=a.z+dz*f;const plank=make('stillwater-pier-plank',L/4-.06,.15,3.35,new THREE.Vector3(bx,startY+(endY-startY)*f-.075,bz),n%2?wood:alternate);plank.rotation.y=ang;}
+      const boards=Math.ceil(L/.35),tilt=Math.atan2(endY-startY,L);
+      for(let n=0;n<boards;n++){
+        const f=(n+.5)/boards,bx=a.x+dx*f,bz=a.z+dz*f,k=j*11+n;
+        const plank=make('stillwater-pier-plank',Math.hypot(L,endY-startY)/boards-.023,.15,3.34+Math.sin(k*19.1)*.063,
+          new THREE.Vector3(bx,startY+(endY-startY)*f-.074,bz),k%7<4?wood:alternate);
+        plank.rotation.set(0,ang,tilt,'YXZ');
+      }
       for(const f of [.15,.85])for(const side of [-1,1]){const px=a.x+dx*f+Math.sin(ang)*side*1.4,pz=a.z+dz*f+Math.cos(ang)*side*1.4;make('pier-support-post',.22,2.0,.22,new THREE.Vector3(px,.12,pz),dark);}
     }
     // A visible trail of low amber lamps carries the eye from the Pootal

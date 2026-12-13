@@ -78,6 +78,7 @@ function sameQuote(a,b){return !!a&&!!b&&a.key===b.key&&a.price===b.price&&a.rot
 
 export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=globalThis.document,now=Date.now}={}){
   let dialog,active=null,selected=null,snapshot=null,busy=false,trigger=null,timer=null;
+  let availableOnly=false, generation=0, backdropDown=false;
   const uid=`bayou-${++instance}`;
   const q=s=>dialog.querySelector(s);
   const el=(tag,cls,txt)=>{
@@ -108,21 +109,28 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
           </div>
           <button type="button" class="bm-close" aria-label="Close market"><span aria-hidden="true">×</span></button>
         </div>
+        <div class="bm-meta">
+          <div class="bm-wallet" hidden><span class="bm-coin" aria-hidden="true"></span><small>YOUR PURSE</small><strong></strong></div>
+          <div class="bm-renew" hidden></div>
+        </div>
         <div class="bm-body">
           <p id="${uid}-desc" class="bm-description"></p>
           <p class="bm-context" hidden></p>
-          <div class="bm-meta">
-            <div class="bm-wallet" hidden><span class="bm-coin" aria-hidden="true"></span><small>YOUR PURSE</small><strong></strong></div>
-            <div class="bm-renew" hidden></div>
+          <div class="bm-inventory-head" hidden>
+            <p class="bm-inventory-summary" role="status"></p>
+            <button type="button" class="bm-filter" aria-pressed="false" aria-controls="${uid}-stock">Ready to buy only</button>
           </div>
-          <ul class="bm-list" aria-label="Listings" hidden></ul>
+          <ul class="bm-list" id="${uid}-stock" aria-label="Listings" hidden></ul>
           <div class="bm-info" hidden></div>
           <p class="bm-empty" hidden></p>
         </div>
         <div class="bm-footer">
           <p class="bm-status" role="status" aria-live="polite" hidden></p>
           <div class="bm-confirm" hidden>
-            <div class="bm-quote"><small>CHECK THE PRICE</small><strong></strong><span></span></div>
+            <div class="bm-quote" tabindex="-1" role="group" aria-labelledby="${uid}-selected" aria-describedby="${uid}-subtotal">
+              <small>REVIEW YOUR PURCHASE</small><strong id="${uid}-selected"></strong>
+              <span id="${uid}-subtotal"></span>
+            </div>
             <div class="bm-confirm-actions"><button class="bm-back" type="button">Back</button><button class="bm-buy" type="button"></button></div>
           </div>
         </div>
@@ -130,11 +138,17 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     q('.bm-close').addEventListener('click',()=>close());
     q('.bm-back').addEventListener('click',cancelQuote);
     q('.bm-buy').addEventListener('click',confirm);
+    q('.bm-filter').addEventListener('click',()=>{
+      if(busy||!active||!snapshot)return;
+      availableOnly=!availableOnly;
+      render(snapshot,true);
+    });
     dialog.addEventListener('cancel',e=>{e.preventDefault();if(selected&&!busy)cancelQuote();else close();});
     // Game handles movement / menu on document-level keydown. Do not pass
     // those shortcuts through the dialog; native Tab and Enter still work.
     dialog.addEventListener('keydown',e=>e.stopPropagation());
-    dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+    dialog.addEventListener('pointerdown',e=>{backdropDown=e.target===dialog;});
+    dialog.addEventListener('click',e=>{if(backdropDown&&e.target===dialog)close();backdropDown=false;});
     dialog.addEventListener('close',()=>{if(!dialog.open)finish();});
     doc.body.append(dialog);
   }
@@ -154,6 +168,9 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     if(node.textContent!==line)node.textContent=line;
   }
   function render(next,carryQuote=false){
+    const focused=doc.activeElement;
+    const focusedKey=focused?.dataset?.key;
+    const quoteFocused=focused===q('.bm-buy')||focused===q('.bm-back')||focused===q('.bm-quote');
     snapshot=next;
     if(carryQuote&&selected){
       const candidate=next.rows.find(row=>row.key===selected.key);
@@ -169,18 +186,31 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     q('.bm-seal path').setAttribute('d',next.glyph);
     q('.bm-wallet').hidden=next.info||next.wallet===null;
     q('.bm-wallet strong').textContent=next.wallet===null?'':croaks(next.wallet);
-    const list=q('.bm-list'),info=q('.bm-info'),empty=q('.bm-empty');
-    list.replaceChildren();info.replaceChildren();empty.textContent=next.emptyLabel;
-    list.hidden=next.info||!next.rows.length;info.hidden=!next.info;empty.hidden=next.info||next.rows.length>0;
+    const list=q('.bm-list'),info=q('.bm-info'),empty=q('.bm-empty'),inventoryHead=q('.bm-inventory-head');
+    const available=next.rows.filter(row=>row.enabled);
+    const shown=availableOnly?available:next.rows;
+    const sold=next.rows.filter(row=>row.sold).length;
+    const summary=`${available.length} ready to buy${sold?` · ${sold} sold this tide`:''}`;
+    const summaryEl=q('.bm-inventory-summary');
+    if(summaryEl.textContent!==summary)summaryEl.textContent=summary;
+    const filter=q('.bm-filter');
+    filter.setAttribute('aria-pressed',String(availableOnly));
+    filter.disabled=busy;
+    inventoryHead.hidden=next.info||!next.rows.length;
+    list.replaceChildren();info.replaceChildren();
+    empty.textContent=availableOnly&&next.rows.length?'Nothing ready to buy. Turn off the filter to inspect every listing.':next.emptyLabel;
+    list.hidden=next.info||!shown.length;info.hidden=!next.info;empty.hidden=next.info||shown.length>0;
     if(next.info)for(const s of next.sections){
       const section=el('section','bm-entry');section.append(el('h3','',s.title),el('p','',s.text));info.append(section);
-    }else for(const row of next.rows)list.append(makeRow(row));
+    }else for(const row of shown)list.append(makeRow(row));
     quoteUI();
     updateClock();
+    if(carryQuote&&(focusedKey||quoteFocused&&!selected))focusListing(focusedKey);
   }
   function makeRow(row){
     const entry=el('li','bm-row');
     entry.classList.toggle('is-sold',row.sold);
+    entry.classList.toggle('is-locked',!row.enabled&&!row.sold);
     const media=el('div','bm-item-art');const icon=el('span','bm-fallback',row.icon||'◆');
     icon.setAttribute('aria-hidden','true');media.append(icon);
     if(row.iconUrl){
@@ -202,9 +232,9 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     if(row.description&&row.description!==row.benefit)copy.append(el('p','bm-item-desc',row.description));
     const sale=el('div','bm-sale');
     if(row.price!==null)sale.append(el('strong','bm-price',croaks(row.price)));
-    if(row.sold)sale.append(el('span','bm-stock',REASONS['sold-out']));
+    if(row.sold)sale.append(el('span','bm-stock bm-sold-mark','Sold this tide'));
     else{
-      if(row.stock!==null)sale.append(el('span','bm-stock',row.stock===1?'1 available':`${amount(row.stock)} available`));
+      if(row.stock!==null)sale.append(el('span','bm-stock',row.stock===1?'One this tide':`${amount(row.stock)} available`));
       const review=el('button','bm-review','Review');
       review.type='button';review.dataset.key=row.key;review.setAttribute('aria-label',`Review ${row.name}, ${croaks(row.price??0)}`);
       review.disabled=!row.enabled||busy;
@@ -219,6 +249,7 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     box.hidden=!selected;
     q('.bm-shell').setAttribute('aria-busy',String(busy));
     q('.bm-close').disabled=busy;
+    q('.bm-filter').disabled=busy;
     for(const b of q('.bm-list').querySelectorAll('.bm-review')){
       const row=snapshot?.rows.find(r=>r.key===b.dataset.key);
       b.setAttribute('aria-pressed',String(b.dataset.key===selected?.key));
@@ -226,19 +257,25 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     }
     if(!selected)return;
     q('.bm-quote strong').textContent=selected.name;
-    q('.bm-quote span').textContent=`${croaks(selected.price)} · goes to your bag`;
+    const balance=snapshot.wallet;
+    q('.bm-quote span').textContent=balance!==null
+      ? `${croaks(selected.price)} · ${croaks(balance-selected.price)} left`
+      : `${croaks(selected.price)} · goes to your bag`;
     q('.bm-buy').textContent=busy?'Recording sale…':'Buy for '+croaks(selected.price);
     q('.bm-buy').disabled=busy;q('.bm-back').disabled=busy;
   }
   function choose(row){
     if(busy||!active||!row.enabled)return;
     const latest=get(active), live=latest.rows.find(r=>r.key===row.key);
-    if(!sameQuote(row,live)||!live.enabled){render(latest);msg(live?.why||REASONS.listing);return;}
-    selected=live;msg('');quoteUI();q('.bm-buy').focus({preventScroll:true});
+    if(!sameQuote(row,live)||!live.enabled){
+      render(latest,true);msg(live?.why||REASONS.listing);focusListing(row.key);return;
+    }
+    selected=live;msg('');render(latest,true);q('.bm-quote').focus({preventScroll:true});
   }
   function focusListing(key){
     const row=[...q('.bm-list').querySelectorAll('.bm-review')].find(b=>b.dataset.key===key&&!b.disabled);
-    (row||q('.bm-close')).focus({preventScroll:true});
+    const filter=q('.bm-inventory-head').hidden?null:q('.bm-filter');
+    (row||filter||q('.bm-close')).focus({preventScroll:!row});
   }
   function cancelQuote(){
     if(!selected||busy)return;
@@ -246,7 +283,7 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
   }
   async function confirm(){
     if(!active||!selected||busy)return;
-    const stall=active, chosen=selected, before=get(stall);
+    const stall=active, chosen=selected, before=get(stall), started=generation;
     const live=before.rows.find(row=>row.key===chosen.key);
     if(!sameQuote(chosen,live)||!live.enabled){
       selected=null;render(before);msg(live?.why||REASONS.listing);focusListing(chosen.key);return;
@@ -255,7 +292,7 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     let result;
     try{result=await purchase?.(stall,chosen.key,before.raw);}
     catch{result={ok:false,message:'The sale was interrupted. Check your purse and bag before trying again.'};}
-    if(active!==stall)return;
+    if(active!==stall||generation!==started)return;
     busy=false;selected=null;render(get(stall));
     if(result===true||result?.ok)msg(result?.message??`Bought ${chosen.name}. It’s in your bag.`,'success');
     else msg(result?.message??(reasonText(result?.reason)||'The sale could not be completed.'),'failure');
@@ -267,7 +304,7 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
   }
   function finish(){
     if(!active)return;
-    const id=active;active=null;selected=null;busy=false;snapshot=null;
+    const id=active;active=null;selected=null;busy=false;snapshot=null;generation++;
     clearInterval(timer);timer=null;onClose?.(id);
     if(trigger?.isConnected&&!trigger.hidden)trigger.focus?.({preventScroll:true});
     trigger=null;
@@ -276,7 +313,7 @@ export function createBayouMarketUI({getSnapshot,purchase,onOpen,onClose,doc=glo
     if(active||typeof stall!=='string'||!stall||!doc?.body)return false;
     initialize();
     trigger=doc.activeElement;
-    active=stall;msg('');render(get(stall));q('.bm-body').scrollTop=0;
+    active=stall;availableOnly=false;backdropDown=false;generation++;msg('');render(get(stall));q('.bm-body').scrollTop=0;
     try{dialog.showModal();}catch{active=null;return false;}
     onOpen?.(stall);q('.bm-close').focus({preventScroll:true});
     timer=setInterval(updateClock,1000);return true;

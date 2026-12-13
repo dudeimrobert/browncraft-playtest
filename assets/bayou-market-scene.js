@@ -1,3 +1,4 @@
+import {dressBayouStall,bayouFireflies,bayouLightPools,bayouWaterGlints} from './bayou-atelier.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -22,14 +23,23 @@ const seeded=(seed)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/429496
 function swatch(color,type) {
  const c=new T.Color(color).convertLinearToSRGB(), n=64, d=new Uint8Array(n*n*4),r=seeded(color^0xB0A7);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const drift=Math.sin(y*.66+Math.sin(x*.09)*.92),scratch=Math.sin(y*1.43+Math.cos(x*.15)*.68);
-  const k=type==='wood'?.91+drift*.065+scratch*.046+r()*.10:
-    type==='cloth'?.9+r()*.105-(x%4===1||y%4===1?.045:0):.89+r()*.17;
+  // Interrupted lengthwise grain, with fiber curving around one dark knot.
+  // No world-space random flicker: every copy of the material is repeatable.
+  const dx=x-23,dy=y-36,knot=Math.exp(-(dx*dx/107+dy*dy/22));
+  const fold=.90*Math.sin(x*.078)+.27*Math.sin(x*.23+.54*Math.sin(y*.13))+knot*3.1;
+  const drift=Math.sin(y*.72+fold),scratch=Math.sin(y*1.63+fold*.81);
+  const rift=Math.sin(y*.28+fold*.38)>.92&&Math.sin(x*.14+y*.09)>.15?.044:0;
+  let k;
+  if(type==='wood'||type==='deck')k=.92+drift*.054+scratch*.027+r()*.08-rift-knot*.077;
+  else if(type==='hull')k=.84+drift*.050+scratch*.023+r()*.12-knot*.046+.055*Math.sin(y*.22);
+  else if(type==='metal')k=.88+.105*r()+.09*Math.sin(x*.09+y*.23)+(y%14===0?.12:0);
+  else if(type==='cloth')k=.9+r()*.105-(x%4===1||y%4===1?.045:0);
+  else k=.89+r()*.17;
   const i=(y*n+x)*4;
   d[i]=Math.min(255,c.r*255*k);d[i+1]=Math.min(255,c.g*255*k);d[i+2]=Math.min(255,c.b*255*k);d[i+3]=255;
  }
  const t=new T.DataTexture(d,n,n);
- t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;
+ t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;t.anisotropy=2;
  return t;
 }
 function geo(pos,ix,uv){
@@ -205,40 +215,99 @@ function marketRug(p,m,x,z,w,d){
  box(g,m.runner,w,.023,d);for(const s of [-1,1])box(g,m.gold,w,.008,.06,0,.014,d*.48*s);
  for(let i=0;i<6;i++){const o=box(g,m.wax,.17,.009,.17,(i-2.5)*w*.13,.016,0);o.rotation.y=Math.PI*.25;}
 }
-function hull(p,m){
- const cols=17, v=[],uv=[],i=[];
- // Closed dark lapstrake hull with a distinct upswept end and fitted keel.
- const loft=[[0,6.05],[-.24,5.93],[-.59,5.65],[-.99,5.10],[-1.41,3.70],[-1.62,1.18]];
- for(let k=0;k<loft.length;k++)for(let s=0;s<cols;s++){
-   const a=s/cols*tau,[h,w]=loft[k],q=Math.cos(a);
-   v.push([q*(14.73-k*.115),h+.33*Math.pow(Math.abs(q),5),Math.sin(a)*w*(.94+.06*Math.sin(a)**2)]);
-   uv.push([s/cols*4,k/(loft.length-1)]);
-   if(k<loft.length-1){const A=k*cols+s,B=k*cols+(s+1)%cols;i.push(A,B,B+cols,A,B+cols,A+cols);}
- }
- mesh(p,geo(v,i,uv),m.hull);
- const bottom=[];for(let j=0;j<cols;j++)bottom.push((loft.length-1)*cols+j);
- const low=bottom.map(k=>v[k]);const lowIdx=[];for(let j=1;j<cols-1;j++)lowIdx.push(0,j,j+1);mesh(p,geo(low,lowIdx),m.hull);
- // Side rubbing strakes and brass rivets reinforce the waterline silhouette.
- for(const side of [-1,1]){
-  for(const [hy,w,r] of [[-.19,5.93,.105],[-.48,5.67,.078],[-.78,5.33,.055]]){
-   const path=[];for(let k=0;k<=20;k++){const a=Math.PI-k/20*Math.PI;path.push(V(14.66*Math.cos(a),hy+.32*Math.pow(Math.abs(Math.cos(a)),5),side*w*Math.sin(a)));}
-   arc(p,hy>-.4?m.trim:m.dark,path,r,35);
+function nailhead(p,m,w,d,x,y,z,a=.25){
+ const o=mesh(p,new T.PlaneGeometry(w,d),m,x,y,z);o.rotation.set(-Math.PI/2,0,a);return o;
+}
+function deckBoards(p,m){
+ // Lay the oak down the vessel rather than in a regular checkerboard.
+ // Gaps reveal tarred caulking; soft end color marks cut timber.
+ const r=seeded(0x64A381),brown=new T.Color();
+ const count=27,tx=14.65,tz=6.12;
+ for(let i=0;i<count;i++){
+  const z=(i+.5)/count*tz*2-tz,w=tz*2/count-.016;
+  const cut=[-tx];
+  let at=-tx+1.15+r()*3.0;
+  while(at<tx-1.45){cut.push(at);at+=2.15+r()*2.3;}
+  cut.push(tx);
+  for(let j=1;j<cut.length;j++){
+   const x0=cut[j-1]+.008,x1=cut[j]-.008,L=x1-x0;
+   const top=-.009+r()*.007, a=box(p,m.oak,L,.047,w,(x0+x1)*.5,top-.024,z);
+   const v=a.geometry.attributes.position,u=a.geometry.attributes.uv,arr=[];
+   const value=.84+r()*.19+(i%8===0?.055:0);
+   const edge=Math.pow(Math.abs(z)/tz,3);
+   brown.setRGB(value*(1-.067*edge),value*(1-.12*edge),value*(1-.15*edge));
+   const phase=r()*4;
+   for(let k=0;k<v.count;k++){
+    u.setXY(k,v.getX(k)*.34+phase,v.getZ(k)*1.80+v.getY(k)*2.1+phase*.37);
+    const end=1-.035*(v.getX(k)>.001?1:.35), side=v.getY(k)>0?1:.86;
+    arr.push(brown.r*end*side,brown.g*end*side,brown.b*end*side);
+   }
+   a.geometry.setAttribute('color',new T.Float32BufferAttribute(arr,3));
+   // Sparse square nail heads follow joints without adding new collider or pile depth.
+   if(i%2===0&&j<cut.length-1)for(const x of [x1-.067,x1+.085])
+    nailhead(p,m.iron,.033,.031,x,top+.004,z+(i%4===0?.095:-.10));
   }
  }
- // Parallel floating outriggers match the old two-pontoon deck proportions.
+ for(const [x,z,a] of [[-12.0,3.79,-.29],[6.8,-.57,.05],[-6.9,.96,-.035]]){
+  // Iron butterflies over old splits sit flat enough for shoes to pass.
+  const s=group(p,'Butterfly repair on weathered deck',x,.004,z);s.rotation.y=a;
+  box(s,m.iron,.32,.013,.047,0,0,0);box(s,m.iron,.051,.013,.112,-.124,0,0);box(s,m.iron,.052,.013,.112,.124,0,0);
+  for(const x of [-.123,.123])nailhead(s,m.brass,.030,.030,x,.008,0);
+ }
+}
+function hull(p,m){
+ const cols=28;
+ // Lofted boards stack with narrow, proud upper edges instead of painted lines.
+ // Per-vertex stain gives the lower hull a mottled algae band and dries toward the gunwale.
+ const planks=[[.105,6.04],[-.172,5.94],[-.43,5.78],[-.73,5.56],[-1.02,5.18],[-1.32,4.28],[-1.51,2.92],[-1.64,1.21]];
+ const point=(t,h,w,k,out=0)=>{
+   const a=t*tau,q=Math.cos(a),s=Math.sin(a);
+   return [q*(14.74-k*.094+out),h+.33*Math.pow(Math.abs(q),5),s*(w+out)*(.94+.06*s*s)];
+ };
+ const color=(wave,k,y,u)=>{
+   const green=y<-.76&&y>-1.47?Math.max(0,.16+.17*Math.sin(u*11.0)+.16*Math.cos(u*41.5))*(1-.43*Math.abs(y+1.09)):.0;
+   const light=.93+wave+.05*Math.sin(k*11.1);
+   return [light*(1-green*.65),light*(1+green*.06),light*(1+green*.18)];
+ };
+ for(let k=0;k<planks.length-1;k++){
+  const [h0,w0]=planks[k],[h1,w1]=planks[k+1], v=[],uv=[],idx=[],rgb=[];
+  for(let j=0;j<=cols;j++){
+   const t=j/cols,u=t*12,wave=.048*Math.sin(j*4.06+k)+.027*Math.sin(j*1.67-k);
+   // upper edge is a slight bevel: lip, face top, face lower and hidden seam below.
+   for(const [h,w,f,o,c] of [[h0+.013,w0,0,.015,.94],[h0-.035,w0,.18,.056,1.03],
+    [h1+.020,w1,.84,.049,.96],[h1-.010,w1,1,.007,.75]]){
+    const a=point(t,h,w,k,o);v.push(a);uv.push([u,f]);rgb.push(...color(wave,k,a[1],u).map(v=>v*c));
+   }
+   if(j<cols)for(let l=0;l<3;l++){const s=j*4+l;idx.push(s,s+4,s+5,s,s+5,s+1);}
+  }
+  const g=geo(v,idx,uv);g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  mesh(p,g,m.lapstrake);
+ }
+ const bottom=Array.from({length:cols},(_,j)=>point(j/cols,...planks.at(-1),planks.length-2));
+ const lowIdx=[];for(let j=1;j<cols-1;j++)lowIdx.push(0,j,j+1);mesh(p,geo(bottom,lowIdx),m.hull);
+ // Outer rubbing rails and forged straps at approaches take the visible dock wear.
+ for(const side of [-1,1]){
+  for(const [hy,width,r] of [[-.105,6.02,.085],[-.42,5.81,.073],[-.81,5.50,.048]]){
+   const path=[];for(let k=0;k<=22;k++){const a=Math.PI-k/22*Math.PI;path.push(V(14.57*Math.cos(a),hy+.31*Math.pow(Math.abs(Math.cos(a)),5),side*width*Math.sin(a)));}
+   arc(p,hy>-.4?m.trim:m.dark,path,r,35);
+  }
+  for(const x of [-8.76,-4.23,.21,4.63,8.86]){
+   const sag=Math.sqrt(1-(x/14.7)**2),z=side*(5.94*sag);
+   const strap=box(p,m.iron,.125,.615,.061,x,-.359,z-side*.023);
+   strap.rotation.x=side*.21;strap.rotation.y=-side*x*.029;
+   for(const y of [-.18,-.56])box(p,m.brass,.054,.054,.031,x,y,z+side*.005).rotation.y=strap.rotation.y;
+  }
+ }
+ // Parallel outriggers are visible below the hull, not additional walking surfaces.
  for(const z of [-5.15,5.20]){
   box(p,m.dark,26.5,.64,1.30,0,-1.16,z);
   for(const x of [-9.3,0,9.3])box(p,m.metal,.12,.72,1.37,x,-1.16,z);
  }
- box(p,m.dark,29.28,.22,12.28,0,-.127,0);
- for(let i=0;i<148;i++){
-  const x=(i%37)*.791-14.20,j=(i/37)|0,z=(j-1.5)*3.045;
-  const d=3.018+Math.sin(i*31.1)*.022;
-  box(p,i%11===0?m.trim:i%3===0?m.board2:m.board,.767,.046,d,x,-.028,z);
- }
+ box(p,m.dark,29.31,.215,12.28,0,-.125,0);
+ deckBoards(p,m);
  for(const z of [-5.99,5.95]){
   box(p,m.trim,28.9,.17,.19,0,-.020,z);
-  for(let k=0;k<27;k++)sphere(p,m.brass,.035,-13.95+k*1.06,.068,z,1,.39,1,6);
+  for(let k=0;k<27;k++)nailhead(p,m.brass,.047,.046,-13.95+k*1.06,.071,z,.28);
  }
 }
 function railing(p,m,rects){
@@ -250,8 +319,8 @@ function railing(p,m,rects){
   }
   for(let i=1;i<posts.length;i++){
    const a=posts[i-1],b=posts[i];
-   arc(p,m.rope,[V(a,.88,z),V((a+b)/2,.75,z),V(b,.88,z)],.039,7);
-   arc(p,m.trough,[V(a,.49,z),V((a+b)/2,.38,z),V(b,.49,z)],.036,7);
+   arc(p,m.rope,[V(a,.88,z),V((a+b)/2,.75,z),V(b,.88,z)],.039,6);
+   arc(p,m.trough,[V(a,.49,z),V((a+b)/2,.38,z),V(b,.49,z)],.036,5);
   }
   rects.push({x:(x0+x1)/2,z,w:x1-x0+.12,d:.18});
  };
@@ -395,33 +464,81 @@ function makeStall(p,labels,m,layout,rects){
   lantern(g,m,1.46,y+.01,.29,.70);
   block(0,-.50,3.65,2.24);
  }
+ dressBayouStall(g,m,id);
 }
 function cabin(p,labels,m,rects){
- // The rear silhouette echoes a low working boathouse without building an
- // opaque roof over the playable central aisle.
- for(const [x,w] of [[-8.5,6.55],[3.8,6.6],[10.5,5.60]]){
-  for(let j=0;j<Math.floor(w/.31);j++)box(p,j%3===0?m.board2:m.hull,.297,2.90,.119,x-w*.49+j*.31,1.47,-5.52);
-  box(p,m.trim,w,.18,.19,x,2.97,-5.49);
-  box(p,m.trim,w,.16,.21,x,.37,-5.46);
-  cloth(p,m.backRoof,w+.22,-5.67,-4.65,3.39,3.13,x,.051);
+ // Framed rear service shell, with pivoted louvers and patch-board panels.
+ for(const [panel,w,bay] of [[-8.50,6.55,'dock'],[3.80,6.60,'dry'],[10.50,5.60,'rare']]){
+  const g=group(p,'Braced rear workwall '+bay,panel,0,-5.50);
+  const openings=bay==='dock'?[-.58,1.40]:bay==='dry'?[-.91,1.47]:[.32];
+  const width=.86;
+  const isOpen=x=>openings.some(q=>Math.abs(x-q)<width*.5);
+  const n=Math.floor(w/.286);
+  for(let j=0;j<n;j++){
+   const x=(j+.5)*w/n-w*.5, pw=w/n-.013;
+   const mat=j%11===3?m.board2:j%5===2?m.board:m.hull;
+   if(isOpen(x)){
+    box(g,mat,pw,.83,.103,x,.435,-.014);
+    box(g,mat,pw,.823,.102,x,2.58,-.014);
+   }else{
+    box(g,mat,pw,2.89,.113,x,1.465,-.014);
+    if(j%10===6)box(g,m.roof,pw,.55,.012,x,.774,.056);
+   }
+  }
+  for(const y of [.325,2.112,2.99])box(g,m.trim,w,.126,.166,0,y,.025);
+  for(const x of [-w*.478,0,w*.478]){
+   box(g,m.dark,.168,2.91,.176,x,1.477,.038);
+   box(g,m.metal,.224,.073,.184,x,2.13,.056);box(g,m.metal,.22,.07,.190,x,.413,.056);
+  }
+  for(const x of openings){
+   const slot=group(g,'Copper-framed vented work window',x,1.48,.047);
+   box(slot,bay==='rare'?m.vial:m.deepAmber,.851,1.28,.027,0,0,-.058);
+   for(const s of [-1,1]){
+    box(slot,m.trim,.076,1.39,.159,s*.453,0,.016);box(slot,m.trim,1.00,.081,.155,0,s*.652,.016);
+    const brace=box(slot,m.hull,.23,1.13,.061,s*.573,0,.071);brace.rotation.y=s*.31;
+   }
+   for(let k=0;k<6;k++){
+    const slat=box(slot,m.hull,.84,.081,.085,0,-.50+k*.19,.064);slat.rotation.x=-.49;
+    for(const s of [-1,1])mesh(slot,new T.PlaneGeometry(.036,.037),m.gold,s*.392,-.50+k*.19,.112);
+   }
+  }
+  // Knee braces land on existing framing, never in the main aisle.
+  for(const x of [-w*.444,w*.444]){
+   const s=Math.sign(x);
+   rod(g,m.dark,V(x,2.50,.075),V(x-s*.57,2.98,.075),.073,6);
+  }
+  cloth(g,m.backRoof,w+.22,-.17,.85,3.39,3.13,0,.051);
  }
- // Tall aft roof reads 'boat house', not open ferry deck: raised seam and
- // reclaimed shingles only over the back, with an open, cut-away arcade front.
+ // The high roof is visibly assembled of three overlapping courses and bent
+ // repair tin; the camera-side arcade remains cut away.
  const roof=group(p,'Aft shingle roof and vent',1.42,0,-4.91);
- const ridge=4.45,near=1.08,far=-.93,down=3.30,R=11.75,n=29;
- for(let i=0;i<n;i++){
-  const x=(i+.5)/n*R-R/2,dye=i%11===0?m.trim:i%4===0?m.hull:m.roof;
-  for(const z of [near,far]){
-   const drop=down-ridge,h=Math.hypot(drop,z),a=box(roof,dye,R/n+.028,.081,h+.048,x,(ridge+down)*.5,z*.5);
-   a.rotation.x=-Math.atan2(drop,z);
+ const ridge=4.45,near=1.08,far=-.93,down=3.30,R=11.75;
+ for(const end of [near,far])for(let course=0;course<3;course++){
+  const zs=(course)/3,ze=(course+1)/3,ym=ridge+(down-ridge)*(zs+ze)*.5;
+  const sd=end*(ze-zs),drop=(down-ridge)*(ze-zs),h=Math.hypot(drop,sd),ang=-Math.atan2(drop,sd);
+  const row=course%2?23:22;
+  for(let i=0;i<row;i++){
+   const x=(i+.5)/row*R-R*.5,shade=(i*17+course*11)%13,dye=shade===0?m.trim:shade<4?m.hull:m.roof;
+   const lip=.011*(2-course),sheet=box(roof,dye,R/row+.008,.087,h+.088,x,ym+lip,end*(zs+ze)*.50);
+   sheet.rotation.x=ang;
   }
  }
  for(const [y,z] of [[ridge,0],[down,near],[down,far]])rod(roof,m.dark,V(-R*.502,y+.022,z),V(R*.502,y+.022,z),.103,8);
+ for(let j=0;j<8;j++){
+  const x=(j+.5)/8*R-R*.5;box(roof,j%2===0?m.tin:m.dark,R/8*.89,.075,.149,x,ridge+.066,.017);
+ }
+ const patched=group(roof,'Folded tin rain patch',-3.28,3.800,.642);
+ patched.rotation.x=Math.atan2(ridge-down,near);
+ box(patched,m.tin,1.16,.061,.62,0,0,0);
+ for(const x of [-.55,-.27,.02,.29,.55])box(patched,m.iron,.025,.03,.592,x,.040,.02);
  for(const x of [-R*.5,R*.5]){
   for(const z of [near,far])rod(roof,m.dark,V(x,ridge+.049,0),V(x,down+.044,z),.096,8);
   const end=[[x,down,far],[x,ridge,0],[x,down,near]];
   mesh(roof,geo(end,[0,1,2]),m.hull);
  }
+ rod(roof,m.metal,V(-R*.50,down-.04,near+.047),V(R*.50,down-.071,near+.047),.034,8);
+ const drainX=R*.496;
+ arc(roof,m.metal,[V(drainX-.21,down-.07,near+.046),V(drainX,down-.15,near+.06),V(drainX+.10,down-.38,near+.105)],.049,8);
  const stem=group(roof,'Warm aft vent and spark guard',3.40,4.18,-.13);
  box(stem,m.hull,.57,1.30,.62,0,.54,0);
  for(let i=0;i<5;i++)box(stem,m.trim,.63,.039,.653,0,.17+i*.197,0);
@@ -461,6 +578,36 @@ function cabin(p,labels,m,rects){
   ropeCoil(p,m,k-.39,.022,ys+.27,.82);
  }
 }
+function harborCleat(p,m,x,z,a=0){
+ const g=group(p,'Dock tie and bronze fairlead',x,.01,z);g.rotation.y=a;
+ box(g,m.iron,.37,.045,.142,0,.024,0);
+ for(const s of [-1,1]){
+  rod(g,m.metal,V(s*.118,.05,0),V(s*.144,.124,0),.033,6);
+  box(g,m.brass,.041,.023,.042,s*.133,.055,0);
+ }
+ rod(g,m.metal,V(-.218,.118,0),V(.218,.118,0),.036,7);
+ return g;
+}
+function landing(p,m){
+ const deck=group(p,'Laced pier threshold and dockside bumpers');
+ // The threshold reads as a repaired seam; remains below the walking origin.
+ for(const [x,z,a] of [[-13.32,4.49,-.64],[-12.63,4.00,-.64],[-11.94,3.52,-.64]]){
+  const g=group(deck,'Worn iron ramp strap',x,.002,z);g.rotation.y=a;
+  box(g,m.iron,.062,.014,2.78);
+  for(let i=0;i<6;i++)nailhead(g,m.gold,.044,.045,0,.01,(i-2.5)*.439,0);
+ }
+ for(const [x,z,rot] of [[-13.33,5.68,.06],[-8.80,5.73,.08],[3.08,5.65,.12],[6.77,5.67,.03],[13.04,-5.69,.05]])
+  harborCleat(deck,m,x,z,rot);
+ for(const x of [-8.65,-6.7,3.18,6.61,10.46]){
+  const z=6.117;
+  // Each fender rides outside the rail where it cannot obstruct players.
+  arc(deck,m.rope,[V(x-.085,.27,z-.102),V(x,.058,z+.071),V(x,-.47,z+.130)],.037,8);
+  const c=cyl(deck,m.rope,.21,.15,.51,x,-.477,z+.114,8);c.rotation.z=.10+.06*Math.sin(x*5.3);
+  for(const y of [-.32,-.46,-.62])cyl(deck,m.trough,.221,.215,.050,x,y,z+.118,8);
+ }
+ arc(deck,m.rope,[V(3.08,.122,5.65),V(3.53,-.431,6.56),V(2.67,-.684,7.11)],.035,14);
+ arc(deck,m.rope,[V(6.77,.122,5.67),V(6.45,-.402,6.61),V(6.22,-.683,7.29)],.033,14);
+}
 function skiff(p,m,x,z){
  const sk=group(p,'Tied reed skiff exterior',x,-1.03,z);sk.rotation.y=.09;
  const a=3.26,w=.98,p1=[],ix=[];
@@ -472,6 +619,15 @@ function skiff(p,m,x,z){
  const surf=Array.from({length:24},(_,k)=>V(a*Math.cos(k/24*tau),.30,w*Math.sin(k/24*tau)));surf.push(surf[0].clone().add(V(0,0,.004)));
  arc(sk,m.trim,surf,.068,28);
  for(const x of [-1.7,-.2,1.31])box(sk,m.board2,.30,.12,1.62-.22*Math.abs(x),x,.17);
+ // Interior sole and stained knees ground the two actual painter-ropes.
+ for(let i=0;i<6;i++){
+  const x=(i-2.5)*.69,w=1.23-.115*Math.abs(x);
+  box(sk,i%2?m.board:m.board2,.675,.079,w,x,-.185);
+ }
+ for(const x of [-2.12,1.95]){
+  harborCleat(sk,m,x,0,.25);
+  for(const s of [-1,1])rod(sk,m.dark,V(x,-.13,s*.52),V(x,.246,s*.71),.041,6);
+ }
  rod(sk,m.dark,V(-2.3,.136,.33),V(1.83,.27,.81),.052);
  box(sk,m.board,.43,.071,.25,-2.40,.146,.32).rotation.y=-.15;
 }
@@ -481,7 +637,11 @@ export function buildBayouMarketScene(origin=V()){
  const gizmos=group(root,'Walk-up stall positions');
  const palette={
   board:M(0xffffff,{map:swatch(0x805b3f,'wood')}), board2:M(0xffffff,{map:swatch(0x9f754b,'wood')}),
-  hull:M(0xffffff,{map:swatch(0x50392d,'wood'),side:T.DoubleSide}),
+  hull:M(0xffffff,{map:swatch(0x50392d,'hull'),side:T.DoubleSide}),
+  lapstrake:M(0xffffff,{map:swatch(0x61453b,'hull'),vertexColors:true,side:T.DoubleSide}),
+  oak:M(0xffffff,{map:swatch(0x947355,'deck'),vertexColors:true,roughness:.96}),
+  tin:M(0xffffff,{map:swatch(0x71706a,'metal'),metalness:.24,roughness:.69}),
+  deepAmber:M(0x8c5541,{emissive:0x7e3f18,emissiveIntensity:.36}),
   trim:M(0x9d7450),dark:M(0x30251d),trough:M(0x65452a),gold:M(0xac884f),cork:M(0xb48757),
   metal:M(0x536064,{roughness:.64,metalness:.18}),iron:M(0x363f40,{roughness:.64,metalness:.21}),brass:M(0xc39756,{metalness:.18,roughness:.67}),
   rope:M(0xa78459),paper:M(0xecce95),cream:M(0xd2b488),pigment:M(0x69433a),ink:M(0x39313b),
@@ -491,7 +651,7 @@ export function buildBayouMarketScene(origin=V()){
   creamCloth:M(0xffffff,{map:swatch(0xd5b279,'cloth'),side:T.DoubleSide}),
   apoth:M(0xffffff,{map:swatch(0x647958,'cloth'),side:T.DoubleSide}),
   silt:M(0xffffff,{map:swatch(0x5c455d,'cloth'),side:T.DoubleSide}),siltShade:M(0x544455),
-  wax:M(0x7a8d74),roof:M(0xffffff,{map:swatch(0x755947,'wood')}),backRoof:M(0x574d3b,{side:T.DoubleSide}),runner:M(0x68584d),slate:M(0x414044),
+  wax:M(0x7a8d74),roof:M(0xffffff,{map:swatch(0x755947,'wood')}),backRoof:M(0x574d3b,{side:T.DoubleSide}),runner:M(0xffffff,{map:swatch(0x68584d,'cloth')}),slate:M(0x414044),
   salvage:M(0x5a656b),salvageFace:M(0x7d7661),vial:M(0x826c9b,{emissive:0x342340,emissiveIntensity:.24,roughness:.41}),
   jade:M(0x508d74,{roughness:.53}),clay:M(0xb46b53),fruitRed:M(0xab5842),fruit:M(0xb19051),
   silver:M(0xa2ad91,{roughness:.65}),smoke:M(0xaa7454),fins:M(0x856d55,{side:T.DoubleSide}),
@@ -500,13 +660,14 @@ export function buildBayouMarketScene(origin=V()){
  const colliders=[];hull(stage,palette);
  railing(stage,palette,colliders);cabin(stage,letters,palette,colliders);
  for(const l of BAYOU_STALL_LAYOUT)makeStall(stage,letters,palette,l,colliders);
- skiff(stage,palette,4.32,7.39);
+ skiff(stage,palette,4.32,7.39);landing(stage,palette);
  for(const [x,z] of [[-7.72,1.04],[-3.38,.32],[2.35,.6],[7.42,.58],[11.74,.90]])marketRug(stage,palette,x,z,3.43,.96);
  const pennants=group(stage,'Exchange string markers');
- const iv=[V(-8.88,3.34,-.32),V(-3.45,2.83,-.51),V(2.32,3.27,-.57),V(7.5,2.82,-.57),V(11.89,3.41,-.46)];
+ const iv=[V(-8.88,3.53,-.80),V(-3.45,3.30,-.90),V(2.32,3.57,-.96),V(7.5,3.29,-.95),V(11.89,3.61,-.85)];
  arc(pennants,palette.rope,iv,.026,29);
  const sat=new T.CatmullRomCurve3(iv);for(let i=1;i<20;i++){const q=sat.getPoint(i/20);pennant(pennants,[palette.exchange,palette.galley,palette.creamCloth,palette.apoth][i%4],q.x,q.y,q.z,.27+i%4*.07);}
  batch(stage);
+ bayouWaterGlints(root);bayouLightPools(root);const drift=bayouFireflies(root);
  const lightgroup=group(root,'Market lantern glow');
  const ll=new T.PointLight(0xffcb86,8.0,7.0,2);ll.position.set(-7.5,2.8,-.25);lightgroup.add(ll);
  const lr=new T.PointLight(0xffb875,8.1,7.0,2);lr.position.set(8.35,2.60,-.72);lightgroup.add(lr);
@@ -516,7 +677,7 @@ export function buildBayouMarketScene(origin=V()){
   return Object.freeze({id:l.id,name:l.name,obj,radius:l.radius});
  });
  const update=t=>{
-  if(!Number.isFinite(t))return;ll.intensity=8+.23*Math.sin(t*7)+.18*Math.sin(t*2.3);
+  if(!Number.isFinite(t))return;drift(t);ll.intensity=8+.23*Math.sin(t*7)+.18*Math.sin(t*2.3);
   lr.intensity=8.1+.21*Math.sin(t*5+.2)+.11*Math.cos(t*4.23);palette.glow.emissiveIntensity=1.34+.07*Math.sin(t*5.5);
  };
  return {group:root,stalls,colliders,entry,update};
