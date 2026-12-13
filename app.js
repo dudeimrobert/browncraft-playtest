@@ -1,3 +1,6 @@
+import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js';
+import {createBayouMarketUI} from './assets/bayou-market-ui.js';
+import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
 import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
 import {normalizeRetro} from './assets/retro-world.js';
@@ -130,7 +133,14 @@ const croakKey=profile=>`browncraft-croaks-v1-${profile?.id||'guest'}`;
 const lootBagKey=profile=>`browncraft-loot-items-v1-${profile?.id||'guest'}`;
 const corpseRewards=new Map();
 let openCorpseId=null;
-const getCroaks=()=>Math.max(0,Number(localStorage.getItem(croakKey(selectedProfile()))||0)||0);
+function getCroaks(profile=selectedProfile()){
+  let p=null;try{p=readBayouPurse(localStorage,profile?.id);}catch{}
+  return p?.croaks??Math.max(0,Math.floor(Number(localStorage.getItem(croakKey(profile))||0)||0));
+}
+function writeCroaks(profile,total){
+  const current=readBayouPurse(localStorage,profile?.id),croaks=Math.max(0,Math.round(total));
+  if(current)writeBayouPurse(localStorage,profile.id,{...current,croaks});else localStorage.setItem(croakKey(profile),String(croaks));
+}
 const walletParts=amount=>({gold:Math.floor(amount/100),silver:Math.floor(amount%100/10),copper:amount%10});
 // 2.9.1 · Old starter and keepsake IDs in saved data are renamed to their standard IDs on load.
 const LEGACY_ID_MAP={"rusty_sword": "BC-STR-0001", "dull_dagger": "BC-STR-0002", "warped_wand": "BC-STR-0003", "branch_staff": "BC-STR-0004", "wooden_guard": "BC-STR-0005", "worn_tunic": "BC-STR-0006", "faded_robe": "BC-STR-0007", "patched_vest": "BC-STR-0008", "moss_wrap": "BC-STR-0009", "cracked_helm": "BC-STR-0010", "mossy_boots": "BC-STR-0011", "trophy-amber-resin": "BC-RSN-0001", "trophy-brownstone": "BC-RSN-0002", "trophy-spore-cinder": "BC-RSN-0003"};
@@ -183,7 +193,7 @@ function takeCorpseRow(index){
   const corpse=corpseRewards.get(openCorpseId);if(!corpse)return;
   const row=corpse.rows[index];if(!row)return;
   if(row.kind!=='currency'&&!bagFits(row)){world?.say?.(bagFullMessage());const msg=q('#corpseLootFull');if(msg)msg.hidden=false;return false;}
-  if(row.kind==='currency')localStorage.setItem(croakKey(selectedProfile()),String(getCroaks()+row.amount));
+  if(row.kind==='currency')writeCroaks(selectedProfile(),getCroaks()+row.amount);
   else if(ITEM_BY_ID[row.id]){const gear=getGear(selectedProfile());gear.inventory.push(row.id);saveGear(selectedProfile(),gear);}else {const items=getCollectedLoot();items.push({...row});saveCollectedLoot(items);}
   if(String(row.id).startsWith('BC-RSN-'))world?.storyEvidence?.('resin');
   corpse.rows.splice(index,1);bagSignature='';renderWallet();
@@ -318,8 +328,11 @@ const STARTER_GEAR={
   shaman:{mainHand:'BC-STR-0004',chest:'BC-STR-0009'}
 };
 const gearKeyFor=id=>`browncraft-gear-v1:${id}`;
-function getGear(profile){if(!profile)return null;let data;try{data=JSON.parse(localStorage.getItem(gearKeyFor(profile.id))||'null')}catch{};if(data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped){data.inventory=data.inventory.map(migrateId);for(const k of Object.keys(data.equipped))data.equipped[k]=migrateId(data.equipped[k]);}return data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped?data:{equipped:{...STARTER_GEAR[profile.discipline]||STARTER_GEAR.knight},inventory:[]};}
-function saveGear(profile,data){localStorage.setItem(gearKeyFor(profile.id),JSON.stringify(data));}
+function getGear(profile){if(!profile)return null;let data;try{data=readBayouPurse(localStorage,profile.id)?.gear??JSON.parse(localStorage.getItem(gearKeyFor(profile.id))||'null')}catch{};if(data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped){data.inventory=data.inventory.map(migrateId);for(const k of Object.keys(data.equipped))data.equipped[k]=migrateId(data.equipped[k]);}return data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped?data:{equipped:{...STARTER_GEAR[profile.discipline]||STARTER_GEAR.knight},inventory:[]};}
+function saveGear(profile,data){
+ const current=readBayouPurse(localStorage,profile.id);
+ if(current)writeBayouPurse(localStorage,profile.id,{...current,gear:data});else localStorage.setItem(gearKeyFor(profile.id),JSON.stringify(data));
+}
 function transferGear(profile,itemId,source,slot){
  const data=getGear(profile),item=GEAR[itemId];if(!data||!item)return false;
  const level=state&&world?.profile?.id===profile.id?state.level:progressFor(profile).level;
@@ -721,12 +734,12 @@ q('#newCharacterForm').addEventListener('submit',e=>{
 q('#deleteCharacterBtn').addEventListener('click',()=>{
   const p=selectedProfile(); if(!p) return;
   if(!confirm(`Delete ${p.name}? This removes this character's local progression.`)) return;
-  characters=characters.filter(c=>c.id!==p.id); persistCharacters(); localStorage.removeItem(saveKeyFor(p.id)); localStorage.removeItem(gearKeyFor(p.id));
+  characters=characters.filter(c=>c.id!==p.id); persistCharacters(); localStorage.removeItem(saveKeyFor(p.id)); localStorage.removeItem(gearKeyFor(p.id)); localStorage.removeItem(bayouPurseKey(p.id));
   selectedCharacterId=characters[0]?.id||null; renderRoster();
 });
 q('#enterRealmBtn').addEventListener('click',()=>{ const p=selectedProfile(); if(p) startGame(p); });
 
-let cookSession=null,fieldbook=null;
+let cookSession=null,fieldbook=null,bayouMarketUI=null;
 const campCooking=createAjolCooking({
   readInventory:()=>cookSession?getGear(cookSession.profile)?.inventory:null,
   slotsUsed:ids=>bagSlotsUsed({...getGear(cookSession.profile),inventory:ids}),
@@ -768,6 +781,25 @@ function startGame(profile){
     onClose:()=>ownerWorld.setPaused(false),
   });
   world.addEventListener('tent-fieldbook',e=>fieldbook?.open(e.detail));
+  const marketSession=()=>({
+    level:ownerWorld.state.level,fragments:fragmentsHeld(),croaks:getCroaks(profile),
+    inventory:getGear(profile).inventory, capacity:bagCapacity(profile),
+    receipts:readBayouPurse(localStorage,profile.id)?.receipts,
+    slotsUsed:inventory=>bagSlotsUsed({...getGear(profile),inventory}),
+  });
+  bayouMarketUI=createBayouMarketUI({
+    getSnapshot:stall=>bayouSnapshot(stall,marketSession()),
+    purchase:(stall,key,quote)=>{
+      if(world!==ownerWorld||world.zone?.id!=='stillwater'||world.state.mode!=='roam'||world.state.interact?.id!=='bayou-'+stall)return {ok:false,message:'Step back up to this counter to trade.'};
+      return bayouTrade(stall,key,marketSession,quote,next=>{
+        writeBayouPurse(localStorage,profile.id,{croaks:next.croaks,gear:{...getGear(profile),inventory:next.inventory},receipts:next.receipts});
+        world.characterGear=getGear(profile);bagSignature=''; try{renderWallet();if(!bag.hidden)renderBag();}catch(error){console.warn('Market purchase saved; HUD refresh postponed',error);}
+      });
+    },
+    onOpen:()=>ownerWorld.setPaused(true),
+    onClose:()=>ownerWorld.setPaused(false),
+  });
+  world.addEventListener('bayou-market-open',e=>bayouMarketUI?.open(e.detail));
   world.addEventListener('merchant-open',e=>openTrader(e.detail));
   world.addEventListener('talents-open',e=>openTalents(e.detail));
   world.addEventListener('hotbar-key',e=>useHotbar(e.detail.index));
@@ -783,7 +815,7 @@ function startGame(profile){
   requestAnimationFrame(()=>world.resize?.());
 }
 function destroyWorld(){
-  campCooking.close();fieldbook?.destroy();fieldbook=null;
+  campCooking.close();fieldbook?.destroy();fieldbook=null;bayouMarketUI?.destroy();bayouMarketUI=null;
   hideDeathScreen();
   closeLoot();corpseRewards.clear();
   if(world){ try{ world.setPaused?.(true); world.remove(); }catch(_){} world=null; state=null; }
@@ -1001,7 +1033,7 @@ const LOOT_SELL=4; // resin, trophies and other loose materials
 // Function declarations: World setup can ask for these before this part of the module has run.
 function flaskVesselKey(profile){return `browncraft-flask-vessels-v1-${profile?.id||'guest'}`;}
 function getFlaskVessels(profile=selectedProfile()){return Math.max(0,Math.min(3,Number(localStorage.getItem(flaskVesselKey(profile)))||0));}
-const setCroaks=n=>{localStorage.setItem(croakKey(selectedProfile()),String(Math.max(0,Math.round(n))));renderWallet();};
+const setCroaks=n=>{writeCroaks(selectedProfile(),n);renderWallet();};
 const fragmentsHeld=()=>Object.values(state?.pootalKeys||{}).filter(Boolean).length;
 const priceOf=item=>item?.id&&GEAR[item.id]?sellValue(GEAR[item.id]):item?.id===null?0:LOOT_SELL;
 const croakText=n=>{const p=walletParts(n);return [p.gold&&`${p.gold}g`,p.silver&&`${p.silver}s`,(p.copper||!n)&&`${p.copper}c`].filter(Boolean).join(' ');};

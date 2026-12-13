@@ -1,3 +1,5 @@
+import {buildBayouMarketScene} from './bayou-market-scene.js';
+import {GULLET_CENTER,GULLET_DECK_Y,STILLWATER_PIER,bayouDeckHeight,bayouClearStep} from './bayou-boardwalk.js';
 import {buildAjolTentInterior} from './ajol-tent.js';
 import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
 import {buildAjolForge,tickAjolForge} from './ajol-forge.js';
@@ -128,7 +130,7 @@ class World3D extends HTMLElement {
     this.popups = [];
     this.interactables = [];
     this.levelZones = ZONES;
-    this.zone = ZONES.hearth;
+    this.zone = this.hubTour&&this.hubTourZone==='stillwater'?ZONES.stillwater:ZONES.hearth;
     this.levelPreview = new URLSearchParams(globalThis.location?.search || "").has('levelPreview');
     if (!this.editorMode && !this.levelPreview && !this.hubTour) this.loadProgress();
     if (this.levelPreview) { this.zone=ZONES[new URLSearchParams(globalThis.location?.search || "").get('previewRealm')]||ZONES.hearth; this.state.pootalKeys={fords:true,steppe:true,ember:true}; }
@@ -546,14 +548,11 @@ class World3D extends HTMLElement {
     return t === GROUND || t === PATH;
   }
 
-  bayouDeckAt(x,y) {
-    if(this.zone?.id!=='stillwater')return false;
-    // The deck and pier remain boardable even over deep water. Grid coordinates.
-    if(x>=17.0&&x<=31.0&&y>=11.7&&y<=18.5)return true;
-    const ax=11.2,ay=22.5,bx=18.0,by=17.0;
-    const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
-    return Math.hypot(x-(ax+t*dx),y-(ay+t*dy))<1.12;
+  bayouSurface(x,y) {
+    if(this.zone?.id!=='stillwater')return null;
+    return bayouDeckHeight(x,y,this.hAt(...STILLWATER_PIER[0])+.045);
   }
+  bayouDeckAt(x,y){return this.bayouSurface(x,y)!==null;}
 
   hAt(x, y) {
     const cx = Math.min(this.cols - 1, Math.max(0, x)), cy = Math.min(this.rows - 1, Math.max(0, y));
@@ -566,15 +565,17 @@ class World3D extends HTMLElement {
   }
 
   worldPos(x, y, lift = 0) {
-    return new THREE.Vector3((x + 0.5) * TILE - this.w / 2, (this.zone?.id==='stillwater'&&this.bayouDeckAt(x,y)?1.05:this.hAt(x, y)) + lift, (y + 0.5) * TILE - this.h / 2);
+    return new THREE.Vector3((x + 0.5) * TILE - this.w / 2, (this.bayouSurface(x,y)??this.hAt(x,y)) + lift, (y + 0.5) * TILE - this.h / 2);
   }
   gridOf(vx, vz) { return { x: (vx + this.w / 2) / TILE - 0.5, y: (vz + this.h / 2) / TILE - 0.5 }; }
   tileAt(v) { return { x: Math.floor((v.x + this.w / 2) / TILE), y: Math.floor((v.z + this.h / 2) / TILE) }; }
-  freeAt(vx, vz) { if(this.ajolInterior)return this.ajolInterior.canOccupy(vx,vz); const t = this.tileAt({ x: vx, z: vz }); return this.walkable(t.x, t.y); }
-  groundY(v) { if(this.ajolInterior)return 0; const g = this.gridOf(v.x, v.z); return this.zone?.id==='stillwater'&&this.bayouDeckAt(g.x,g.y)?1.05:this.hAt(g.x,g.y); }
+  freeAt(vx, vz) { if(this.ajolInterior)return this.ajolInterior.canOccupy(vx,vz); const t=this.tileAt({x:vx,z:vz});if(this.zone?.id==='stillwater'){const g=this.gridOf(vx,vz);if(this.bayouDeckAt(g.x,g.y))return true;return t.x>=1&&t.y>=1&&t.x<this.cols-1&&t.y<this.rows-1&&this.type[t.y*this.cols+t.x]!==WATER;}return this.walkable(t.x,t.y); }
+  groundY(v) { if(this.ajolInterior)return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
 
   hubClearStep(obj,x,z) {
-    if(this.ajolInterior||this.zone?.id!=='hearth'||obj!==this.playerObj)return true;
+    if(this.ajolInterior||obj!==this.playerObj)return true;
+    if(this.zone?.id==='stillwater')return bayouClearStep(this.bayouMarket,obj.position,x,z);
+    if(this.zone?.id!=='hearth')return true;
     const p=obj.position;
     for(const g of [this.ajolCamp,this.ajolForge,this.ajolTraining]){
       if(!g?.userData?.hubSolids?.length)continue;
@@ -898,28 +899,27 @@ class World3D extends HTMLElement {
     const dark=new THREE.MeshStandardMaterial({color:0x332d23,roughness:1});
     const bronze=new THREE.MeshStandardMaterial({color:0x998058,metalness:.2,roughness:.7});
     const make=(name,w,h,d,at,mat=wood)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.name=name;m.position.copy(at);this.zoneGroup.add(m);return m;};
-    // A simple 60ft-inspired pontoon placeholder. This is an accessible blockout,
-    // NOT the approved finished Gullet exterior model.
-    const c=this.worldPos(24,15);const deckY=1.05;
-    make('gullet-placeholder-pontoon-left',29,.95,1.5,new THREE.Vector3(c.x,-.05,c.z-5.5),dark);
-    make('gullet-placeholder-pontoon-right',29,.95,1.5,new THREE.Vector3(c.x,-.05,c.z+5.5),dark);
-    make('gullet-placeholder-main-deck',30,.35,13,new THREE.Vector3(c.x,deckY-.22,c.z),wood);
-    for(let i=0;i<16;i++){const x=c.x-14+i*1.85;make('gullet-deck-board-'+i,1.76,.06,12.7,new THREE.Vector3(x,deckY-.017,c.z),i%3?wood:alternate);}
-    // Soft, humble canopy and stalls; placeholder until dedicated Gullet model.
-    for(let i=0;i<5;i++){const x=c.x-11+i*5.4;for(const z of [c.z-4.5,c.z+4.5])make('gullet-canopy-post',.22,3.0,.22,new THREE.Vector3(x,deckY+1.5,z),dark);}
-    const cloth=new THREE.MeshStandardMaterial({color:0x96816a,side:THREE.DoubleSide,roughness:1,transparent:true,opacity:.88});
-    make('gullet-placeholder-canopy',25,.09,9.8,new THREE.Vector3(c.x,deckY+3.04,c.z),cloth);
-    for(let i=0;i<5;i++){const x=c.x-10+i*4.8;make('gullet-market-stall',2,.85,1.15,new THREE.Vector3(x,deckY+.45,c.z-3.1),alternate);}
-    // Physically connected: source shore -> rising pole-supported pier -> 
-    // boarding ramp meeting the deck at exactly deckY.
-    const points=[[11.2,22.5],[12.5,21.4],[13.9,20.25],[15.3,19.1],[16.6,18.0],[18.0,17.0]];
+    const c=this.worldPos(...GULLET_CENTER),deckY=GULLET_DECK_Y;
+    this.bayouMarket=buildBayouMarketScene(c);
+    this.zoneGroup.add(this.bayouMarket.group);
+    const points=STILLWATER_PIER;
     const coords=points.map(([x,y])=>this.worldPos(x,y));
     for(let j=0;j<coords.length-1;j++){const a=coords[j],b=coords[j+1],mid=a.clone().add(b).multiplyScalar(.5);
       const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);const ang=-Math.atan2(dz,dx);
-      const startY=j===0?.68:deckY;const endY=deckY;
-      const surfaceY=(startY+endY)/2;
-      for(let n=0;n<4;n++){const f=(n+.5)/4;const bx=a.x+dx*f,bz=a.z+dz*f;const plank=make('stillwater-pier-plank',L/4-.06,.15,3.35,new THREE.Vector3(bx,surfaceY-.09,bz),n%2?wood:alternate);plank.rotation.y=ang;}
+      const startY=a.y,endY=b.y;
+      for(let n=0;n<4;n++){const f=(n+.5)/4;const bx=a.x+dx*f,bz=a.z+dz*f;const plank=make('stillwater-pier-plank',L/4-.06,.15,3.35,new THREE.Vector3(bx,startY+(endY-startY)*f-.075,bz),n%2?wood:alternate);plank.rotation.y=ang;}
       for(const f of [.15,.85])for(const side of [-1,1]){const px=a.x+dx*f+Math.sin(ang)*side*1.4,pz=a.z+dz*f+Math.cos(ang)*side*1.4;make('pier-support-post',.22,2.0,.22,new THREE.Vector3(px,.12,pz),dark);}
+    }
+    // A visible trail of low amber lamps carries the eye from the Pootal
+    // to the first plank. Keep them outside the player lane.
+    const lampMat=new THREE.MeshBasicMaterial({color:0xf8bd68});
+    const rail=coords.at(-1).clone().sub(coords[0]).setY(0).normalize();
+    const side=new THREE.Vector3(-rail.z,0,rail.x);
+    for(const i of [0,2,4]){
+      const ground=coords[i].clone().addScaledVector(side,1.48);
+      make('stillwater-wayfinder-post',.135,1.04,.135,ground.clone().add(new THREE.Vector3(0,.50,0)),dark);
+      make('stillwater-wayfinder-lantern',.24,.29,.24,ground.clone().add(new THREE.Vector3(0,1.13,0)),lampMat);
+      make('stillwater-wayfinder-roof',.32,.08,.32,ground.clone().add(new THREE.Vector3(0,1.30,0)),bronze);
     }
     // Last walking surface slightly overlaps the pontoon deck so there is no gap.
     make('gullet-boarding-connection',3.2,.14,3.0,new THREE.Vector3(coords.at(-1).x,deckY-.04,coords.at(-1).z),alternate);
@@ -1191,9 +1191,10 @@ class World3D extends HTMLElement {
       }
       const map=new THREE.DataTexture(px,size,size);map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearFilter;map.needsUpdate=true;return map;
     };
-    const glowMask=this.zone.id==='hearth'?diffuse(1.7):null;
-    const mistMask=this.zone.id==='hearth'?diffuse(1.05):null;
-    const n=this.zone.id==='hearth'?34:52;
+    const soft=this.zone.id==='hearth'||this.zone.id==='stillwater';
+    const glowMask=soft?diffuse(1.7):null;
+    const mistMask=soft?diffuse(1.05):null;
+    const n=soft?34:52;
     for(let i=0;i<n;i++){
       const color = this.zone.id==='ember'?0xff8b4a:this.zone.id==='steppe'?0xd7c2a2:0xe0c278;
       const mat=new THREE.SpriteMaterial({map:glowMask,color,transparent:true,opacity:this.zone.id==='steppe'?.2:.5,depthWrite:false});
@@ -1531,7 +1532,7 @@ class World3D extends HTMLElement {
     return true;
   }
   openPootal(){
-    if(this.hubTour){this.say('The tour stays in A’jol.');return;}
+    if(this.hubTour){this.say(this.zone.id==='stillwater'?'The no-save tour stays in Stillwater. In the game, this Pootal returns to A’jol.':'The tour stays in A’jol.');return;}
     if(!this.atPootal()||this.paused||this._travelling||this.state.mode!=='roam'||this.act_||this.dodging)return;
     const from=this.zone.id;
     const message=from==='hearth'?'The Brown decides where you land. Only A’jol and the Bayou Bazaar can be chosen. Attune with a shard or Lodestone to draw a Guardian near.'
@@ -1701,6 +1702,7 @@ class World3D extends HTMLElement {
       });
     }
     this.zone = zone;
+    this.bayouMarket=null;
     this.levelCollision = new Map();
     this.cols = zone.cols || DEFAULT_COLS;
     this.rows = zone.rows || DEFAULT_ROWS;
@@ -1743,7 +1745,10 @@ class World3D extends HTMLElement {
     await this.buildActors(fromDir);
     this.zoneVisit=(this.zoneVisit||0)+1;this.guardianDown=false;
     this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.ajolCamp=null;this.ajolForge=null;this.ajolTraining=null;this.state.interact=null;
-    if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater')this.buildPootal(.23,.73);else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();}else this.buildPootal();
+    if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater'){
+      this.buildPootal(.23,.73);
+      for(const f of this.bayouMarket?.stalls||[])this.addInteract('bayou-'+f.id,f.name,f.id==='exchange'?'Read':'Browse',f.obj,f.radius,()=>this.dispatchEvent(new CustomEvent('bayou-market-open',{detail:f.id})));
+    }else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();}else this.buildPootal();
     if (procedural) this.buildRealmMinimap(); else this.removeRealmMinimap();
     // Leave character shadows intact, but exclude all static props and portal
     // details from the expensive second (shadow-map) render pass.
@@ -1764,6 +1769,7 @@ class World3D extends HTMLElement {
       const fillC = new THREE.PointLight(0x8f6b78, 0.7, 40, 2); fillC.position.set(0, 10, 0); this.zoneGroup.add(fillC);
     }
     this.state.zone = zone.id;
+    if(zone.id==='stillwater'&&!this._travelling)this.state.log='Stillwater Basin. Follow the lantern pier to the Gullet.';
     this.state.zoneName = this.realm?.blend ? `${zone.name} · ${ZONES[this.realm.blend]?.name||''} verge` : zone.name;
     this.state.passage = this.realm ? { id: this.realm.passage, movement: this.realm.movement.name, omen: this.realm.movement.omen, blurb: this.realm.blurb, cleared: this.realm.cleared, guardian: this.realm.guardian, blend: this.realm.blend } : null;
     if (zone.id === 'hearth') {
@@ -1771,7 +1777,7 @@ class World3D extends HTMLElement {
       this.resetMageCombat();
       this.state.flasks=this.state.flasksMax; this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
     }
-    this.state.objective=zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Explore the Bayou Bazaar. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
+    this.state.objective=zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
     this.lockOn = null;
     this.lockRing.visible = false;
     this.tellRing.material.opacity = 0;
@@ -1816,7 +1822,7 @@ class World3D extends HTMLElement {
       await this.buildZone(zone,'pootal');
       const r=this.realm;
       this.state.log=r?`${r.movement.omen} ${r.guardian?`${realmInfo(next).boss} stirs at the far end.`:'No Guardian answers here. Its ring holds a hoard instead.'}`:zone.blurb;
-      this.state.objective=next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Explore the Bayou Bazaar. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
+      this.state.objective=next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
       this.storyObjective();
       this.saveProgress();
     }catch(error){
@@ -2497,6 +2503,7 @@ class World3D extends HTMLElement {
     this.enemyAI(dt, time);
     this.updateRealm(dt, time);
     if (this.zone.id === 'hearth'){this.updateAjolDressing(time);updateAjolCamp(this.ajolCamp,time);tickAjolForge(this.ajolForge,this.camera,time);}
+    if(this.zone.id==='stillwater')this.bayouMarket?.update?.(time);
     this.updateCamera(dt);
     this.updatePopups(dt);
 
@@ -2957,6 +2964,11 @@ class World3D extends HTMLElement {
   }
 
   updateCamera(dt) {
+    if(this.hubTour&&this.bayouTourOverlook){
+      if(this.inputDir().lengthSq()<.01)return;
+      this.bayouTourOverlook=false;
+      this.camera.fov=50;this.camera.updateProjectionMatrix();this.controls.maxDistance=24;
+    }
     const p = this.playerObj.position;
     const k = 1 - Math.pow(0.0015, dt);
     if (this.state.mode === 'fight' && this.lockOn && this.lockOn.hp > 0) {

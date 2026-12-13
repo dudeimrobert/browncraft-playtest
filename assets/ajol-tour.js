@@ -4,7 +4,7 @@ import {ITEM_BY_ID} from './items.js';
 import {Vector3} from 'three';
 import {renderMageTray} from './mage-hotbar.js';
 import {WORDS} from './mage-combat.js';
-import './world3d.js?v=2.11.6';
+import './world3d.js?v=2.12.0';
 const $=id=>document.getElementById(id);
 const world=document.createElement('world-3d');
 world.hubTour=true;

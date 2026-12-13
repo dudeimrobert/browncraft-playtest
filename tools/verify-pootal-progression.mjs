@@ -1,6 +1,6 @@
 // 2.9.0 Pootal progression: random landings, attunement odds, regional pull, Lodestone targeting, pity, Fragment-scaled realms.
 import assert from 'node:assert/strict';
-import { rollTraverse, guardianChance, pootalChoices, TRAVERSE, fragmentsHeld } from '../assets/pootal-progression.js';
+import { rollTraverse, guardianChance, pootalChoices, canTraverse, TRAVERSE, fragmentsHeld } from '../assets/pootal-progression.js';
 import { generateRealm, rewardProfile } from '../assets/realm-gen.js';
 import { CATALOG } from '../assets/items.js';
 let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -20,6 +20,8 @@ assert(longest <= 10, 'never more than 10 traverses without a Guardian');
 // Dialog: Guardian realms are never offered directly.
 assert.deepEqual(pootalChoices('hearth').map(c => c.id), ['brown', 'stillwater']);
 assert.deepEqual(pootalChoices('fords').map(c => c.id), ['hearth', 'stillwater']);
+for(const id of ['fords','steppe','ember']) {assert(canTraverse(id,'stillwater'));assert(!canTraverse('stillwater',id));}
+assert(canTraverse('stillwater','hearth')); assert(!canTraverse('fords','steppe'));
 assert.equal(fragmentsHeld({ fords: true, ember: true }), 2);
 // Realms: wild landings have no Guardian and a hoard; blends mix creatures; strength follows Fragments.
 const wild = generateRealm('ember', 77, { level: 1, guardian: false, blend: 'fords', fragments: 0 });
