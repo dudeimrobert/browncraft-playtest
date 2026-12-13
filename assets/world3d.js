@@ -1,8 +1,10 @@
+import {mageMethods,normalizeSchool,clearMageFX} from './mage-combat.js';
 import {modelSpecies} from './species-preview.js?v=2.11.0';
 import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.11.0';
 import { captureLevel, applyProject, loadProject } from './level-project.js';
 import { REALMS, realmInfo, normalizeProgress, realmChoices, canTraverse, realmUnlocked, pootalChoices, rollTraverse, guardianChance, fragmentsHeld, GUARDIAN_REALMS } from './pootal-progression.js?v=2.11.0';
 import * as THREE from 'three';
+import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
@@ -113,6 +115,7 @@ class World3D extends HTMLElement {
       bossKills: {}, pootalKeys: {}, story: normalizeStory(null), brownPity: 0, talentRanks: {}, talentPoints: 0, pressure: 0, kit: [], autoAttack: false, pootalDialog: null, bossDialog: null, interact: null,
       log: `You wake at A'jol, ${this.profile.name || 'wanderer'}. Where all life begins — or began.`
     };
+    this.resetMageCombat();
     this.move = { x: 0, y: 0 };
     this.keys = {};
     this.blocking = false;
@@ -133,6 +136,7 @@ class World3D extends HTMLElement {
 
   disconnectedCallback() {
     cancelAnimationFrame(this._raf);
+    clearMageFX(this);
     if (this._ro) this._ro.disconnect();
     removeEventListener('keydown', this._keyDown);
     removeEventListener('keyup', this._keyUp);
@@ -230,6 +234,7 @@ class World3D extends HTMLElement {
       this._t = (this._t || 0) + dt;
       this.update(dt, this._t);
       controls.update();
+      this.placePopups();
       if (this.editorMode && !this._editorNeedsRender) return;
       this._editorNeedsRender=false;
       this.updateModelLod(now);
@@ -1344,7 +1349,7 @@ class World3D extends HTMLElement {
     if (this.editorMode || this.levelPreview) return;
     try {
       const s = this.state;
-      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
+      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
     } catch (_) {}
   }
 
@@ -1358,6 +1363,7 @@ class World3D extends HTMLElement {
       this.state.bossDefeated = !!this.state.bossKills.fords;
       this.state.brownPity=Math.max(0,Math.min(10,Number(d.brownPity)||0));
       this.state.story=normalizeStory(d.story);
+      if(this.state.discipline==='mage')this.state.mageSchool=normalizeSchool(d.mageSchool);
       this._savedTalents={talentRanks:d.talentRanks||{}};
       // Passages are never kept: a reload inside one wakes in A’jol.
       if(ZONES[d.zone]&&!ZONES[d.zone].procedural&&realmUnlocked(d.zone,this.state.pootalKeys)){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
@@ -1658,6 +1664,7 @@ class World3D extends HTMLElement {
     this.state.passage = this.realm ? { id: this.realm.passage, movement: this.realm.movement.name, omen: this.realm.movement.omen, blurb: this.realm.blurb, cleared: this.realm.cleared, guardian: this.realm.guardian, blend: this.realm.blend } : null;
     if (zone.id === 'hearth') {
       this.state.hp=this.state.hpMax; this.state.stam=this.state.stamMax; this.state.focus=this.state.focusMax;
+      this.resetMageCombat();
       this.state.flasks=this.state.flasksMax; this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
     }
     this.state.objective=zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Explore the Bayou Bazaar. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
@@ -1666,6 +1673,7 @@ class World3D extends HTMLElement {
     this.tellRing.material.opacity = 0;
     this.controls.enableRotate = true;
     this.state.mode = 'roam';
+    if(this.state.discipline==='mage')this.state.mageWord='';
     this.state.bossBattle = false;
     this.state.target = null;
     if (procedural) this.levelEntries = [];
@@ -1750,19 +1758,38 @@ class World3D extends HTMLElement {
 
   popup(text, color, pos) {
     const cv = document.createElement('canvas');
-    cv.width = 256; cv.height = 128;
-    const cx = cv.getContext('2d');
-    cx.font = 'bold 74px Georgia, serif';
-    cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.lineWidth = 8; cx.strokeStyle = 'rgba(0,0,0,0.85)';
-    cx.strokeText(text, 128, 64);
-    cx.fillStyle = color;
-    cx.fillText(text, 128, 64);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
-    sp.scale.set(3, 1.5, 1);
-    sp.position.copy(pos).add(new THREE.Vector3(rnd(-0.4, 0.4), 2.4, 0));
+    const size = createCombatTextBitmap(cv, text, color);
+    if (!size) return;
+    const map = new THREE.CanvasTexture(cv);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false
+    }));
+    const origin = pos.clone().add(new THREE.Vector3(rnd(-0.24, 0.24), 2.28, 0));
+    sp.position.copy(origin);
+    sp.visible = false; // First placement happens after the camera is current.
     this.scene.add(sp);
-    this.popups.push({ sp, life: 0 });
+    this.popups.push({ sp, life: 0, origin, size });
+  }
+
+  placePopups() {
+    if (!this.popups.length || !this._popupViewport) return;
+    const c = this.camera, vp = this._popupViewport;
+    const projection = c.projectionMatrix.elements;
+    const aim = this._popupAim ??= new THREE.Vector3();
+    const center = this._popupCenter ??= new THREE.Vector3();
+    c.updateMatrixWorld();
+    for (const q of this.popups) {
+      aim.copy(q.origin).project(c);
+      center.copy(q.origin);
+      center.y += q.life * 1.55;
+      center.project(c);
+      const bounds = containCombatText(aim, center, q.size, vp);
+      q.sp.visible = !!bounds;
+      if (!bounds) continue;
+      q.sp.position.set(bounds.x, bounds.y, center.z).unproject(c);
+      q.sp.scale.set(2 * bounds.w / (vp.width * projection[0]), 2 * bounds.h / (vp.height * projection[5]), 1);
+    }
   }
 
   // ---------- engage / disengage ----------
@@ -1923,7 +1950,7 @@ class World3D extends HTMLElement {
   }
 
   hurtPlayer(dmg, from) {
-    if (this.dodging && this.dodging.t < 0.3) { this.popup('miss', '#e7e0d0', this.playerObj.position); return; }
+    if ((this.state.discipline==='mage'&&this.mageEvadeT>0)||(this.dodging && this.dodging.t < 0.3)) { this.popup('miss', '#e7e0d0', this.playerObj.position); return; }
     if(Math.random()<Math.max(0,Math.min(.75,(this.characterItemStats?.EVA||0)/100))){this.popup('evade','#e7e0d0',this.playerObj.position);return;}
     let taken = Math.max(1, Math.round(dmg / this.buffMul('def')));
     if (this.blocking) {
@@ -1939,6 +1966,7 @@ class World3D extends HTMLElement {
     }
     taken=Math.max(1,taken-(this.characterItemStats?.DEF||0));
     taken=this.talentTaken(taken);
+    if(this.state.discipline==='mage'&&this.state.mageWard>0){const absorbed=Math.min(this.state.mageWard,taken);this.state.mageWard-=absorbed;taken-=absorbed;this.popup('Ward '+absorbed,'#ffd486',this.playerObj.position);}
     if (this.state.shield > 0) {
       const absorbed=Math.min(this.state.shield, Math.ceil(taken*0.65));
       this.state.shield-=absorbed; taken-=absorbed; this.shieldAbsorbed=(this.shieldAbsorbed||0)+absorbed;
@@ -1953,6 +1981,7 @@ class World3D extends HTMLElement {
     this.popup('-' + taken, '#e06a4d', this.playerObj.position);
     if (from) this.slide(this.playerObj, new THREE.Vector3().subVectors(this.playerObj.position, from.obj.position).setY(0).normalize(), 0.3);
     if (this.state.hp === 0) {
+      this.resetMageCombat();
       this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
       this.state.mode = 'dead';
       this.state.log = 'Your light goes out. A’jol calls you home.';
@@ -2075,7 +2104,7 @@ class World3D extends HTMLElement {
   setPaused(on) {
     this.paused = !!on;
     this.state.paused = this.paused;
-    if (this.paused) { this.move = { x: 0, y: 0 }; this.keys = {}; this.setBlock(false); }
+    if (this.paused) { if(this.state.discipline==='mage')this.state.mageWord=''; this.move = { x: 0, y: 0 }; this.keys = {}; this.setBlock(false); }
     this.emit();
   }
 
@@ -2109,6 +2138,8 @@ class World3D extends HTMLElement {
     if(kind?.startsWith('pootal:')){const id=kind.slice(7);if(id==='hearth'||id==='stillwater')this.traversePootal(id);return;}
     if(this._travelling||this.state.pootalDialog||(this.paused&&!kind?.startsWith('growthset:')))return;
     if (kind === 'light' || kind === 'heavy') this.strike(kind);
+    else if(kind?.startsWith('mage-word:'))this.pickMageWord(kind.slice(10));
+    else if(kind?.startsWith('mage-school:'))this.chooseMageSchool(kind.slice(12));
     else if (kind === 'cast') this.cast();
     else if (kind?.startsWith('skill:')) this.useSkill(kind.slice(6));
     else if (kind === 'spellswap') this.swapSpell();
@@ -2190,6 +2221,7 @@ class World3D extends HTMLElement {
     if (this.state.mode === 'fight') { this.say('Not while something is still swinging at you.'); return; }
     this.state.hp = this.state.hpMax;
     this.state.stam = this.state.stamMax;
+    this.resetMageCombat();
     this.state.focus = this.state.focusMax;
     this.state.flasks = this.state.flasksMax;
     this.slowT=0;this.state.slowed=false;
@@ -2255,6 +2287,7 @@ class World3D extends HTMLElement {
     const w = this.clientWidth, h = this.clientHeight;
     if (!w || !h || w < 4 || h < 4) { requestAnimationFrame(() => this.resize()); return; }
     this.renderer.setSize(w, h, false);
+    this._popupViewport = { width: w, height: h };
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -2298,6 +2331,7 @@ class World3D extends HTMLElement {
     if ((this.hitStop || 0) > 0) { this.hitStop = Math.max(0, this.hitStop - dt); this.updateCamera(dt * 0.2); this.updatePopups(dt * 0.2); return; }
     if (this.paused) { this.updatePopups(dt); this.updateCamera(dt); return; }
     this.playerObj?.userData.syncGear?.(this.characterGear);
+    this.tickMageCombat(dt);
     const dead = this.state.mode === 'dead';
     if(dead && this.playerObj?.userData.nativeAnimations){this.deathPoseT=Math.min(1,(this.deathPoseT||0)+dt/1.5);this.playerObj.userData.poseNative('Death_D',this.deathPoseT);}else this.deathPoseT=0;
     if((this.slowT||0)>0){this.slowT=Math.max(0,this.slowT-dt);if(this.slowT===0){this.state.slowed=false;this.mark();}}
@@ -2482,6 +2516,7 @@ class World3D extends HTMLElement {
         if (torso) torso.rotation.x = -0.08 - Math.sin(nt*Math.PI)*0.08;
         if (shield) shield.position.x = -0.92;
       }
+      if(a.mage&&!a.done&&a.t>=sp.cast){a.done=true;this.settleMageCast(a);}
       if (knightSp) this.knightSpellTick(a, dt);
       else if (sp.key==='charge' && a.t>=0.12 && a.t<=sp.cast+0.12) {
         const direction=new THREE.Vector3(Math.sin(this.playerObj.rotation.y),0,Math.cos(this.playerObj.rotation.y));
@@ -2493,7 +2528,7 @@ class World3D extends HTMLElement {
           this.popup('FART CHARGE','#cfa974',this.playerObj.position);
         }
       }
-      if (!knightSp && !a.done && a.t >= sp.cast) {
+      if (!a.mage && !knightSp && !a.done && a.t >= sp.cast) {
         a.done = true;
         if (sp.key==='guard') {
           this.state.shield=Math.min(Math.round(this.state.hpMax*0.30),Math.max(0,this.state.shield)+Math.round(this.state.hpMax*0.30));
@@ -2619,6 +2654,7 @@ class World3D extends HTMLElement {
         }
         continue;
       }
+      e.mageRootT=Math.max(0,(e.mageRootT||0)-dt);
       if ((e.stunT || 0)>0){e.stunT=Math.max(0,e.stunT-dt);e.obj.rotation.z=Math.sin(e.stunT*18)*0.08;e.cool=Math.max(e.cool,0.4);continue;}
       if ((e.staggerT || 0) > 0) { e.staggerT = Math.max(0,e.staggerT-dt); e.obj.rotation.z = Math.sin(e.staggerT*36)*0.16; }
       else e.obj.rotation.z *= 0.82;
@@ -2668,6 +2704,7 @@ class World3D extends HTMLElement {
           e.obj.rotation.x = Math.sin(time*4 + e.home.x)*0.025;
           const attackRange=e.bossMove==='boughSweep'?3.7:2.5;
           if (d > attackRange) {
+            if(e.mageRootT>0)continue;
             to.normalize();
             const strafe = Math.sin(time * 0.8 + e.hpMax) * 0.25;
             const side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(strafe);
@@ -2801,9 +2838,8 @@ class World3D extends HTMLElement {
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const q = this.popups[i];
       q.life += dt;
-      q.sp.position.y += dt * 2.1;
-      q.sp.material.opacity = Math.max(0, 1 - q.life / 0.85);
-      if (q.life > 0.85) {
+      q.sp.material.opacity = Math.max(0, 1 - Math.max(0, q.life - 0.5) / 0.55);
+      if (q.life > 1.05) {
         this.scene.remove(q.sp);
         q.sp.material.map.dispose();
         q.sp.material.dispose();
@@ -2814,5 +2850,6 @@ class World3D extends HTMLElement {
 }
 
 Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
+Object.assign(World3D.prototype, mageMethods);
 
 if (!customElements.get('world-3d')) customElements.define('world-3d', World3D);

@@ -1,3 +1,5 @@
+import {renderMageTray} from './assets/mage-hotbar.js';
+import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
 import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';
 import { rewardProfile } from './assets/realm-gen.js?v=2.11.2';
 import { createSpeciesPreview } from './assets/species-preview.js?v=2.11.2';
@@ -270,6 +272,7 @@ const LEGACY_SAVE = 'browncraft-build05-progress';
 const MAX_CHARACTERS = 8;
 const DISCIPLINES = {
   knight: { label: 'Knight', blurb: 'Steel and steadfast guard', vitality: 2, might: 2, arcana: 2, endurance: 2, stamRegen: 1 },
+  mage: { label: 'Mage', blurb: 'Pair words to shape Pressure, Release and Return', vitality: 1, might: 1, arcana: 4, endurance: 2, stamRegen: 1 },
   caster: { label: 'Warlock', blurb: 'Forbidden Brown arts', vitality: 1, might: 1, arcana: 4, endurance: 2, stamRegen: 1 },
   rogue: { label: 'Rogue', blurb: 'Speed and precision', vitality: 1, might: 2, arcana: 2, endurance: 3, stamRegen: 1.4 },
   shaman: { label: 'Shaman', blurb: 'Primal rites and renewal', vitality: 2, might: 1, arcana: 3, endurance: 2, stamRegen: 1.12 }
@@ -305,6 +308,7 @@ const GEAR={...LEGACY_GEAR,...ITEM_BY_ID};
 const GEAR_SLOTS=SLOTS;
 const STARTER_GEAR={
   knight:{mainHand:'BC-STR-0001',offhand:'BC-STR-0005',chest:'BC-STR-0006'},
+  mage:{mainHand:'BC-STR-0003',chest:'BC-STR-0007'},
   caster:{mainHand:'BC-STR-0003',chest:'BC-STR-0007'},
   rogue:{mainHand:'BC-STR-0002',chest:'BC-STR-0008'},
   shaman:{mainHand:'BC-STR-0004',chest:'BC-STR-0009'}
@@ -678,7 +682,7 @@ function openCreator(){
 function closeCreator(){ q('#newCharacterModal').hidden=true;document.body.classList.remove('creating'); q('.character-stage').prepend(q('#characterPreview')); preview?.resize(); renderRoster(); }
 function updateCreatorPreviewLabel(){const d=DISCIPLINES[selectedDiscipline]||DISCIPLINES.knight;q('#creatorPreviewLabel').textContent=`${FROGS[selectedFrog]?.label||'Tree Frog'} · ${d.label}`;q('#creatorSubmit').textContent=`Begin as ${d.label}`;renderClassDetail();renderSkinSwatches();}
 // 2.10.0 · Creator helpers: class detail, skin presets, random names.
-const CLASS_KIT={knight:['Fart Charge','Brown Strike','Brown Shield'],caster:['Brown Bolt','Heavy Strike','Brown Mend'],rogue:['Brown Bolt','Heavy Strike','Brown Mend'],shaman:['Brown Bolt','Heavy Strike','Brown Mend']};
+const CLASS_KIT={mage:['Hold In','Push Out','Pull Back','3 cross-school spells'],knight:['Fart Charge','Brown Strike','Brown Shield'],caster:['Brown Bolt','Heavy Strike','Brown Mend'],rogue:['Brown Bolt','Heavy Strike','Brown Mend'],shaman:['Brown Bolt','Heavy Strike','Brown Mend']};
 function renderClassDetail(){const d=DISCIPLINES[selectedDiscipline]||DISCIPLINES.knight,gear=Object.values(STARTER_GEAR[selectedDiscipline]||{}).map(id=>LEGACY_GEAR[id]?.name).filter(Boolean);
   const stat=k=>`<span><b>${d[k]}</b>${{vitality:'Fiber',might:'Pressure',arcana:'Brown',endurance:'Gut'}[k]}</span>`;
   q('#classDetail').innerHTML=`<div class="cd-stats">${['vitality','might','arcana','endurance'].map(stat).join('')}</div><p><small>Abilities</small>${CLASS_KIT[selectedDiscipline].map((n,i)=>`<em>${i+1}</em> ${esc(n)}`).join(' · ')}</p><p><small>Starts with</small>${esc(gear.join(', '))}</p><p class="cd-tree ${selectedDiscipline==='knight'?'ready':''}">${selectedDiscipline==='knight'?'Talent tree: The Disciplined Vessel':'Talent tree coming soon. Points are banked.'}</p>`;}
@@ -1083,7 +1087,19 @@ function slotView(e,s){
 }
 let hotbarSig='',hotbarPress=null;
 function renderHotbar(s){
-  if(!s)return;const bar=getHotbar();const views=bar.map(e=>slotView(e,s));
+  if(!s)return;
+  const mage=s.discipline==='mage';
+  game.classList.toggle('mage-active',mage);
+  for(const id of ['#mageDesktop','#mageMobile']){
+    const host=q(id);host.hidden=!mage;if(mage)renderMageTray(host,s);
+  }
+  for(const id of ['#hotbar','#mobileHotbar'])q(id).hidden=mage;
+  for(const box of document.querySelectorAll('.mage-focus')){
+    box.hidden=!mage||s.mode!=='roam'||s.zone!=='hearth';
+    if(box.querySelector('select').value!==(s.mageSchool||''))box.querySelector('select').value=s.mageSchool||'';
+  }
+  if(mage){hotbarSig='';q('#pressureRow').hidden=true;return;}
+  const bar=getHotbar();const views=bar.map(e=>slotView(e,s));
   const sig=bar.map(e=>e?(e.t+(e.k||e.id||'')):'-').join()+'|'+views.map(v=>v.locked?1:0).join('')+'|'+(s.discipline||'');
   const hosts=[q('#hotbar'),q('#mobileHotbar')];
   if(sig!==hotbarSig){hotbarSig=sig;
@@ -1101,7 +1117,9 @@ function renderHotbar(s){
   const auto=!!s.autoAttack;q('#autoDot').className=auto?'on':'';const at=auto?'Auto-attack on':s.mode==='fight'?'Select a foe to start swinging':'Auto-attack ready';if(q('#autoText').textContent!==at)q('#autoText').textContent=at;
 }
 const renderKit=renderHotbar;
-function useHotbar(i){const e=getHotbar()[i];if(!world||!state)return;if(!e){openHotbarPicker(i);return;}
+function useHotbar(i){if(!world||!state)return;
+  if(state.discipline==='mage'){if(MAGE_WORDS[i])world.act('mage-word:'+MAGE_WORDS[i]);else if(i===7)world.act('flask');return;}
+  const e=getHotbar()[i];if(!e){openHotbarPicker(i);return;}
   if(e.t==='flask'){world.act('flask');return;}
   if(e.t==='skill'){world.act('skill:'+e.k);return;}
   const row=bagRowFor(e.id);if(!row){world.say?.(`No ${GEAR[e.id]?.name||'item'} left in your bag.`);return;}useBagConsumable(row);hotbarSig='';renderHotbar(state);}
@@ -1233,3 +1251,6 @@ async function startBrownTraverse(){
   const roll=await world?.traverseBrown(pick?{kind:pick.kind,realm:pick.realm}:null);
   if(roll&&pick)world?.say?.(`${GEAR[pick.id].name} spent. ${roll.guardian?'A Guardian answers.':'No Guardian answered this time.'}`);
 }
+
+for(const host of document.querySelectorAll('.mage-tray'))host.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.word)world?.act('mage-word:'+b.dataset.word);else if(b.classList.contains('mage-flask'))world?.act('flask');});
+for(const el of document.querySelectorAll('.mage-focus select'))el.addEventListener('change',()=>world?.act('mage-school:'+el.value));

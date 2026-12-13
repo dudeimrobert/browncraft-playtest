@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Browncraft · Battle text QA</title>
+<style>
+body{background:#1a201c;color:#ece7d9;font:16px system-ui;margin:24px}h1{margin:0;font:600 30px Georgia}#examples{display:flex;flex-wrap:wrap;gap:22px}.screen{max-width:100%;overflow:hidden}.screen canvas{max-width:100%;height:auto}.pass{color:#d1edaa} pre{white-space:pre-wrap}
+</style>
+<script type="importmap">{"imports":{"three":"../assets/vendor/three/build/three.module.js","three/addons/":"../assets/vendor/three/examples/jsm/"}}</script>
+<h1>Browncraft · Battle text QA</h1><p id="out">Loading the game’s world renderer…</p><div id="examples"></div><pre id="detail"></pre>
+<script type="module">
+  import * as THREE from 'three';
+  import '../assets/world3d.js';
+  import { createCombatTextBitmap } from '../assets/combat-text.js';
+  const out=document.querySelector('#out');
+  const cases=['-128,574','THE GREAT UNBURDENING','Out of range','shield 38','+1234 Brown Essence','THE MOVEMENT ENDURES','-247 Ember Scorch','guard broken'];
+  const assert=(x,msg)=>{if(!x)throw new Error(msg)};
+  try {
+    const original=document.createElement('canvas').getContext('2d');
+    original.font='bold 74px Georgia, serif';
+    const oldWidth=Math.ceil(original.measureText(cases[1]).width);
+    assert(oldWidth>256,'expected original overflow');
+    const results=[];
+    for(const label of cases) {
+      const canvas=document.createElement('canvas'), spec=createCombatTextBitmap(canvas,label,'#ffd27a');
+      assert(spec && spec.lines.join(' ')===label,'full wording: '+label);
+      const { width:w,height:h }=canvas;
+      const data=canvas.getContext('2d').getImageData(0,0,w,h).data;
+      let left=w,top=h,right=0,bottom=0;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]){
+        left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+      }
+      assert(left>5 && right<w-6 && top>1 && bottom<h-2,'bitmap content fits: '+label+' '+[left,right,top,bottom]);
+      results.push(label+' · '+w+'×'+h+' texture');
+    }
+    const World=customElements.get('world-3d');
+    for(const width of [320,640]){
+      const preview=document.createElement('div');preview.className='screen';preview.append(width===320?'320 px · narrow':'640 px · wide');
+      document.querySelector('#examples').append(preview);
+      const height=240, vp={width,height};
+      const camera=new THREE.PerspectiveCamera(50,width/height,.5,400);
+      camera.position.set(0,0,0);camera.updateMatrixWorld();
+      const game=Object.create(World.prototype);
+      Object.assign(game,{ popups:[], camera, scene:new THREE.Scene(),_popupViewport:vp });
+      game.scene.background=new THREE.Color('#384238');
+      // Hold spawn positions in world space with intended screen edges from both sides.
+      for(const [i,[x,y]] of [[.95,.88],[-.96,.54],[.96,-.77],[-.75,-.41],[0,.12]].entries()){
+        const p=new THREE.Vector3(x,y,.86).unproject(camera);
+        p.y-=2.28;
+        game.popup(cases[i],i===0?'#f68673':'#ffdc9d',p);
+      }
+      game.updatePopups(.42);game.placePopups();
+      for(const [i,q] of game.popups.entries()) {
+        const p=q.sp.position.clone().project(camera);
+        if(!q.sp.visible)throw new Error('sprite '+i+' not visible '+JSON.stringify([p.x,p.y,p.z]));
+        const w=q.sp.scale.x*camera.projectionMatrix.elements[0]*width/2;
+        const h=q.sp.scale.y*camera.projectionMatrix.elements[5]*height/2;
+        assert((1-Math.abs(p.x))*width>=w+15.99,'visible x at '+width);
+        assert((1-Math.abs(p.y))*height>=h+15.99,'visible y at '+width);
+      }
+      const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(width,height);
+      preview.append(renderer.domElement);renderer.render(game.scene,camera);
+      game.updatePopups(1.06);assert(!game.popups.length,'all transient effects cleaned up');
+    }
+    out.textContent='PASS · 8 full labels; actual game sprites contained at 320 and 640 px';
+    out.className='pass';
+    document.querySelector('#detail').textContent='Original long effect: '+oldWidth+' px measured on a 256 px texture.\n\n'+results.join('\n');
+  } catch (error) { out.textContent='FAIL · '+error.message;console.error(error); }
+</script>
+</html>

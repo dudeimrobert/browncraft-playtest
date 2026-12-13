@@ -119,6 +119,7 @@ export const knightMethods = {
   useSkill(key) {
     const s = this.state;
     if (s.hp <= 0) return;
+    if (s.discipline==='mage') { if(key==='heavy'||key==='strike')this.strike('heavy'); return; }
     if (!this.isKnight()) {
       if (key === 'charge' || key === 'bolt') { s.spell = 'bolt'; this.cast(); }
       else if (key === 'strike' || key === 'heavy') this.strike('heavy');
@@ -159,6 +160,7 @@ export const knightMethods = {
   },
   // Kept for the old Q binding and the "cast" HUD act.
   cast() {
+    if(this.state.discipline==='mage'){this.say('Tap two words on the Mage book.');return;}
     if (this.isKnight()) { this.useSkill(this.state.spell === 'guard' ? 'guard' : 'charge'); return; }
     const s = this.state;
     if (s.mode !== 'fight' && s.spell !== 'mend') { this.say('Nothing here to strike.'); return; }
