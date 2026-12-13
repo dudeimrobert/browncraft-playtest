@@ -1,3 +1,4 @@
+import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
 import {normalizeRetro} from './assets/retro-world.js';
 import {renderMageTray} from './assets/mage-hotbar.js';
@@ -725,7 +726,7 @@ q('#deleteCharacterBtn').addEventListener('click',()=>{
 });
 q('#enterRealmBtn').addEventListener('click',()=>{ const p=selectedProfile(); if(p) startGame(p); });
 
-let cookSession=null;
+let cookSession=null,fieldbook=null;
 const campCooking=createAjolCooking({
   readInventory:()=>cookSession?getGear(cookSession.profile)?.inventory:null,
   slotsUsed:ids=>bagSlotsUsed({...getGear(cookSession.profile),inventory:ids}),
@@ -760,6 +761,13 @@ function startGame(profile){
     cookSession={profile,world};if(!campCooking.open())cookSession=null;
   });
   world.addEventListener('tent-wardrobe',()=>openBag());
+  const ownerWorld=world;
+  fieldbook=createAjolFieldbook({
+    notes:createFieldNotes(profile.id,localStorage),
+    onOpen:()=>ownerWorld.setPaused(true),
+    onClose:()=>ownerWorld.setPaused(false),
+  });
+  world.addEventListener('tent-fieldbook',e=>fieldbook?.open(e.detail));
   world.addEventListener('merchant-open',e=>openTrader(e.detail));
   world.addEventListener('talents-open',e=>openTalents(e.detail));
   world.addEventListener('hotbar-key',e=>useHotbar(e.detail.index));
@@ -775,7 +783,7 @@ function startGame(profile){
   requestAnimationFrame(()=>world.resize?.());
 }
 function destroyWorld(){
-  campCooking.close();
+  campCooking.close();fieldbook?.destroy();fieldbook=null;
   hideDeathScreen();
   closeLoot();corpseRewards.clear();
   if(world){ try{ world.setPaused?.(true); world.remove(); }catch(_){} world=null; state=null; }

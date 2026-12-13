@@ -1,9 +1,10 @@
+import {createAjolFieldbook,createFieldNotes} from './ajol-fieldbook.js';
 import {AJOL_RECIPE,createAjolCooking} from './ajol-cooking.js';
 import {ITEM_BY_ID} from './items.js';
 import {Vector3} from 'three';
 import {renderMageTray} from './mage-hotbar.js';
 import {WORDS} from './mage-combat.js';
-import './world3d.js?v=2.11.5';
+import './world3d.js?v=2.11.6';
 const $=id=>document.getElementById(id);
 const world=document.createElement('world-3d');
 world.hubTour=true;
@@ -11,6 +12,13 @@ world.characterProfile={id:'ajol-tour-temp',name:'Tour Mage',discipline:'mage',v
 world.characterGear={equipped:{},inventory:[]};
 let active='camp',ready=false, demoBag=[AJOL_RECIPE.ingredient,AJOL_RECIPE.ingredient];
 const stopping={camp:'The tent is open. Step inside to rest.',fire:'Cook at the fire. Your tour bag has ingredients for one Mudcake.',training:'Both targets face the road. Try Push + Out, then switch targets.',forge:'Forge · workshop and anvil, with a blacksmith cutout.'};
+const hits=new Map();
+const fieldbook=createAjolFieldbook({notes:createFieldNotes(null),onOpen:()=>world.setPaused(true),onClose:()=>world.setPaused(false)});
+world.addEventListener('tent-fieldbook',e=>fieldbook.open(e.detail));
+world.addEventListener('ajol-practice-hit',({detail:d})=>{
+ const best=Math.max(d.damage,hits.get(d.name)?.best||0);
+ hits.set(d.name,{last:d.damage,best});
+});
 const set=(e,t)=>{if(e.textContent!==t)e.textContent=t;};
 const syncFood=()=>{
  const count=demoBag.filter(id=>id===AJOL_RECIPE.output).length;
@@ -37,7 +45,13 @@ world.addEventListener('worldstate',({detail:s})=>{
  if(s.target){set($('tourTargetName'),s.target.name);$('tourHealth').max=s.target.hpMax;$('tourHealth').value=s.target.hp;}
  $('tourHome').hidden=!s.inTent;
  $('tourTraining').hidden=active!=='training'||s.inTent;
- if(active==='training'&&!s.inTent)renderMageTray($('tourMage'),s);
+ if(active==='training'&&!s.inTent){
+  const current=world.lockOn, list=world.enemies.filter(d=>d.training);
+  for(const b of document.querySelectorAll('[data-target]'))b.setAttribute('aria-pressed',String(list[Number(b.dataset.target)]===current));
+  const record=hits.get(current?.name);
+  set($('tourPractice'),record?`Last hit ${record.last} · Best ${record.best} on this dummy`:current?'Try Push + Out. Hits stay here after health resets.':'Pick a target, then try Push + Out.');
+  renderMageTray($('tourMage'),s);
+ }
  const btn=$('tourInteract');btn.hidden=!s.interact||!visibleActions.has(s.interact.id)||s.mode!=='roam';
  if(!btn.hidden)set(btn,[s.interact.verb,s.interact.name].join(' ').trim());
 });
@@ -46,10 +60,16 @@ $('tourMount').append(world);
 const render=$('tourRender');const mode=new URLSearchParams(location.search).get('render');render.value=['off','fine','chunky'].includes(mode)?mode:'off';
 world.setRetroMode(render.value);
 render.onchange=()=>world.setRetroMode(render.value);
+let closer=false;
+$('tourCloser').onclick=()=>{
+ if(!ready)return;
+ closer=!closer;world.camera.zoom=closer?1.27:1;world.camera.updateProjectionMatrix();
+ $('tourCloser').setAttribute('aria-pressed',String(closer));set($('tourCloser'),closer?'Wider view':'Closer view');
+};
 function go(name){
  if(!ready)return;
  if(!stopping[name])name='camp';
- cooking.close();if(world.ajolInterior)world.leaveAjolTent({quiet:true});
+ cooking.close();fieldbook.close();if(world.ajolInterior)world.leaveAjolTent({quiet:true});
  active=name;
  for(const b of document.querySelectorAll('[data-stop]'))b.setAttribute('aria-pressed',String(b.dataset.stop===name));
  world.clearTarget();
@@ -82,10 +102,10 @@ $('tourMage').onclick=e=>{
  if(b.dataset.word)world.act('mage-word:'+b.dataset.word);
  else if(b.classList.contains('mage-flask')) world.act('flask');
 };
-$('tourTargetBtn').onclick=()=>{
- if(!ready)return;
- const dummies=world.enemies.filter(d=>d.training), at=dummies.indexOf(world.lockOn);
- if(dummies.length)world.selectTarget(dummies[(at+1)%dummies.length]);
+for(const b of document.querySelectorAll('[data-target]'))b.onclick=()=>{
+ if(!ready||active!=='training'||world.ajolInterior)return;
+ const d=world.enemies.filter(e=>e.training)[Number(b.dataset.target)];
+ if(d&&d!==world.lockOn)world.selectTarget(d);
 };
 $('tourClearTarget').onclick=()=>{if(ready)world.clearTarget();};
 world.addEventListener('hotbar-key',e=>{const word=WORDS[e.detail.index];if(ready&&active==='training'&&word)world.act('mage-word:'+word);});

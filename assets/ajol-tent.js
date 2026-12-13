@@ -215,6 +215,18 @@ export function buildAjolTentInterior(origin=vec()){
     const a=i*2.094;
     beam(stool,m.bark,vec(Math.cos(a)*.12,.43,Math.sin(a)*.12),vec(Math.cos(a)*.185,.035,Math.sin(a)*.185),.034);
   }
+  // Hand-painted wayfarer's chart on stitched canvas, above the runner so
+  // the far wall isn't blank in the overhead camera. Block-color land marks
+  // are intentionally broad enough to read in Retro Fine.
+  const chart=group(props,'Stitched Brownwell trail chart',.03,1.68,-3.36);
+  box(chart,m.linen,1.59,1.03,.020,0,0,0);
+  for(const y of [-.515,.515])beam(chart,m.bark,vec(-.85,y,.015),vec(.85,y,.015),.028);
+  const pin=(x,y,r,col)=>cyl(chart,col,r,r,.007,x,y,.021,8).rotateX(Math.PI/2);
+  const trail=[[-.61,-.29],[-.38,-.21],[-.11,-.21],[.08,-.01],[.37,.09],[.59,.30]];
+  trail.forEach(([x,y],i)=>{pin(x,y,.047,i===3?m.brass:m.rugBorder);if(i>0){const [a,b]=trail[i-1];beam(chart,m.wallTrim,vec(a,b,.021),vec(x,y,.021),.012);}});
+  for(const [x,y] of [[-.55,.23],[-.28,.27],[.42,-.26],[.57,-.18],[.21,.27]])pin(x,y,.055,m.quilt);
+  beam(chart,m.rope,vec(-.71,.51,.005),vec(0,.79,.005),.014);
+  beam(chart,m.rope,vec(.71,.51,.005),vec(0,.79,.005),.014);
   // Raised cot with patchwork blanket, folded pillow and bed rails.
   const bed=group(props,'Raised sleeping cot',3.23,0,.62);
   for(const x of [-.61,.61])for(const z of [-1.08,1.08])

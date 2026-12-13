@@ -1478,8 +1478,8 @@ class World3D extends HTMLElement {
     this.interactables=room.features.map(f=>({...f,action:()=>room.activate(f.id,{
       onExit:()=>this.leaveAjolTent(),
       onRest:()=>this.restAtTent(),
-      onLibrary:()=>this.say('The Annals of the Brown are shelved here. One spine is still warm.'),
-      onDesk:()=>this.say('A map, a quill and a blank page. A place to plan the next crossing.'),
+      onLibrary:()=>{this.say('The Annals of the Brown are open.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'library'}));},
+      onDesk:()=>{this.say('A map, a quill and a blank page.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'desk'}));},
       onWardrobe:()=>this.dispatchEvent(new CustomEvent('tent-wardrobe')),
     })}));
     Object.assign(this.state,{inTent:true,zoneName:'A’jol · Wayfarer’s Tent',objective:'Rest at the bed, inspect the furnishings, or leave by the flap.',interact:null});
@@ -2145,6 +2145,7 @@ class World3D extends HTMLElement {
     if(Math.random()<Math.max(0,Math.min(1,(this.characterItemStats?.CRIT||0)/100)))dmg=Math.round(dmg*1.5);
     if(foe.training){
       hitAjolTrainingDummy(foe,dmg);
+      if(this.hubTour)this.dispatchEvent(new CustomEvent('ajol-practice-hit',{detail:{name:foe.name,damage:dmg}}));
       this.popup(String(dmg),label||'#e7ce88',foe.obj.position);
       this.hitStop=Math.max(this.hitStop||0,.021);
       this.mark();return;

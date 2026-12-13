@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {AJOL_FOLIOS,createFieldNotes,NOTES_LIMIT} from '../assets/ajol-fieldbook.js';
+const rows=new Map();
+const storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v)};
+const a=createFieldNotes('one',storage), b=createFieldNotes('two',storage);
+assert.ok(AJOL_FOLIOS.length===3&&AJOL_FOLIOS.every(f=>f.title&&f.text));
+assert.equal(a.load(),'');assert.equal(a.ephemeral,false);
+a.save('Find the Brownwell.\nBring a Mudcake.');
+assert.equal(b.load(),'');assert.equal(createFieldNotes('one',storage).load(),'Find the Brownwell.\nBring a Mudcake.');
+assert.throws(()=>a.save('x'.repeat(NOTES_LIMIT+1)),RangeError);
+assert.match(a.load(),/Mudcake/);
+const tour=createFieldNotes(null,storage);
+assert.equal(tour.ephemeral,true);
+tour.save('Tour notes');assert.equal(tour.load(),'Tour notes');assert.equal(rows.size,1);
+assert.equal(createFieldNotes(null,storage).load(),'');
+const offline=createFieldNotes('temporary');
+assert.equal(offline.ephemeral,true);offline.save('Can still draft');assert.equal(offline.load(),'Can still draft');
+console.log('PASS: field library selections, per-character notes, limits, reload and no-save tour isolation.');
