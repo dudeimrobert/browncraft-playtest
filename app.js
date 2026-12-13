@@ -1,3 +1,4 @@
+import {normalizeRetro} from './assets/retro-world.js';
 import {renderMageTray} from './assets/mage-hotbar.js';
 import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
 import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';
@@ -12,6 +13,7 @@ const q = s => document.querySelector(s);
 const entry = q('#entry');
 const characterSelect = q('#characterSelect');
 const game = q('#game');
+let retroMode='off';try{const value=new URLSearchParams(location.search).get('render');retroMode=normalizeRetro(value??localStorage.getItem('browncraft-render-test'));}catch{}
 const worldMount = q('#worldMount');
 const menu = q('#menu');
 const panel = q('#menuPanel');
@@ -744,6 +746,7 @@ function startGame(profile){
   world.addEventListener('corpse-created',e=>makeCorpseRewards(e.detail));
   world.addEventListener('corpse-loot',e=>openLoot(e.detail));
   world.addEventListener('worldstate', e=>{ state=e.detail; renderHud(state); syncRealmMusic(state); });
+  world.setRetroMode?.(retroMode);
   worldMount.appendChild(world);
   q('#playerName').textContent=profile.name;
   requestAnimationFrame(()=>world.resize?.());
@@ -836,11 +839,13 @@ function renderMenu(){
   else {
     panel.innerHTML=`<h2>Settings</h2><div class="sub">System and controls</div>
       <div class="setting-line"><div><strong>Control Layout</strong><small>Desktop keeps the screen clean; Mobile restores the movement wheel.</small></div><select id="layoutSelect"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></div>
+      <div class="setting-line"><div><strong>World render test</strong><small>Retro affects the 3D scene only; text and controls stay sharp.</small></div><select id="retroSelect" aria-label="World render test"><option value="off">Standard</option><option value="fine">Retro · Fine</option><option value="chunky">Retro · Chunky</option></select></div>
       <div class="setting-line"><div><strong>Music</strong><small>Area themes and battle music.</small></div><button id="musicToggleBtn" class="system-action">${soundEnabled?'On':'Off'}</button></div>
       <div class="setting-line"><div><strong>Targeting</strong><small>Click an enemy to lock on. Click it again or empty ground to release.</small></div><span>Manual</span></div>
       <div class="setting-line"><div><strong>Rig Debug</strong><small>Show the procedural Frog Knight bone hierarchy in the realm.</small></div><button id="rigDebugBtn" class="system-action">${skeletonDebug?'On':'Off'}</button></div>
       <div class="setting-line"><div><strong>Character</strong><small>Return to your roster without ending the session.</small></div><button id="switchCharacterBtn" class="system-action">Character Select</button></div>
       <div class="setting-line danger-line"><div><strong>Session</strong><small>Return to the Browncraft title screen.</small></div><button id="logoutMenuBtn" class="system-action">Log Out</button></div>`;
+    const grade=panel.querySelector('#retroSelect');grade.value=retroMode;grade.addEventListener('change',()=>{retroMode=normalizeRetro(grade.value);world?.setRetroMode(retroMode);try{localStorage.setItem('browncraft-render-test',retroMode);}catch{}});
     const sel=panel.querySelector('#layoutSelect'); sel.value=layout; sel.addEventListener('change',()=>{layout=sel.value; localStorage.setItem('browncraft-control-layout',layout); applyLayout();});
     const musicBtn=panel.querySelector('#musicToggleBtn'); if(musicBtn) musicBtn.onclick=()=>{ toggleSound(); renderMenu(); };
     const rigBtn=panel.querySelector('#rigDebugBtn'); if(rigBtn) rigBtn.onclick=()=>{ skeletonDebug=!skeletonDebug; world?.setSkeletonDebug?.(skeletonDebug); renderMenu(); };

@@ -1,7 +1,11 @@
+import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
+import {buildAjolForge,tickAjolForge} from './ajol-forge.js';
+import {buildAjolTrainingYard,hitAjolTrainingDummy,tickAjolTrainingDummy} from './ajol-training.js';
+import {normalizeRetro,makeRetroPass} from './retro-world.js';
 import {mageMethods,normalizeSchool,clearMageFX} from './mage-combat.js';
 import {modelSpecies} from './species-preview.js?v=2.11.0';
 import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.11.0';
-import { captureLevel, applyProject, loadProject } from './level-project.js';
+import { captureLevel, applyProject, loadProject, setEntry, serializeEntry } from './level-project.js';
 import { REALMS, realmInfo, normalizeProgress, realmChoices, canTraverse, realmUnlocked, pootalChoices, rollTraverse, guardianChance, fragmentsHeld, GUARDIAN_REALMS } from './pootal-progression.js?v=2.11.0';
 import * as THREE from 'three';
 import { createCombatTextBitmap, containCombatText } from './combat-text.js';
@@ -124,14 +128,14 @@ class World3D extends HTMLElement {
     this.levelZones = ZONES;
     this.zone = ZONES.hearth;
     this.levelPreview = new URLSearchParams(globalThis.location?.search || "").has('levelPreview');
-    if (!this.editorMode && !this.levelPreview) this.loadProgress();
+    if (!this.editorMode && !this.levelPreview && !this.hubTour) this.loadProgress();
     if (this.levelPreview) { this.zone=ZONES[new URLSearchParams(globalThis.location?.search || "").get('previewRealm')]||ZONES.hearth; this.state.pootalKeys={fords:true,steppe:true,ember:true}; }
     if (!this.editorMode && !this.levelPreview) this.loadTalents(this._savedTalents);
     this.applyDerivedStats(true);
     this.syncKit();
     if (this.state.discipline === 'knight') { if (!KNIGHT_SKILLS.includes(this.state.spell)) this.state.spell = 'charge'; }
     else if (!SPELL_ORDER.includes(this.state.spell)) this.state.spell='bolt';
-    this.init();
+    Promise.resolve(this.init()).catch(error=>{console.error('Browncraft init failed',error);if(this.hubTour)this.dispatchEvent(new Event('hub-tour-error'));});
   }
 
   disconnectedCallback() {
@@ -142,6 +146,8 @@ class World3D extends HTMLElement {
     removeEventListener('keyup', this._keyUp);
     if (this.renderer?.domElement && this._pointerDown) this.renderer.domElement.removeEventListener('pointerdown', this._pointerDown);
     if (this.renderer?.domElement && this._pointerUp) this.renderer.domElement.removeEventListener('pointerup', this._pointerUp);
+    this.retroPass?.dispose();
+    for(const q of this.popups||[]){q.sp.material.map?.dispose();q.sp.material.dispose();q.sp.removeFromParent();}
     if (this.renderer) this.renderer.dispose();
   }
 
@@ -157,15 +163,17 @@ class World3D extends HTMLElement {
     scene.background = new THREE.Color(0x0d0f0c);
     scene.fog = new THREE.Fog(0x121410, 42, 118);
     this.scene = scene;
+    this.popupScene=new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     // Bound fill-rate on high-DPI displays; adjust slowly from observed frame times.
-    this._renderScale = Math.min(window.devicePixelRatio || 1, 1.25);
+    this._renderScale = this.hubTour ? .78 : Math.min(window.devicePixelRatio || 1, 1.25);
     renderer.setPixelRatio(this._renderScale);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if(this.hubTour)renderer.shadowMap.autoUpdate=false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -209,16 +217,17 @@ class World3D extends HTMLElement {
     this._ro = new ResizeObserver(() => this.resize());
     this._ro.observe(this);
     if (!this.editorMode) { this.bindInput(); this.bindTargeting(); }
+    this.hubTourReady=!!this.hubTour;
     this.emit();
 
     let last = performance.now();
-    let frameSeconds = 0, frameCount = 0;
+    let frameSeconds = 0, frameCount = 0, lastTourFrame=0;
     const loop = () => {
       this._raf = requestAnimationFrame(loop);
       const now = performance.now();
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      if (dt < 0.1 && !document.hidden) {
+      if (!this.hubTour && dt < 0.1 && !document.hidden) {
         frameSeconds += dt; frameCount++;
         if (frameSeconds >= 2 && frameCount >= 20) {
           const fps = frameCount / frameSeconds;
@@ -238,9 +247,33 @@ class World3D extends HTMLElement {
       if (this.editorMode && !this._editorNeedsRender) return;
       this._editorNeedsRender=false;
       this.updateModelLod(now);
-      renderer.render(scene, this.camera);
+      if(this.hubTour){if(now-lastTourFrame<42)return;lastTourFrame=now;}
+      this.drawFrame(renderer,scene);
     };
     loop();
+  }
+
+  setRetroMode(mode) {
+    const next=normalizeRetro(mode);
+    this.retroMode=next;
+    if(next==='off'&&this.retroPass){this.retroPass.dispose();this.retroPass=null;}
+  }
+
+  drawFrame(renderer,scene) {
+    if(!this.editorMode&&this.retroMode&&this.retroMode!=='off'){
+      try{
+        this.retroPass ||= makeRetroPass();
+        this.retroPass.draw(renderer,scene,this.camera,this.retroMode,this.clientWidth,this.clientHeight);
+      }catch(error){
+        console.warn('Retro render unavailable, falling back to standard.',error);
+        this.setRetroMode('off');renderer.setRenderTarget(null);renderer.render(scene,this.camera);
+      }
+    }else renderer.render(scene,this.camera);
+    if(this.popupScene&&this.popups.length){
+      const clear=renderer.autoClear;renderer.autoClear=false;
+      try{renderer.clearDepth();renderer.render(this.popupScene,this.camera);}
+      finally{renderer.autoClear=clear;}
+    }
   }
 
   async loadModelAssets() {
@@ -253,7 +286,7 @@ class World3D extends HTMLElement {
       guardianSteppe: 'assets/models/vuldross-guardian.glb',
       guardianEmber: 'assets/models/cindergut-guardian.glb'
     };
-    await Promise.all(Object.entries(specs).map(async ([key, url]) => {
+    await Promise.all(Object.entries(specs).filter(([key])=>!this.hubTour||!key.startsWith('guardian')).map(async ([key, url]) => {
       try {
         const gltf = await this.gltfLoader.loadAsync(url);
         let root = gltf.scene || gltf.scenes?.[0];
@@ -537,11 +570,26 @@ class World3D extends HTMLElement {
   freeAt(vx, vz) { const t = this.tileAt({ x: vx, z: vz }); return this.walkable(t.x, t.y); }
   groundY(v) { const g = this.gridOf(v.x, v.z); return this.zone?.id==='stillwater'&&this.bayouDeckAt(g.x,g.y)?1.05:this.hAt(g.x,g.y); }
 
+  hubClearStep(obj,x,z) {
+    if(this.zone?.id!=='hearth'||obj!==this.playerObj)return true;
+    const p=obj.position;
+    for(const g of [this.ajolCamp,this.ajolForge,this.ajolTraining]){
+      if(!g?.userData?.hubSolids?.length)continue;
+      const a=g.rotation.y,c=Math.cos(a),k=Math.sin(a);
+      for(const f of g.userData.hubSolids){
+        const wx=g.position.x+f.x*c+f.z*k,wz=g.position.z-f.x*k+f.z*c,r=f.r+.26;
+        const after=(x-wx)**2+(z-wz)**2;
+        if(after<r*r&&after<(p.x-wx)**2+(p.z-wz)**2)return false;
+      }
+    }
+    return true;
+  }
+
   slide(obj, dir, dist) {
     const p = obj.position;
     const nx = p.x + dir.x * dist, nz = p.z + dir.z * dist;
-    if (this.freeAt(nx, p.z)) p.x = nx;
-    if (this.freeAt(p.x, nz)) p.z = nz;
+    if(this.freeAt(nx,p.z)&&this.hubClearStep(obj,nx,p.z))p.x=nx;
+    if(this.freeAt(p.x,nz)&&this.hubClearStep(obj,p.x,nz))p.z=nz;
   }
 
   buildAjolTerrain(atlas) {
@@ -1132,10 +1180,20 @@ class World3D extends HTMLElement {
 
   buildAmbientParticles() {
     this.ambientFX=[];
+    const diffuse=(power)=>{
+      const size=32,px=new Uint8Array(size*size*4);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const i=(y*size+x)*4,d=Math.hypot((x+.5)/16-1,(y+.5)/16-1);
+        px[i]=px[i+1]=px[i+2]=255;px[i+3]=Math.round(255*Math.max(0,1-d)**power);
+      }
+      const map=new THREE.DataTexture(px,size,size);map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearFilter;map.needsUpdate=true;return map;
+    };
+    const glowMask=this.zone.id==='hearth'?diffuse(1.7):null;
+    const mistMask=this.zone.id==='hearth'?diffuse(1.05):null;
     const n=this.zone.id==='hearth'?34:52;
     for(let i=0;i<n;i++){
       const color = this.zone.id==='ember'?0xff8b4a:this.zone.id==='steppe'?0xd7c2a2:0xe0c278;
-      const mat=new THREE.SpriteMaterial({color,transparent:true,opacity:this.zone.id==='steppe'?.2:.5,depthWrite:false});
+      const mat=new THREE.SpriteMaterial({map:glowMask,color,transparent:true,opacity:this.zone.id==='steppe'?.2:.5,depthWrite:false});
       const sp=new THREE.Sprite(mat);sp.scale.set(this.zone.id==='steppe'?0.22:0.16, this.zone.id==='steppe'?0.22:0.16, 1);
       sp.position.set(rnd(-this.w*.42,this.w*.42),rnd(.7,5.5),rnd(-this.h*.42,this.h*.42));
       this.zoneGroup.add(sp);this.ambientFX.push({sp,phase:rnd(0,6.28),speed:rnd(.2,.6),kind:'mote'});
@@ -1143,7 +1201,7 @@ class World3D extends HTMLElement {
     this.mistFX=[];
     const mistCount = this.zone.id === 'ember' ? 8 : 14;
     for (let i=0;i<mistCount;i++) {
-      const mat = new THREE.SpriteMaterial({ color: this.zone.id === 'ember' ? 0x6e4b3f : 0xe6e9df, transparent: true, opacity: this.zone.id === 'steppe' ? 0.08 : 0.12, depthWrite: false });
+      const mat = new THREE.SpriteMaterial({ map:mistMask,color: this.zone.id === 'ember' ? 0x6e4b3f : 0xe6e9df, transparent: true, opacity: this.zone.id === 'steppe' ? 0.08 : 0.12, depthWrite: false });
       const sp = new THREE.Sprite(mat);
       const sc = this.zone.id === 'hearth' || this.zone.id === 'fords' ? rnd(4.5, 8.5) : rnd(3.6, 6.5);
       sp.scale.set(sc, sc * 0.55, 1);
@@ -1212,38 +1270,24 @@ class World3D extends HTMLElement {
     merchant.userData.editorCompanions=[stall,bag];
     this.addInteract('merchant', 'the merchant', 'Trade with', merchant, 3.6, () => this.tradeWithMerchant());
 
-    const tPos = at(0.685, 0.265);
-    const tentOrigin = this.worldPos(tPos.x, tPos.y);
-    const tent = new THREE.Group();
-    const teepee = new THREE.Mesh(new THREE.ConeGeometry(1.8, 2.1, 4), new THREE.MeshStandardMaterial({ color: 0x736751, roughness: 1 })); teepee.rotation.y = Math.PI / 4; teepee.position.y = 1.05; teepee.castShadow = true; tent.add(teepee);
-    const entrance = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x473a2c, side: THREE.DoubleSide })); entrance.position.set(0,0.72,1.12); tent.add(entrance);
-    tent.name='Rest tent';
-    tent.position.copy(tentOrigin); this.zoneGroup.add(tent);
-    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0xd94f2b, emissive: 0xd94f2b, emissiveIntensity: 2.4 }));
-    fire.position.copy(tentOrigin).add(new THREE.Vector3(1.8, 0.28, 0.6)); this.zoneGroup.add(fire);
-    const fireLight = new THREE.PointLight(0xd9752b, 1.8, 8); fireLight.position.copy(fire.position).add(new THREE.Vector3(0, 0.45, 0)); this.zoneGroup.add(fireLight);
-    tent.userData.editorCompanions=[fire,fireLight];
-    this.addInteract('tent', 'the rest tent', 'Rest at', tent, 3.6, () => this.restAtTent());
+    const tPos=at(.685,.265);
+    const tentOrigin=this.worldPos(tPos.x,tPos.y);
+    const tent=this.ajolCamp=buildAjolCamp(this,tentOrigin);
+    this.zoneGroup.add(tent);
+    this.addInteract('tent','the rest camp','Rest at',tent,3.6,()=>this.restAtTent());
 
-    const dPositions = [at(0.28, 0.75), at(0.31, 0.75)];
-    dPositions.forEach(dp => {
-      const dummy = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.7, 6), new THREE.MeshStandardMaterial({ color: 0x6b5a3f, roughness: 1 })); post.position.y = 0.85; dummy.add(post);
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.8, 6), new THREE.MeshStandardMaterial({ color: 0x9c8a5f, roughness: 1 })); torso.position.y = 1.55; dummy.add(torso);
-      const arms = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x6b5a3f, roughness: 1 })); arms.rotation.z = Math.PI / 2; arms.position.y = 1.75; dummy.add(arms);
-      dummy.name='Training dummy';
-      dummy.position.copy(this.worldPos(dp.x, dp.y)); dummy.castShadow = true; this.zoneGroup.add(dummy);
-    });
+    let left=at(.235,.735),right=at(.265,.735);
+    if(left.x===right.x&&left.y===right.y)right=this.nearestWalkable(left.x+2,left.y)||{x:left.x+2,y:left.y};
+    const yard=buildAjolTrainingYard([left,right].map(p=>this.worldPos(p.x,p.y)),{groundY:p=>this.groundY(p)});
+    this.ajolTraining=yard.group;
+    this.zoneGroup.add(yard.group,...yard.dummies.map(d=>d.obj));
+    this.enemies.push(...yard.dummies);
 
-    const aPos = at(0.74, 0.74);
-    const anvilOrigin = this.worldPos(aPos.x, aPos.y);
-    const forgeBox = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x3a3630, roughness: 0.9 })); forgeBox.position.copy(anvilOrigin).add(new THREE.Vector3(-1.7, 0.55, 0)); forgeBox.castShadow = true; this.zoneGroup.add(forgeBox);
-    const coals = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.16, 0.54), new THREE.MeshStandardMaterial({ color: 0xd9752b, emissive: 0xd94f2b, emissiveIntensity: 2.6 })); coals.position.copy(forgeBox.position).add(new THREE.Vector3(0, 0.6, 0)); this.zoneGroup.add(coals);
-    const forgeLight = new THREE.PointLight(0xd9752b, 2.1, 8); forgeLight.position.copy(coals.position).add(new THREE.Vector3(0, 0.5, 0)); this.zoneGroup.add(forgeLight);
-    const anvilBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6, metalness: 0.4 })); anvilBase.position.copy(anvilOrigin).add(new THREE.Vector3(0, 0.25, 0)); anvilBase.castShadow = true; this.zoneGroup.add(anvilBase);
-    const anvilTop = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.44), new THREE.MeshStandardMaterial({ color: 0x232323, roughness: 0.4, metalness: 0.6 })); anvilTop.position.copy(anvilOrigin).add(new THREE.Vector3(0, 0.62, 0)); anvilTop.castShadow = true; this.zoneGroup.add(anvilTop);
-    anvilBase.userData.editorCompanions=[anvilTop,forgeBox,coals,forgeLight];
-    this.addInteract('anvil', 'the anvil', 'Work', anvilBase, 3.4, () => this.workAnvil());
+    const aPos=at(.74,.74);
+    const anvilOrigin=this.worldPos(aPos.x,aPos.y);
+    const forge=this.ajolForge=buildAjolForge(anvilOrigin,{groundAt:(x,z)=>this.groundY({x,z})});
+    this.zoneGroup.add(forge);
+    this.addInteract('anvil','the anvil','Work',forge,3.4,()=>this.workAnvil());
 
     this.buildPootal(.5,.14);
   }
@@ -1346,7 +1390,7 @@ class World3D extends HTMLElement {
   }
 
   saveProgress(overrides = {}) {
-    if (this.editorMode || this.levelPreview) return;
+    if (this.editorMode || this.levelPreview || this.hubTour) return;
     try {
       const s = this.state;
       localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
@@ -1430,6 +1474,7 @@ class World3D extends HTMLElement {
     return true;
   }
   openPootal(){
+    if(this.hubTour){this.say('The tour stays in A’jol.');return;}
     if(!this.atPootal()||this.paused||this._travelling||this.state.mode!=='roam'||this.act_||this.dodging)return;
     const from=this.zone.id;
     const message=from==='hearth'?'The Brown decides where you land. Only A’jol and the Bayou Bazaar can be chosen. Attune with a shard or Lodestone to draw a Guardian near.'
@@ -1574,7 +1619,7 @@ class World3D extends HTMLElement {
       if(enemy.bossMove==='boughSweep'){enemy.telegraph=this.buildBoughSweepTelegraph();this.zoneGroup.add(enemy.telegraph);}
       this.enemies.push(enemy);
     });
-    this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
+    this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
 
     const d = 30;
     this.camera.position.copy(this.playerObj.position).add(new THREE.Vector3(0, d * 0.74, d * 0.72));
@@ -1638,7 +1683,7 @@ class World3D extends HTMLElement {
     if(zone.id==='stillwater')this.buildStillwaterPier();
     await this.buildActors(fromDir);
     this.zoneVisit=(this.zoneVisit||0)+1;this.guardianDown=false;
-    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.state.interact=null;
+    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.ajolCamp=null;this.ajolForge=null;this.ajolTraining=null;this.state.interact=null;
     if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater')this.buildPootal(.23,.73);else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();}else this.buildPootal();
     if (procedural) this.buildRealmMinimap(); else this.removeRealmMinimap();
     // Leave character shadows intact, but exclude all static props and portal
@@ -1648,7 +1693,7 @@ class World3D extends HTMLElement {
       if (!o.isMesh) return;
       let parent=o;
       while (parent && !actorRoots.has(parent)) parent=parent.parent;
-      if (!parent) o.castShadow=false;
+      if (!parent&&!o.userData?.hubHeroShadow) o.castShadow=false;
     });
     if(fromDir==='pootal'){const t=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+(zone.id==='stillwater'?1:2))||this.pootalTile;this.spawn=t;this.playerObj.position.copy(this.worldPos(t.x,t.y));}
 
@@ -1678,6 +1723,12 @@ class World3D extends HTMLElement {
     this.state.target = null;
     if (procedural) this.levelEntries = [];
     else { captureLevel(this); await applyProject(this, this.levelProject); }
+    if(zone.id==='hearth') {
+      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]]]);
+      for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
+        const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
+      }
+    }
     if (fromDir === 'pootal') {const tile=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+2)||this.pootalTile;this.spawn=tile;this.playerObj.position.copy(this.worldPos(tile.x,tile.y));}
     this.storyAfterZone(zone);
     this.recenter();
@@ -1768,7 +1819,7 @@ class World3D extends HTMLElement {
     const origin = pos.clone().add(new THREE.Vector3(rnd(-0.24, 0.24), 2.28, 0));
     sp.position.copy(origin);
     sp.visible = false; // First placement happens after the camera is current.
-    this.scene.add(sp);
+    (this.popupScene||this.scene).add(sp);
     this.popups.push({ sp, life: 0, origin, size });
   }
 
@@ -1794,6 +1845,7 @@ class World3D extends HTMLElement {
 
   // ---------- engage / disengage ----------
   engage(foe) {
+    if(foe.training){foe.engaged=true;this.state.mode='fight';return true;}
     if(foe.boss&&!foe.introduced){
       foe.introduced=true;this.pendingBoss=foe;this.state.bossBattle=true;
       this.state.bossDialog={name:foe.name,line:realmInfo(this.zone.id).dialogue};
@@ -1823,17 +1875,22 @@ class World3D extends HTMLElement {
   selectTarget(foe) {
     if (!foe || foe.hp <= 0) { this.clearTarget(); return; }
     if (this.lockOn === foe) { this.clearTarget(); return; }
+    if(foe.training&&this.playerObj.position.distanceTo(foe.obj.position)>16){this.say('Move closer to the practice target.');return;}
+    if(this.lockOn?.training)this.lockOn.engaged=false;
     if (!foe.engaged&&!this.engage(foe)) return;
     this.lockOn = foe;
     this.controls.enableRotate = false;
     this.lockRing.visible = true;
     this.state.target = { name: foe.name, hp: foe.hp, hpMax: foe.hpMax };
-    this.state.log = `Focused on ${foe.name}.`;
+    this.state.log = foe.training?`Practicing on ${foe.name}. It regenerates and never fights back.`:`Focused on ${foe.name}.`;
     this.emit();
   }
 
   clearTarget() {
+    const practice=this.lockOn?.training;
+    if(practice)this.lockOn.engaged=false;
     this.lockOn = null;
+    if(practice&&this.state.mode==='fight'&&!this.enemies.some(e=>!e.training&&e.engaged&&e.hp>0)){this.state.mode='roam';this.state.autoAttack=false;}
     this.lockRing.visible = false;
     this.state.target = null;
     this.controls.enableRotate = true;
@@ -2025,6 +2082,12 @@ class World3D extends HTMLElement {
     dmg=Math.max(1,dmg+(this.characterItemStats?.[magic?'BRC':'ATK']||0));
     dmg=this.talentDmg(foe,dmg);
     if(Math.random()<Math.max(0,Math.min(1,(this.characterItemStats?.CRIT||0)/100)))dmg=Math.round(dmg*1.5);
+    if(foe.training){
+      hitAjolTrainingDummy(foe,dmg);
+      this.popup(String(dmg),label||'#e7ce88',foe.obj.position);
+      this.hitStop=Math.max(this.hitStop||0,.021);
+      this.mark();return;
+    }
     foe.hp = Math.max(0, foe.hp - dmg);
     foe.flash = 0.3;
     foe.staggerT = foe.affix === 'burdened' ? 0 : 0.24;
@@ -2050,7 +2113,7 @@ class World3D extends HTMLElement {
       foe.lootId = `${this.zone.id}-${this.enemies.indexOf(foe)}-${Date.now()}`;
       this.dispatchEvent(new CustomEvent('corpse-created',{detail:{enemyId:foe.lootId,name:foe.name,boss:!!foe.boss,zone:this.zone.id,resin:foe.homeRealm||this.zone.id,elite:!!foe.elite,depth:foe.depth||0,movement:this.realm?.movement.id||null}}));
       foe.engaged = false;
-      this.state.enemies = this.enemies.filter(e => e.hp > 0).length;
+      this.state.enemies = this.enemies.filter(e => e.hp > 0 && !e.training).length;
       if (foe.boss) {
         const firstKill=!this.state.pootalKeys[this.zone.id];this.guardianDown=true;
         this.state.bossKills[this.zone.id]=true;
@@ -2176,12 +2239,13 @@ class World3D extends HTMLElement {
     this.controls.enableRotate = true;
     this.playerObj.position.copy(this.worldPos(this.spawn.x, this.spawn.y));
     this.enemies.forEach(e => {
+      if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
       if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
     });
-    this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
+    this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
     this.say('You wake again at the crossroads.');
   }
 
@@ -2226,12 +2290,13 @@ class World3D extends HTMLElement {
     this.state.flasks = this.state.flasksMax;
     this.slowT=0;this.state.slowed=false;
     this.enemies.forEach(e => {
+      if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
       if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
     });
-    this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
+    this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
     this.say('You kneel a while. The fords stir back to life around you.');
   }
 
@@ -2358,7 +2423,7 @@ class World3D extends HTMLElement {
     }
     this.enemyAI(dt, time);
     this.updateRealm(dt, time);
-    if (this.zone.id === 'hearth') this.updateAjolDressing(time);
+    if (this.zone.id === 'hearth'){this.updateAjolDressing(time);updateAjolCamp(this.ajolCamp,time);tickAjolForge(this.ajolForge,this.camera,time);}
     this.updateCamera(dt);
     this.updatePopups(dt);
 
@@ -2642,6 +2707,12 @@ class World3D extends HTMLElement {
     let tell = 0;
 
     for (const e of this.enemies) {
+      if(e.training){
+        e.engaged=this.lockOn===e;
+        tickAjolTrainingDummy(e,dt);
+        if(this.lockOn===e&&p.distanceTo(e.obj.position)>16)this.clearTarget();
+        continue;
+      }
       if (e.hp <= 0) {
         if (e.obj.visible && (e.deathT || 0) < 0.62) {
           e.deathT = (e.deathT || 0) + dt;
@@ -2840,7 +2911,7 @@ class World3D extends HTMLElement {
       q.life += dt;
       q.sp.material.opacity = Math.max(0, 1 - Math.max(0, q.life - 0.5) / 0.55);
       if (q.life > 1.05) {
-        this.scene.remove(q.sp);
+        q.sp.removeFromParent();
         q.sp.material.map.dispose();
         q.sp.material.dispose();
         this.popups.splice(i, 1);

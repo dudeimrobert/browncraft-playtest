@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="584" height="620" viewBox="0 0 584 620" role="img" aria-label="A'jol blacksmith, a weathered painted cardboard toad">
+<defs>
+ <path id="cut" d="M46 607l23-50 29-22 17-66-38-30-37-56-6-33 24-31 30-17 28-44 8-26-12-50 18-43 24-17 13-51 24-34 61-23 42-1 55 23 33 30 28 80 19 22 5 36-13 45 18 43 26 20 29-57 5-37-47-13-4-14 12-48 64-10 34 25 9 60-12 20-12 85-13 40-31 46-55 8-47-18-13 55 9 46 48 35 12 36-24 16-94-1-53-17-34-44-27-9-8 15-21 48-37 13-93 5z"/>
+ <clipPath id="edge"><use href="#cut"/></clipPath>
+ <pattern id="flute" width="14" height="11" patternUnits="userSpaceOnUse"><path d="M2 0v11m5-11v11" stroke="#5f3d24" stroke-opacity=".14" stroke-width="2"/><path d="M9 0v11" stroke="#ffe0a2" stroke-opacity=".21" stroke-width="2"/><path d="M4 6h3m4-2h2" stroke="#d7a167" stroke-opacity=".32"/></pattern>
+ <pattern id="hatch" width="10" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(21)"><path d="M2 0v11m5-11v8" stroke="#271b17" stroke-opacity=".48" stroke-width="1.7"/></pattern>
+ <filter id="grit" x="0%" y="0%" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".26 .66" numOctaves="3" seed="43" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .23  0 0 0 0 .12  0 0 0 0 .07  0 0 0 .34 0"/></filter>
+ <linearGradient id="paper" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e5ad63"/><stop offset=".58" stop-color="#d69b5b"/><stop offset="1" stop-color="#a96e3b"/></linearGradient>
+ <linearGradient id="skin"><stop stop-color="#64714a"/><stop offset=".5" stop-color="#85905a"/><stop offset="1" stop-color="#9a9b5b"/></linearGradient>
+</defs>
+<!-- Outer kraft edge and printed illustration. -->
+<use href="#cut" fill="url(#paper)" stroke="#4e301f" stroke-width="8" stroke-linejoin="round"/>
+<g clip-path="url(#edge)" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#342421" d="M39 606l34-38 34-16 22-86 263-3-16 81 54 37 18 49-60 16-74-20-49-45-30-5-23 55-124 6z"/>
+<!-- Legs, webbed feet and wrapped boots -->
+<g stroke="#2d221e" stroke-width="8">
+ <path fill="#514a36" d="M119 451l126 18-11 80-37 22-65-10-32-32z"/>
+ <path fill="#5a4d38" d="M271 472l113-32 9 73-23 47-74 8-30-40z"/>
+ <path fill="url(#skin)" d="M117 532l71 11 24 24-11 28-31 18-25-7-38 10-43-9 24-22 34-18z"/>
+ <path fill="url(#skin)" d="M312 532l59-2 13 38 44 21 13 19-34 7-35-10-28 8-41-25-13-25z"/>
+ <path fill="#795038" d="M107 551l89 4-2 20-15 9-75-16zM299 555l79-12 14 21-80 18-13-10z"/>
+</g>
+<path d="M92 594l27-13m8 12 32-8m205-2 20 11m7-8 28 9M149 534l22-32m155 25 2-34" stroke="#32251e" stroke-width="4" fill="none"/>
+<!-- Broad shoulders, muscular forearms and raised hammer -->
+<path stroke="#2a221e" stroke-width="10" fill="url(#skin)" d="M138 267l-19 21-27 8-32 37-11 24 18 41 30 31 43-4 14-34-32-24 35-24 58-14 156-7 67 57 39 4 36-37 13-65-5-50-31-9-14 77-15 13-32-24-17-43-36-26z"/>
+<path fill="#d1a864" d="M76 352l11 16 20 12-10 12-12 3-14-20zm386-17 15 1 17-21-5 26-20 12-17-6z"/>
+<path fill="#694637" stroke="#2d221d" stroke-width="7" d="M149 291l175-25 76 35-6 159-31 82-142-4-105-63 20-82-1-65z"/>
+<path fill="#a67548" stroke="#2d221d" stroke-width="6" d="M177 323l170-15 19 122-19 83-106 4-92-46 21-86z"/>
+<path fill="#7e4930" d="M173 398l51 78 104 23-91 6-76-41zM310 326l32-10 17 113-13 36-7-76z"/>
+<path stroke="#2e241f" stroke-width="7" fill="#644533" d="M149 283l25 5 25 81-18 19-29-33-25-44zm182-5 33 5-12 88-15-5-24-5z"/>
+<path stroke="#d4ab72" stroke-width="3" stroke-dasharray="5 9" fill="none" d="M152 304l24 56m165-67-14 67m-152 30-14 76 80 40 93-1m3-42 12-38-12-41"/>
+<path stroke="#2c221d" stroke-width="6" fill="#98613d" d="M215 405l93-4-1 69-24 16-67-13z"/>
+<path stroke="#d2a378" stroke-width="3" stroke-dasharray="4 8" fill="none" d="m221 418 3 47 52 13 24-14 1-47"/>
+<path fill="#49382c" stroke="#261b17" stroke-width="6" d="M127 450l55-7 67 11 98-8 48 16-11 20-60-9-91 10-59-12-54 3z"/>
+<path fill="#af7950" stroke="#30251e" stroke-width="4" d="M224 454l27-3 21 8-1 22-38 7-13-9z"/>
+<path fill="#38291e" d="M235 461l24-2 1 12-23 3z"/>
+<!-- Face silhouette, leather cap and high brim -->
+<path fill="url(#skin)" stroke="#2b221e" stroke-width="10" d="M135 185l31-32 34-26 55-5 53 5 57 47 25 37-2 40-20 31-38 23-72 19-75-13-45-33-22-35 4-41z"/>
+<path fill="#4f553c" d="M131 227l22 13 8 40 44 27-48-22-30-31zm199 61 40-36 3-37 14 8-2 27-22 32-19 8z"/>
+<path fill="#d9b36c" d="M153 230l39-15 62 12 71-12 43 11 1 19-24 36-25 15-66 18-62-16-34-22-18-26z"/>
+<path fill="#b78c49" d="M187 281l47 11 54 4 53-17-31 27-57 9-48-13z"/>
+<g fill="#d7ac54" stroke="#30231d" stroke-width="8">
+ <path d="M159 207c-6-26 17-43 39-34 25 8 28 36 12 53-24 13-45 1-51-19z"/>
+ <path d="M306 197c3-24 30-32 49-16 19 17 9 43-11 50-24 4-42-11-38-34z"/>
+</g>
+<path fill="#211a18" d="M185 178c12-3 19 4 16 21s-12 24-23 15c-8-10-1-31 7-36zm148 1c14-1 22 10 18 25-2 12-8 20-19 14-12-13-6-33 1-39z"/>
+<path d="M188 185l-6 8m153-7-5 7" stroke="#f4e2a1" stroke-width="6"/>
+<path d="M153 246c51-16 104 14 205-3m-160 29 38 8 43 1 39-9m-77-46 5-4m29 6 6-4" fill="none" stroke="#30231d" stroke-width="6"/>
+<path d="M154 231l14 8m181-3 13-4M202 285l14 5m74 0 19-4" fill="none" stroke="#895839" stroke-width="4"/>
+<path stroke="#2b211c" stroke-width="10" fill="#634830" d="M111 180l16-21 23-15 12-29 11-45 45-40 64-9 46 16 33 32 29 89 19 12-5 24-44-3-31-22-58 4-35-9-55 14-44 16z"/>
+<path fill="#9b6a44" d="M172 131l17-53 35-36 48-7-46 19-23 35-6 35zm117-86 28 7 30 28 19 58-15-17-22-43z"/>
+<path fill="#8e5836" stroke="#39271c" stroke-width="6" d="M143 138l48-10 62 4 102-8 34 35-65 1-59 2-40-7-70 12z"/>
+<path d="M195 70l54-24m-70 95 43 1m58 11 63-7m-207 19 19-4m213 12 18 4" fill="none" stroke="#c59862" stroke-width="4"/>
+<path d="M143 183l47-11m134-7 43 24" stroke="#2b211b" stroke-width="8" fill="none"/>
+<!-- Iron hammer and palm. -->
+<path fill="#725035" stroke="#2c231f" stroke-width="8" d="M484 196l28 4-11 135-15 12-13-6z"/>
+<path fill="#2e3534" stroke="#252320" stroke-width="8" d="M456 152l44-10 21 17 3 44-23 14-48-3-18-17 1-30z"/>
+<path fill="#69706a" d="M450 161l44-10 16 10-12 11-46 4-14 15 4-18z"/>
+<path d="M452 200l42 3m-35-23 34-7" stroke="#a58f69" stroke-width="4" fill="none"/>
+<path fill="#81905d" stroke="#30231d" stroke-width="6" d="M473 246l15-20 22 2 9 24-8 39-16 14-23-9-12-20z"/>
+<path d="M478 257l28 5m-23 8 20 5m-22 7 16 5" stroke="#494537" stroke-width="4" fill="none"/>
+<!-- Ink hatching, soot, bent paper, tape and corrugation. -->
+<path fill="url(#hatch)" d="M96 469l21-41 21 5 14 27-27 22-18 38zm235 20 44-14 8 39-18 35-29 1zm-33-431 29 12 29 53-24-9-8-39zm-141 62-17 33 24-5 18-37zM74 350l22-26 14 2-17 27zm68-77 32 20 26 6 4 11-38-8z"/>
+<path fill="#2c251e" fill-opacity=".52" d="M193 265l14-5 17 4-20 4zm-35-31 11-12 1 11zm165 30 19-9 5 5-15 8zM214 431l15-13 12 17-8 8zm92 23 26-9-10 16-15 3zM124 575l25-8-11 15z"/>
+<path d="M60 620l37-2m62 8 27-7m176-7 36 10M41 372l10 20M178 31l24-10M414 244l-4 24" stroke="#3e2a1f" stroke-width="4" stroke-dasharray="7 4"/>
+<g fill="#d8b47d" stroke="#886142" stroke-width="2" opacity=".85"><path d="M100 419l38 10-7 25-39-10z"/><path d="M320 595l25-13 13 25-21 12z"/><path d="M186 38l26-12 12 23-24 13z"/><path d="M456 363l31-10 7 23-30 11z"/></g>
+<path d="M102 426l28 6m-30 11 26 5m216 149 6 13M195 43l18-9m-13 18 17-9m246 325 20-5" stroke="#efcf94" stroke-width="2"/>
+<rect width="584" height="620" fill="url(#flute)"/>
+<rect width="584" height="620" filter="url(#grit)" opacity=".88"/>
+<path d="M48 607l24-50 29-19m-6-246 21-34m13-80 6-42m162-117 52 24m72 136 9 15m35 142 16-28m32-133 6 22m-72 435 12 18m-97 8-52-9m-93-6-45 13" stroke="#efc58c" stroke-width="3" opacity=".66" fill="none"/>
+</g>
+</svg>

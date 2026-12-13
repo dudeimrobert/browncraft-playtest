@@ -1,0 +1,22 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Browncraft · A’jol Playtest</title>
+<link rel="stylesheet" href="./assets/mage-hotbar.css?v=2.11.4">
+<link rel="stylesheet" href="./assets/ajol-tour.css?v=2.11.4">
+<script type="importmap">{"imports":{"three":"./assets/vendor/three/build/three.module.js","three/addons/":"./assets/vendor/three/examples/jsm/"}}</script>
+<body><main>
+<header><span>BROWNCRAFT / A’JOL PLAYTEST</span><a href="./">Game title</a></header>
+<h1>A’jol, after the work</h1>
+<p>Walk into the camp, train with the Mage or inspect the forge. This tour doesn’t save progress.</p>
+<div class="tour-stage" id="tourStage"><div id="tourMount"></div>
+ <div class="tour-top"><div class="tour-vitals" aria-label="Mage vitals"><span id="tourHp"></span><span id="tourMana"></span></div><div id="tourTarget" hidden><strong id="tourTargetName"></strong><progress id="tourHealth" aria-label="Training dummy health"></progress></div></div>
+ <div class="tour-pad" id="tourPad" aria-label="Movement pad"><i></i></div>
+ <button id="tourInteract" type="button" hidden>Interact</button>
+ <div id="tourLoading">Loading A’jol…</div>
+ <div class="tour-log" id="tourStatus" role="status">Loading the Swamp Toad and A’jol terrain.</div>
+</div>
+<div class="tour-actions"><div class="tour-stops" aria-label="Tour stops"><button type="button" data-stop="camp" aria-pressed="true">Camp</button><button type="button" data-stop="training" aria-pressed="false">Training yard</button><button type="button" data-stop="forge" aria-pressed="false">Forge</button></div>
+<label>Render <select id="tourRender"><option value="off">Standard</option><option value="fine">Retro · Fine</option><option value="chunky">Retro · Chunky</option></select></label></div>
+<div id="tourTraining" hidden><div id="tourMage" class="mage-tray"></div><div class="tour-utilities"><button id="tourTargetBtn" type="button">Switch dummy</button><button id="tourClearTarget" type="button">Clear target</button></div></div>
+<p class="tour-foot">Drag to orbit when unlocked. On desktop use WASD to walk. In the yard, click a dummy or use Switch dummy; tap two book words to cast.</p>
+</main><script type="module" src="./assets/ajol-tour.js?v=2.11.4"></script></body></html>

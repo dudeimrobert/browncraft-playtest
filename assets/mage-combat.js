@@ -54,7 +54,7 @@ export const mageMethods={
     if(foe&&foe.hp<=0)return;
     s.magePressure=r.charge;s.log=r.name+'.';
     const at=foe?.obj.position.clone(), tryInterrupt=foe?.hp>0&&r.interrupt&&windup(foe.ai)&&!foe.boss;
-    const snare=foe?.hp>0&&r.snare&&distance(p,at)>3.3&&foe.ai==='chase'&&!foe.boss;
+    const snare=foe?.hp>0&&r.snare&&distance(p,at)>3.3&&foe.ai==='chase'&&!foe.boss&&!foe.training;
     if(r.ward){s.mageWard=Math.max(s.mageWard||0,r.ward);this.mageWardT=8;this.popup('Ward + Pressure','#f6d081',p);}
     if(r.dodge){
       this.mageEvadeT=r.dodge/1000;
@@ -72,7 +72,7 @@ export const mageMethods={
     }
     fireMageFX(this,r,p.clone(),at,{interrupted:tryInterrupt,snared:snare});
     if(foe&&r.damage) this.hurtFoe(foe,Math.round(r.damage*this.state.magicPower),'#ffd092',true);
-    if(foe?.hp>0&&r.push&&!foe.boss){
+    if(foe?.hp>0&&r.push&&!foe.boss&&!foe.training){
       const away=at.clone().sub(p).setY(0).normalize();
       for(let i=0;i<6;i++)this.slide(foe.obj,away,.19+.07*r.spent);
       this.popup('Knockback','#ffd092',foe.obj.position);
