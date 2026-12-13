@@ -1,5 +1,7 @@
+import {buildAjolTentInterior} from './ajol-tent.js';
 import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
 import {buildAjolForge,tickAjolForge} from './ajol-forge.js';
+import {AJOL_YARD, AJOL_TARGETS, ajolToWorld, releaseAjolYard} from './ajol-layout.js';
 import {buildAjolTrainingYard,hitAjolTrainingDummy,tickAjolTrainingDummy} from './ajol-training.js';
 import {normalizeRetro,makeRetroPass} from './retro-world.js';
 import {mageMethods,normalizeSchool,clearMageFX} from './mage-combat.js';
@@ -140,6 +142,7 @@ class World3D extends HTMLElement {
 
   disconnectedCallback() {
     cancelAnimationFrame(this._raf);
+    this.ajolInterior?.dispose();
     clearMageFX(this);
     if (this._ro) this._ro.disconnect();
     removeEventListener('keydown', this._keyDown);
@@ -567,11 +570,11 @@ class World3D extends HTMLElement {
   }
   gridOf(vx, vz) { return { x: (vx + this.w / 2) / TILE - 0.5, y: (vz + this.h / 2) / TILE - 0.5 }; }
   tileAt(v) { return { x: Math.floor((v.x + this.w / 2) / TILE), y: Math.floor((v.z + this.h / 2) / TILE) }; }
-  freeAt(vx, vz) { const t = this.tileAt({ x: vx, z: vz }); return this.walkable(t.x, t.y); }
-  groundY(v) { const g = this.gridOf(v.x, v.z); return this.zone?.id==='stillwater'&&this.bayouDeckAt(g.x,g.y)?1.05:this.hAt(g.x,g.y); }
+  freeAt(vx, vz) { if(this.ajolInterior)return this.ajolInterior.canOccupy(vx,vz); const t = this.tileAt({ x: vx, z: vz }); return this.walkable(t.x, t.y); }
+  groundY(v) { if(this.ajolInterior)return 0; const g = this.gridOf(v.x, v.z); return this.zone?.id==='stillwater'&&this.bayouDeckAt(g.x,g.y)?1.05:this.hAt(g.x,g.y); }
 
   hubClearStep(obj,x,z) {
-    if(this.zone?.id!=='hearth'||obj!==this.playerObj)return true;
+    if(this.ajolInterior||this.zone?.id!=='hearth'||obj!==this.playerObj)return true;
     const p=obj.position;
     for(const g of [this.ajolCamp,this.ajolForge,this.ajolTraining]){
       if(!g?.userData?.hubSolids?.length)continue;
@@ -1274,11 +1277,19 @@ class World3D extends HTMLElement {
     const tentOrigin=this.worldPos(tPos.x,tPos.y);
     const tent=this.ajolCamp=buildAjolCamp(this,tentOrigin);
     this.zoneGroup.add(tent);
-    this.addInteract('tent','the rest camp','Rest at',tent,3.6,()=>this.restAtTent());
+    this.addInteract('tent','the tent','Enter',tent,3.0,()=>this.enterAjolTent());
+    const fire=tent.getObjectByName('Cookfire with grill and ash bed');
+    if(fire)this.addInteract('campfire','at the campfire','Cook',fire,2.45,()=>{
+      this.dispatchEvent(new CustomEvent('campfire-open'));
+    });
 
-    let left=at(.235,.735),right=at(.265,.735);
-    if(left.x===right.x&&left.y===right.y)right=this.nearestWalkable(left.x+2,left.y)||{x:left.x+2,y:left.y};
-    const yard=buildAjolTrainingYard([left,right].map(p=>this.worldPos(p.x,p.y)),{groundY:p=>this.groundY(p)});
+
+    const center=this.worldPos(AJOL_YARD.col,AJOL_YARD.row);
+    const targets=AJOL_TARGETS.map(([x,z])=>{
+      const p=ajolToWorld(center,x,z,AJOL_YARD.face);
+      return new THREE.Vector3(p.x,this.groundY(p),p.z);
+    });
+    const yard=buildAjolTrainingYard(targets,{origin:center,face:AJOL_YARD.face,groundY:p=>this.groundY(p)});
     this.ajolTraining=yard.group;
     this.zoneGroup.add(yard.group,...yard.dummies.map(d=>d.obj));
     this.enemies.push(...yard.dummies);
@@ -1446,7 +1457,53 @@ class World3D extends HTMLElement {
   setFlaskBonus(n = 0) { this.flaskBonus = Math.max(0, n | 0); if (!this.state) return; const max = FLASK.max + Math.max(0, n | 0); const gain = max - this.state.flasksMax; this.state.flasksMax = max; this.state.flasks = Math.max(0, Math.min(max, this.state.flasks + Math.max(0, gain))); this.emit(); }
 
   restAtTent() {
-    this.rest();
+    this.rest('You wake rested. Health, Brown, stamina and flasks restored.');
+  }
+
+  enterAjolTent() {
+    if(this.ajolInterior||this.state.mode!=='roam'||this.zone.id!=='hearth'||this._travelling||this.paused)return false;
+    const tent = this.interactables.find(i=>i.id==='tent');
+    if(!tent || this.playerObj.position.distanceTo(tent.obj.getWorldPosition(new THREE.Vector3()))>=tent.radius)return false;
+    const room=buildAjolTentInterior();
+    this.ajolTentReturn={
+      position:this.playerObj.position.clone(),yaw:this.playerObj.rotation.y,
+      camera:this.camera.position.clone(),target:this.controls.target.clone(),
+      min:this.controls.minDistance,max:this.controls.maxDistance,interactables:this.interactables,
+      zoneName:this.state.zoneName, objective:this.state.objective,
+    };
+    this.clearTarget();this.act_=null;this.dodging=null;this.locoSpeed=0;this.setMove(0,0);
+    this.zoneGroup.visible=false;this.ajolInterior=room;
+    this.scene.add(room.group);room.group.add(this.playerObj);
+    this.playerObj.position.copy(room.spawn);this.playerObj.rotation.set(0,Math.PI,0);
+    this.interactables=room.features.map(f=>({...f,action:()=>room.activate(f.id,{
+      onExit:()=>this.leaveAjolTent(),
+      onRest:()=>this.restAtTent(),
+      onLibrary:()=>this.say('The Annals of the Brown are shelved here. One spine is still warm.'),
+      onDesk:()=>this.say('A map, a quill and a blank page. A place to plan the next crossing.'),
+      onWardrobe:()=>this.dispatchEvent(new CustomEvent('tent-wardrobe')),
+    })}));
+    Object.assign(this.state,{inTent:true,zoneName:'A’jol · Wayfarer’s Tent',objective:'Rest at the bed, inspect the furnishings, or leave by the flap.',interact:null});
+    this.controls.minDistance=6;this.controls.maxDistance=13;
+    this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);
+    this.controls.update();this.renderer.shadowMap.needsUpdate=true;this.updateInteract();
+    this.say('The canvas hushes. You are home for a while.');return true;
+  }
+
+  leaveAjolTent({quiet=false}={}) {
+    const room=this.ajolInterior,r=this.ajolTentReturn;
+    if(!room||!r)return false;
+    this.zoneGroup.add(this.playerObj);this.zoneGroup.visible=true;
+    this.playerObj.position.copy(r.position);this.playerObj.rotation.set(0,r.yaw,0);
+    this.locoSpeed=0;this.setMove(0,0);this.keys={};
+    this.ajolInterior=null;this.ajolTentReturn=null;
+    room.dispose();room.group.removeFromParent();
+    this.interactables=r.interactables;this.state.inTent=false;
+    this.state.zoneName=r.zoneName;this.state.objective=r.objective;this.state.interact=null;
+    this.controls.minDistance=r.min;this.controls.maxDistance=r.max;
+    this.camera.position.copy(r.camera);this.controls.target.copy(r.target);this.controls.update();
+    this.renderer.shadowMap.needsUpdate=true;this.updateInteract();
+    if(!quiet)this.say('You step back out into A’jol.');
+    return true;
   }
 
   workAnvil() {
@@ -1503,7 +1560,7 @@ class World3D extends HTMLElement {
     const p = this.playerObj.position;
     let best = null, bd = Infinity;
     for (const it of this.interactables) {
-      const d = p.distanceTo(it.obj.position);
+      const d = p.distanceTo(it.obj.getWorldPosition(this._interactPoint ||= new THREE.Vector3()));
       if (d < it.radius && d < bd) { bd = d; best = it; }
     }
     const cur = this.state.interact;
@@ -1514,7 +1571,8 @@ class World3D extends HTMLElement {
   }
 
   interactAt() {
-    if (this.state.mode === 'dead' || this.state.mode === 'fight') return;
+    if (this.paused || this.state.mode === 'dead' || this.state.mode === 'fight') return;
+    this.updateInteract();
     const it = this.interactables.find(i => i.id === (this.state.interact && this.state.interact.id));
     if (it) it.action();
   }
@@ -1627,6 +1685,7 @@ class World3D extends HTMLElement {
   }
 
   async buildZone(zone, fromDir) {
+    if(this.ajolInterior)this.leaveAjolTent({quiet:true});
     if (this.zoneGroup) {
       this.scene.remove(this.zoneGroup);
       this.zoneGroup.traverse(o => {
@@ -1724,6 +1783,7 @@ class World3D extends HTMLElement {
     if (procedural) this.levelEntries = [];
     else { captureLevel(this); await applyProject(this, this.levelProject); }
     if(zone.id==='hearth') {
+      releaseAjolYard(this,(entry,patch)=>setEntry(this,entry,{...serializeEntry(entry),...patch}));
       const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]]]);
       for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
         const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
@@ -1911,6 +1971,7 @@ class World3D extends HTMLElement {
       ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
       ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
       ray.setFromCamera(ndc, this.camera);
+      if(this.ajolInterior)return;
       const candidates = [...(this.hearthPortal?[this.hearthPortal]:[]), ...(this.enemies?.filter(e => e.hp > 0 || (e.lootable && !e.looted)).map(e => e.obj) || []), ...(this.realmCaches||[]).filter(c=>!c.opened).map(c=>c.obj)];
       const hits = ray.intersectObjects(candidates, true);
       if (!hits.length) { this.clearTarget(); return; }
@@ -2196,6 +2257,7 @@ class World3D extends HTMLElement {
   }
 
   act(kind) {
+    if(this.ajolInterior&&(!['interact','rest','recenter'].includes(kind)))return;
     if(kind==='boss-intro-close'){this.beginPendingBoss();return;}
     if(kind==='pootal-close'){this.closePootal();return;}
     if(kind?.startsWith('pootal:')){const id=kind.slice(7);if(id==='hearth'||id==='stillwater')this.traversePootal(id);return;}
@@ -2207,7 +2269,7 @@ class World3D extends HTMLElement {
     else if (kind?.startsWith('skill:')) this.useSkill(kind.slice(6));
     else if (kind === 'spellswap') this.swapSpell();
     else if (kind === 'flask') this.drink();
-    else if (kind === 'rest') this.rest();
+    else if (kind === 'rest') { if(this.ajolInterior&&this.state.interact?.id!=='bed')return;this.rest(); }
     else if (kind === 'dodge') this.dodge();
     else if (kind === 'switch') this.pickLock(1);
     else if (kind === 'interact') this.interactAt();
@@ -2222,6 +2284,7 @@ class World3D extends HTMLElement {
   }
 
   recenter() {
+    if(this.ajolInterior){this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);this.controls.update();return;}
     const t = this.playerObj.position.clone().add(new THREE.Vector3(0, 1.3, 0));
     this.controls.target.copy(t);
     this.camera.position.copy(t).add(new THREE.Vector3(0, 0.85, 0.7).normalize().multiplyScalar(19));
@@ -2281,7 +2344,7 @@ class World3D extends HTMLElement {
     }
   }
 
-  rest() {
+  rest(message) {
     if (this.state.mode === 'fight') { this.say('Not while something is still swinging at you.'); return; }
     this.state.hp = this.state.hpMax;
     this.state.stam = this.state.stamMax;
@@ -2297,7 +2360,7 @@ class World3D extends HTMLElement {
       e.obj.userData.arm.rotation.x = -0.35;
     });
     this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
-    this.say('You kneel a while. The fords stir back to life around you.');
+    this.say(message||'You kneel a while. The fords stir back to life around you.');
   }
 
   setMood(m) {
@@ -2332,6 +2395,7 @@ class World3D extends HTMLElement {
       if (this.state.mode === 'dead') return;
       // 2.10.1: keys 1-8 fire the action bar. The app owns what sits in each slot. F still drinks.
       if (k >= '1' && k <= '8' && k.length === 1) { this.dispatchEvent(new CustomEvent('hotbar-key', { detail: { index: Number(k) - 1 } })); return; }
+      if(this.ajolInterior){if(k==='x')this.interactAt();return;}
       if (k === 'f') this.drink();
       else if (k === 'x') this.interactAt();
       else if (k === ' ') this.dodge();
@@ -2374,6 +2438,14 @@ class World3D extends HTMLElement {
   update(dt, time) {
     this.tickBuffs(dt);
     if (this.editorMode) return;
+    if(this.ajolInterior){
+      if(!this.paused){this.movePlayer(dt,time);this.playerAction(dt);this.regen(dt);this.updateInteract();}
+      this.ajolInterior.update(time);
+      this.updateCamera(dt);this.updatePopups(dt);
+      this._emitT=(this._emitT||0)+dt;
+      if(this._dirty&&this._emitT>.09){this._emitT=0;this.emit();}
+      return;
+    }
     // Preserve the original waves in other realms, but do no per-frame water
     // work at all in Stillwater Basin (including opacity changes).
     if (this.zone.id !== 'stillwater' && this.water && this.waterBase) {
@@ -2410,7 +2482,7 @@ class World3D extends HTMLElement {
       this.regen(dt);
       this.updateInteract();
     }
-    this.updateStory(dt, time);
+    if(!this.hubTour)this.updateStory(dt, time);
     if (this.hearthPortal) {
       this.hearthPortal.userData.disc.material.emissiveIntensity = 0.95 + Math.sin(time*3)*.2;
       this.hearthPortal.userData.disc.rotation.z = time * 0.12;

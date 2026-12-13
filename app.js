@@ -1,3 +1,4 @@
+import {createAjolCooking} from './assets/ajol-cooking.js';
 import {normalizeRetro} from './assets/retro-world.js';
 import {renderMageTray} from './assets/mage-hotbar.js';
 import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
@@ -724,6 +725,23 @@ q('#deleteCharacterBtn').addEventListener('click',()=>{
 });
 q('#enterRealmBtn').addEventListener('click',()=>{ const p=selectedProfile(); if(p) startGame(p); });
 
+let cookSession=null;
+const campCooking=createAjolCooking({
+  readInventory:()=>cookSession?getGear(cookSession.profile)?.inventory:null,
+  slotsUsed:ids=>bagSlotsUsed({...getGear(cookSession.profile),inventory:ids}),
+  capacity:()=>bagCapacity(cookSession.profile),
+  commit:(next,expected)=>{
+    if(!cookSession||world!==cookSession.world||world.zone?.id!=='hearth'||world.ajolInterior||world.state.interact?.id!=='campfire')return false;
+    const p=cookSession.profile,gear=getGear(p);
+    if(gear?.inventory.length!==expected.length||!gear.inventory.every((id,i)=>id===expected[i]))return false;
+    saveGear(p,{...gear,inventory:next});
+    world.characterGear={...gear,inventory:next};
+    bagSignature='';
+    return true;
+  },
+  onOpen:()=>cookSession?.world.setPaused(true),
+  onClose:()=>{cookSession?.world.setPaused(false);cookSession=null;},
+});
 function startGame(profile){
   stopTitleMusic();
   stopRealmMusic();
@@ -737,6 +755,11 @@ function startGame(profile){
   world.characterGear=getGear(profile);
   world.characterItemStats=equipmentStats(world.characterGear,GEAR);
   world.setFlaskBonus?.(getFlaskVessels());
+  world.addEventListener('campfire-open',()=>{
+    if(!menu.hidden||!bag.hidden||campCooking.openNow)return;
+    cookSession={profile,world};if(!campCooking.open())cookSession=null;
+  });
+  world.addEventListener('tent-wardrobe',()=>openBag());
   world.addEventListener('merchant-open',e=>openTrader(e.detail));
   world.addEventListener('talents-open',e=>openTalents(e.detail));
   world.addEventListener('hotbar-key',e=>useHotbar(e.detail.index));
@@ -752,6 +775,7 @@ function startGame(profile){
   requestAnimationFrame(()=>world.resize?.());
 }
 function destroyWorld(){
+  campCooking.close();
   hideDeathScreen();
   closeLoot();corpseRewards.clear();
   if(world){ try{ world.setPaused?.(true); world.remove(); }catch(_){} world=null; state=null; }

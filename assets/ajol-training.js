@@ -70,93 +70,241 @@ function forms(parent,mats,{casts=true}={}) {
 const prng = seed => () => {
   seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;
 };
-function weather(b,key,x,y,z,w,h,seed) {
-  const rnd=prng(seed);
-  for(let i=0;i<8;i++) {
-    const yy=y+(rnd()-.5)*h;
-    const xx=x+(rnd()-.5)*w;
-    b.box(key,w*(.095+rnd()*.28),.011+rnd()*.012,.004,xx,yy,z,(rnd()-.5)*.14);
+
+// Dedicated actor materials keep the yard dressing's palette untouched. These
+// are world-lit surface maps, not decals or overlay filters, and need no fetch.
+const actorMaterials=new WeakMap();
+const clamp01=n=>Math.min(1,Math.max(0,n));
+const hash=(x,y,seed)=>{
+  const n=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,1446648777);
+  return ((Math.imul(n^(n>>>13),1274126177)>>>0)%65536)/65535;
+};
+const smooth=t=>t*t*(3-2*t);
+const blend=(a,b,t)=>a+(b-a)*t;
+function cloud(u,v,sc,seed){
+  const x=u*sc,y=v*sc,i=Math.floor(x),j=Math.floor(y),a=smooth(x-i),b=smooth(y-j);
+  const h=(m,n)=> hash((m+sc)%sc,(n+sc)%sc,seed);
+  return blend(blend(h(i,j),h(i+1,j),a),blend(h(i,j+1),h(i+1,j+1),a),b);
+}
+function surfaceMap(kind) {
+  const side=64,buf=new Uint8Array(side*side*4),tau=2*Math.PI;
+  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+    const u=(x+.5)/side,v=(y+.5)/side,h=hash(x,y,19),broad=cloud(u,v,5,47),weathered=cloud(u,v,13,61);
+    let light=.9,stain=0;
+    if(kind==='burlap'){
+      // A few thick threads survive a retro downsample; finer threads resolve close up.
+      const warp=.5+.5*Math.cos(tau*(u*16+(weathered-.5)*.24));
+      const weft=.5+.5*Math.cos(tau*(v*14+(broad-.5)*.31));
+      const cross=(Math.floor(u*16)+Math.floor(v*14))%2;
+      const aged=clamp01((broad-.55)*2.1)*(1-v*.62);
+      light=.79+.13*(cross?warp:weft)+.07*(cross?weft:warp)+.07*(h-.5)-.23*aged;
+      stain=aged*.08;
+    }else if(kind==='timber'){
+      const grain=.5+.5*Math.sin(tau*(u*8+Math.sin(v*tau)*.42+(broad-.5)*.71));
+      const split=Math.pow(.5+.5*Math.sin(tau*(u*17+.58*weathered+Math.sin(v*tau*2)*.33)),12);
+      light=.77+.15*grain+.105*broad-.16*split+.055*(h-.5);
+      stain=.035*weathered;
+    }else if(kind==='endgrain'){
+      const du=u-.41,dv=v-.53,stretch=Math.hypot(du,dv*1.12);
+      const annual=.5+.5*Math.cos(tau*(stretch*13+weathered*.48));
+      light=.76+.19*annual+.10*broad+.052*(h-.5);
+      stain=.032*weathered;
+    }else if(kind==='iron'){
+      const ding=Math.pow(weathered,3);
+      const grind=hash(x,Math.floor(y/4),31)*Math.pow(.5+.5*Math.cos(v*tau*13),7);
+      light=.78+.14*broad+.09*(1-ding)-.08*grind+.07*(h-.5);
+      stain=(1-broad)*.028;
+    }else if(kind==='rope'){
+      const braid=.5+.5*Math.sin(tau*(u*12-v*4));
+      const fibers=.5+.5*Math.sin(tau*(u*27+v*6));
+      light=.75+braid*.20+fibers*.056+.048*(h-.5);
+      stain=weathered*.025;
+    }else{
+      // Scuffed pigment: mipmaps carry the broad damage without a speckle crawl.
+      light=.82+.12*broad+.06*h-.18*Math.pow(weathered,5);
+      stain=weathered*.035;
+    }
+    const o=(y*side+x)*4;
+    buf[o]=Math.round(255*clamp01(light+stain));buf[o+1]=Math.round(255*clamp01(light-stain*.18));
+    buf[o+2]=Math.round(255*clamp01(light-stain));buf[o+3]=255;
   }
+  const map=new T.DataTexture(buf,side,side);
+  map.name='Practice target · '+kind;map.colorSpace=T.SRGBColorSpace;
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;
+  map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
+  return map;
+}
+function dummyMaterials(base) {
+  if(actorMaterials.has(base))return actorMaterials.get(base);
+  const m={...base},maps=new Map();
+  const surface=(key,color,kind,{roughness=.88,metalness=0,emissive=0x000000,emissiveIntensity=0,flat=true}={})=>{
+    if(kind&&!maps.has(kind))maps.set(kind,surfaceMap(kind));
+    m[key]=new T.MeshStandardMaterial({color,flatShading:flat,roughness,metalness,emissive,emissiveIntensity,map:kind?maps.get(kind):null});
+  };
+  surface('wood',0x724b31,'timber');surface('timber',0x876144,'timber');surface('endgrain',0xab835c,'endgrain');
+  surface('char',0x41362d,'timber');surface('rope',0xc0a275,'rope');surface('stitch',0x573c27,'rope');
+  surface('straw',0xd2ac68,'burlap');surface('strawDark',0xa47c45,'burlap');surface('cloth',0x6d714e,'burlap');
+  surface('strawLight',0xe4bd70,'burlap',{emissive:0x927543,emissiveIntensity:.065});
+  surface('reeds',0xc7a047,'rope');surface('reedTips',0xe5bc6b,'rope');surface('patch',0x939265,'burlap');
+  surface('steel',0x6c7f79,'iron',{roughness:.7,metalness:.24});
+  surface('edge',0x969981,'iron',{roughness:.66,metalness:.2});
+  surface('iron',0x353d37,'iron',{roughness:.74,metalness:.19});
+  surface('rivet',0xb09d75,'iron',{roughness:.66,metalness:.21});
+  surface('oxide',0x8c543d,'iron');
+  // Large deliberately contrasted pigment bands carry the targets at game scale.
+  surface('paintBone',0xe7c98d,'paint',{emissive:0xc29856,emissiveIntensity:.15});
+  surface('paintRust',0x9b4129,'paint',{emissive:0x7e291c,emissiveIntensity:.11});
+  surface('paintOchre',0xdfa450,'paint',{emissive:0xab7628,emissiveIntensity:.15});
+  surface('paintDeep',0x4c332a,'paint');
+  actorMaterials.set(base,m);return m;
 }
 function dartboard(b,x,y,z,r,{armored=false}={}) {
-  b.cyl('char',r+.02,r*.93,.12,x,y,z,12,Math.PI/2);
-  b.cyl(armored?'steel':'endgrain',r*.97,r*.97,.045,x,y,z+.068,14,Math.PI/2);
-  b.cyl('bull',r*.68,r*.70,.012,x,y,z+.095,14,Math.PI/2);
-  b.cyl('ochre',r*.47,r*.48,.013,x,y,z+.103,14,Math.PI/2);
-  b.cyl('umber',r*.23,r*.24,.015,x,y,z+.111,12,Math.PI/2);
-  for(let i=0;i<8;i++) {
-    const a=i/8*Math.PI*2;
-    b.cyl(armored?'rivet':'wood',.031,.037,.022,x+Math.cos(a)*r*.82,y+Math.sin(a)*r*.82,z+.104,6,Math.PI/2);
+  const sides=armored?8:16;
+  // The outer rim is structural; only the nested faces read as painted bands.
+  b.cyl(armored?'iron':'char',r+.017,r*.965,.104,x,y,z,sides,Math.PI/2);
+  b.cyl(armored?'edge':'endgrain',r*.98,r*.99,.027,x,y,z+.062,sides,Math.PI/2);
+  b.cyl(armored?'paintOchre':'paintBone',r*.831,r*.835,.011,x,y,z+.078,sides,Math.PI/2);
+  b.cyl(armored?'paintDeep':'paintRust',r*.610,r*.614,.008,x,y,z+.084,sides,Math.PI/2);
+  b.cyl(armored?'paintBone':'paintOchre',r*.332,r*.337,.008,x,y,z+.090,sides,Math.PI/2);
+  if(!armored)b.cyl('paintRust',r*.145,r*.150,.007,x,y,z+.095,sides,Math.PI/2);
+  const bolts=armored?4:6;
+  for(let i=0;i<bolts;i++) {
+    const a=(i+(armored?.5:0))/bolts*Math.PI*2;
+    b.cyl(armored?'rivet':'stitch',.023,.026,.019,x+Math.cos(a)*r*.904,y+Math.sin(a)*r*.904,z+.08,6,Math.PI/2);
   }
-  weather(b,armored?'iron':'stitch',x,y,z+.12,r*1.1,r*1.16,515);
+  for(const [dx,dy,w,d,h] of [[-.39,.52,.20,-.17,.011],[.43,-.29,.11,-.27,.012],[-.29,-.48,.16,.27,.007]])
+    b.box(armored?'oxide':'strawDark',r*w,h,.002,x+r*dx,y+r*dy,z+.099,d);
+}
+
+function shaped(b,key,outline,z,depth,bevel=.018){
+  const s=new T.Shape();outline.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();
+  b.add(new T.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1,steps:1}),key,0,0,z);
+}
+
+function lathed(b,key,profile,z,sx=1,sz=1,rz=0){
+  const geo=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),12);
+  b.add(geo,key,0,0,z,0,0,rz,vec(sx,1,sz));
+}
+
+function baseJoinery(b) {
+  // Scarf-jointed sleepers on pinned black-iron feet, not a featureless plinth.
+  b.box('char',.95,.103,.72,0,.053,0,.014,.035);
+  b.box('wood',1.05,.169,.29,0,.145,0,.014,.035);
+  b.box('timber',.273,.145,.93,0,.139,0,.018,.04);
+  b.cyl('timber',.109,.149,1.24,0,.70,0,8);
+  b.cyl('iron',.151,.152,.092,0,.284,0,8);
+  b.cyl('iron',.13,.129,.091,0,.99,0,8);
+  for(const [x,z] of [[-.395,0],[.40,0],[0,-.34],[0,.34]])b.cyl('rivet',.028,.034,.024,x,.235,z,6);
+  for(const x of [-.42,.42]) {
+    b.link('wood',vec(x,.263,.01),vec(0,.759,0),.065,5);
+    b.box('edge',.093,.033,.108,x*.895,.261,.005,.014,.035);
+    b.box('stitch',.068,.015,.011,x*.86,.161,.149,x*.19);
+  }
+}
+
+function strawTarget(p) {
+  // Bellied sack and peaked hood are full volumes; the coarse seam is modeled.
+  lathed(p,'straw',[[0,.28],[.22,.30],[.305,.40],[.355,.57],[.397,.715],[.348,.838],[.23,.914],[.095,.936],[0,.938]],.012,1,.85,.035);
+  p.link('stitch',vec(.18,.352,.256),vec(.26,.813,.217),.013,5);
+  for(let i=0;i<5;i++){
+    const y=.372+i*.108,x=.212+i*.012;
+    p.link('strawLight',vec(x-.024,y-.011,y<.50?.255:.293),vec(x+.023,y+.016,y<.50?.264:.298),.009,5);
+  }
+  p.loop('rope',0,.335,.012,.263,.019);p.loop('rope',0,.364,.012,.288,.016);
+  p.box('patch',.175,.154,.012,-.223,.434,.214,.21,-.28);
+  for(const x of [-.255,-.198])for(const y of [.372,.488]) p.link('strawLight',vec(x-.008,y,.225),vec(x+.014,y+.019,.229),.008,4);
+
+  // Splayed cut reeds give the sleeve bundles a recognizably hand-stuffed edge.
+  for(const side of [-1,1]) {
+    const y=side<0?.705:.817;
+    p.link('timber',vec(side*.20,.75,-.022),vec(side*.733,y,-.039),.072,7);
+    const r=prng(side<0?616:926);
+    for(let i=0;i<15;i++){
+      const a=i/15*Math.PI*2,sh=.009+r()*.015,dx=.55+r()*.075,tip=.706+r()*.133;
+      const dy=Math.cos(a)*(.050+r()*.030),dz=Math.sin(a)*(.039+r()*.071);
+      p.link(i%3?'reeds':'reedTips',vec(side*dx,y+dy,-.036+dz),vec(side*tip,y+dy*1.88+(r()-.5)*.065,-.028+dz*1.75),sh,4);
+    }
+    for(let i=0;i<3;i++)p.loop('rope',side*(.487+i*.038),y,-.034,.101,.020,0,Math.PI/2);
+    p.cord('rope',vec(side*.565,y-.052,-.018),vec(side*.613,y-.203,.036),.035,.017);
+  }
+  for(let i=0;i<7;i++){
+    const a=i/7*Math.PI*2;
+    p.link(i%3?'reeds':'reedTips',vec(Math.cos(a)*.20,.363,Math.sin(a)*.19),vec(Math.cos(a)*.28,.252-(i%3)*.014,Math.sin(a)*.25),.018,4);
+  }
+
+  lathed(p,'strawLight',[[0,.958],[.124,.967],[.194,1.047],[.248,1.151],[.251,1.263],[.208,1.388],[.134,1.459],[.063,1.52],[.043,1.576],[0,1.594]],.013,1.02,.87,-.101);
+  p.cyl('strawDark',.173,.149,.086,.007,.997,.017,9);
+  for(let i=0;i<3;i++)p.loop('rope',.008,.964+i*.029,.015,.163+i*.005,.013);
+  p.loop('rope',.149,1.523,.013,.053,.012,Math.PI/2,0,-.10);
+  p.cord('rope',vec(.182,1.518,.018),vec(.253,1.434,.087),.036,.014);
+  // Sewn marks explicitly signal a prop, not a person or decorative mannequin.
+  for(const x of [-.06,.114]) {
+    p.link('stitch',vec(x-.025,1.210,.213),vec(x+.026,1.266,.225),.016,5);
+    p.link('stitch',vec(x-.029,1.260,.216),vec(x+.028,1.213,.223),.015,5);
+  }
+  p.link('stitch',vec(-.04,1.120,.206),vec(.086,1.122,.214),.010,5);
+  for(let i=0;i<5;i++){
+    const x=-.045+i*.029;
+    p.link('stitch',vec(x,1.100+(i%2)*.008,.213),vec(x+.01,1.138,.217),.009,4);
+  }
+  dartboard(p,-.026,.612,.302,.304);
+}
+
+function plateTarget(p) {
+  lathed(p,'cloth',[[0,.27],[.231,.315],[.301,.44],[.323,.712],[.373,.844],[.252,.941],[0,.958]],.023,1,.80);
+  p.box('stitch',.60,.119,.107,0,.402,.232,-.07);
+  p.box('edge',.15,.116,.065,-.185,.408,.277,-.07);
+  p.box('iron',.099,.061,.07,-.185,.410,.286,-.07);
+  shaped(p,'iron',[[-.381,.822],[-.264,.968],[.282,.951],[.390,.820],[.318,.505],[.14,.349],[-.122,.338],[-.318,.462]],.160,.102,.031);
+  shaped(p,'steel',[[-.337,.815],[-.247,.922],[.26,.919],[.343,.816],[.286,.515],[.124,.386],[-.114,.376],[-.278,.486]],.264,.059,.020);
+  shaped(p,'edge',[[-.316,.807],[-.245,.910],[.249,.900],[.325,.816],[.284,.777],[.223,.852],[-.213,.858],[-.285,.771]],.332,.022,.008);
+  for(const s of [-1,1])for(const y of [.504,.795,.847])bRivet(s*(y>.6?.262:.227),y,.351,.027);
+  function bRivet(x,y,z,r){p.cyl('rivet',r,r*.99,.027,x,y,z,7,Math.PI/2);}
+  p.link('oxide',vec(.283,.708,.348),vec(.168,.757,.351),.013,4);
+  p.link('edge',vec(-.219,.522,.347),vec(-.143,.551,.349),.013,4);
+
+  // Uneven pauldron stacks (old forge offcuts) give the second target its own silhouette.
+  for(const s of [-1,1]) {
+    p.link('timber',vec(s*.202,.8,-.051),vec(s*.704,.68,-.059),.091,7);
+    p.link('wood',vec(s*.603,.71,-.055),vec(s*.72,.432,.029),.062,7);
+    const big=s===-1,k=big?1:.83,h=big?.028:-.054;
+    p.link('wood',vec(s*.27,.805,.202),vec(s*.49,.787+h,.16),.052,4);
+    p.box('oxide',.099,.071,.039,s*.362,.789+h*.45,.237,s*.13);
+    const poly=(pts)=>pts.map(([x,y])=>[s*(.39+x*k),h+y]);
+    shaped(p,'iron',poly([[-.04,.753],[.056,.985],[.210,1.043],[.369,.956],[.430,.730],[.295,.648],[.082,.669]]),-.095,.263,.025);
+    shaped(p,'steel',poly([[-.011,.781],[.056,.943],[.198,1.014],[.343,.926],[.394,.768],[.280,.722],[.064,.733]]),.171,.042,.019);
+    shaped(p,'edge',poly([[.022,.879],[.057,.947],[.203,1.014],[.341,.926],[.356,.88],[.197,.964],[.071,.903]]),.218,.016,.008);
+    shaped(p,'steel',poly([[.049,.71],[.31,.736],[.352,.666],[.305,.597],[.113,.601],[.062,.617]]),.15,.053,.016);
+    for(const [x,y] of [[.077,.839],[.298,.825],[.269,.661]])bRivet(s*(.39+x*k),y+h,.241,.025);
+    p.box('oxide',.081,.024,.017,s*(.39+.249*k),.753+h,.235,s*.27);
+  }
+  // Capped helm, banded brow and slotted steel face over an obvious cloth filler.
+  p.cyl('strawDark',.134,.124,.126,0,1.001,-.015,9);
+  p.loop('rope',0,1.015,-.011,.142,.014);
+  lathed(p,'steel',[[0,1.282],[.274,1.288],[.273,1.428],[.217,1.522],[.145,1.581],[.058,1.608],[0,1.611]],-.012,1,.91);
+  p.cyl('strawDark',.230,.184,.299,0,1.137,-.014,9);
+  p.add(new T.CylinderGeometry(.284,.302,.056,12), 'edge',0,1.300,-.012,0,0,-.015,vec(1,1,.92));
+  p.box('iron',.414,.081,.105,0,1.241,.214,-.025);
+  shaped(p,'steel',[[-.212,1.218],[-.087,1.207],[-.065,1.158],[.056,1.167],[.092,1.211],[.218,1.229],[.175,1.077],[.055,1.047],[-.064,1.046],[-.155,1.075]],.187,.056,.015);
+  for (let i=0;i<3;i++)p.box('iron',.024,.063,.012,-.058+i*.053,1.115,.259,(1-i)*.12);
+  for (const x of [-.174,.172])bRivet(x,1.292,.249,.024);
+  p.box('edge',.045,.169,.058,0,1.386,.218,-.055);
+  dartboard(p,0,.604,.358,.248,{armored:true});
 }
 
 function makeDummy(where,index,mats,face) {
   const obj = new T.Group();
   obj.name = index === 1 ? 'Armored Training Dummy' : index === 2 ? 'Rope-Lashed Training Dummy' : 'Straw Training Dummy';
   obj.position.copy(where);obj.rotation.y=face+(index===1?-.075:.08);
-  const armored=index===1, b=forms(obj,mats);
-  // Bog sleepers form a four-point brace. Tie-down nails catch the light.
-  b.box('char',.94,.10,.76,0,.056,0);
-  b.box('wood',1.02,.16,.26,0,.146,0,.012);
-  b.box('timber',.23,.15,.88,0,.146,0,.008,.03);
-  b.cyl('timber',.104,.145,1.24,0,.69,0,8);
-  b.cyl('iron',.148,.146,.09,0,.28,0,8);
-  b.cyl('iron',.127,.126,.085,0,.99,0,8);
-  for (const [x,z] of [[-.37,0],[.40,0],[0,-.33],[0,.33]]) b.cyl('rivet',.027,.035,.023,x,.229,z,7);
-  for(const x of [-.42,.42])b.link('wood',vec(x,.27,0),vec(0,.76,0),.057);
-  for(let i=0;i<3;i++) b.loop('rope',0,1.17+i*.032,0,.116,.021);
+  const armored=index===1, palette=dummyMaterials(mats), b=forms(obj,palette);
+  baseJoinery(b);
   const targetPivot=new T.Group();targetPivot.name='Spring-loaded assembly';targetPivot.position.y=1.02;obj.add(targetPivot);
-  const p=forms(targetPivot,mats);
-  // Body and arms are one rocking assembly so the feet stay planted when struck.
-  p.cyl('wood',.071,.10,1.64,0,.73,0,8);
-  p.cyl(armored?'char':'strawDark',.34,.29,.60,0,.57,0,9);
-  p.cyl(armored?'cloth':'straw',.36,.32,.35,0,.61,.005,9);
-  p.cyl('char',.351,.339,.074,0,.34,0,9);
-  for(let n=0;n<3;n++){p.loop('rope',0,.76+n*.035,0,.355,.014);p.loop('rope',0,.38+n*.032,0,.33,.015);}
-  for(const s of [-1,1]){
-    p.link('timber',vec(s*.08,.78,.00),vec(s*.69,.68,-.055),.079,8);
-    p.link('wood',vec(s*.58,.70,-.045),vec(s*.72,.49,.01),.058,7);
-    for(let i=0;i<3;i++) p.loop('rope',s*(.42+i*.04),.72,-.035,.084,.017,0,Math.PI/2);
-    p.cyl('endgrain',.078,.080,.022,s*.699,.68,-.055,7,0,Math.PI/2);
-  }
-  p.cyl('endgrain',.09,.108,.22,0,.96,0,8);
-  if(armored){
-    // Riveted salvaged breast and brow plates, painted with an ochre target.
-    const jacket=new T.Shape();
-    jacket.moveTo(-.34,.83);jacket.lineTo(-.24,.92);jacket.lineTo(.24,.92);jacket.lineTo(.35,.81);
-    jacket.lineTo(.28,.45);jacket.lineTo(.10,.31);jacket.lineTo(-.11,.31);jacket.lineTo(-.29,.47);jacket.closePath();
-    p.add(new T.ExtrudeGeometry(jacket,{depth:.060,bevelEnabled:true,bevelThickness:.027,bevelSize:.024,bevelSegments:1,steps:1}), 'steel',0,0,.22);
-    for(const x of [-.238,.238]) for(const y of [.81,.48]) p.cyl('rivet',.025,.028,.032,x,y,.307,7,Math.PI/2);
-    p.box('iron',.56,.045,.086,0,.414,.271,-.04);
-    p.cyl('strawDark',.207,.197,.39,0,1.193,.011,10);
-    p.cyl('steel',.23,.247,.24,0,1.335,.019,10);
-    p.cyl('iron',.248,.258,.052,0,1.216,.024,10);
-    p.add(new T.SphereGeometry(.225,10,6,0,2*Math.PI,0,Math.PI*.50),'steel',0,1.407,.020,0,0,0,vec(1,.50,1));
-    p.box('iron',.366,.034,.102,0,1.252,.225);
-    for(const x of [-.105,.105]) p.cyl('rivet',.023,.025,.025,x,1.329,.248,6,Math.PI/2);
-    p.box('rivet',.034,.168,.073,0,1.376,.23,.04);
-    dartboard(p,0,.628,.3,.246,{armored:true});
-  } else {
-    // A sewn hood filled with reeds and guarded by a salvage plank bullseye.
-    p.add(new T.SphereGeometry(.261,11,8),'straw',0,1.205,.02,0,0,-.085,vec(.88,1.12,.79));
-    p.cyl('strawDark',.15,.176,.085,0,.966,.016,9);
-    for(let n=0;n<3;n++)p.loop('rope',0,.96+n*.023,.015,.158,.013);
-    for(const x of [-.079,.082]){
-      p.link('stitch',vec(x-.028,1.230,.204),vec(x+.027,1.281,.205),.014);
-      p.link('stitch',vec(x-.029,1.275,.205),vec(x+.027,1.230,.205),.013);
-    }
-    for(let i=0;i<5;i++){
-      const x=-.071+i*.034;
-      p.link('stitch',vec(x,1.144-Math.cos(i)*.005,.206),vec(x+.012,1.166-Math.cos(i)*.006,.207),.007,4);
-    }
-    for(let i=0;i<9;i++){
-      const theta=i/9*Math.PI*2;
-      const x=Math.cos(theta)*.307,z=Math.sin(theta)*.287;
-      p.link(i%3?'straw':'strawDark',vec(x,.45,z),vec(x*.97,.28,z*1.2),.014,4);
-    }
-    dartboard(p,0,.592,.3,.286);
-  }
+  const p=forms(targetPivot,palette);
+  // A visible spring sits on the joint; only the upper assembly rocks on impact.
+  p.cyl('wood',.075,.098,1.142,0,.529,0,8);
+  for(let i=0;i<3;i++)p.loop('iron',0,.072+i*.039,0,.127,.015);
+  p.cyl('edge',.140,.140,.038,0,.206,0,8);
+  if(armored)plateTarget(p);else strawTarget(p);
   p.end();b.end();
 
   const targetMark=new T.Mesh(new T.RingGeometry(.54,.58,26),
@@ -164,7 +312,7 @@ function makeDummy(where,index,mats,face) {
   targetMark.name='Training contact ring';targetMark.rotation.x=-Math.PI/2;targetMark.position.y=.035;targetMark.visible=false;obj.add(targetMark);
   const flashHalo=new T.Mesh(new T.RingGeometry(.20,.34,18),
     new T.MeshBasicMaterial({color:0xffcc79,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));
-  flashHalo.name='Localized target impact';flashHalo.position.set(0,.61,.51);flashHalo.visible=false;targetPivot.add(flashHalo);
+  flashHalo.name='Localized target impact';flashHalo.position.set(armored?0:-.026,.61,.525);flashHalo.visible=false;targetPivot.add(flashHalo);
   // Decorative planes are never aim targets, even during their visible phase.
   targetMark.raycast=flashHalo.raycast=()=>{};
   obj.userData.arm=targetPivot;obj.userData.ring=targetMark;
@@ -191,7 +339,7 @@ function boardLettering(yard, ground, x, y, z) {
   lettering.position.set(x,ground(x,z)+y,z+.109);lettering.name='Practice-yard sign lettering';yard.add(lettering);
 }
 
-export function buildAjolTrainingYard(positions,{groundY,face=0}={}) {
+export function buildAjolTrainingYard(positions,{groundY,face=0,origin=null}={}) {
   if(!Array.isArray(positions)||!positions.length)throw Error('Provide a ground position for each practice target.');
   // Nearest-walkable search can return the same tile for both preferred points.
   const distinct=[];
@@ -199,15 +347,20 @@ export function buildAjolTrainingYard(positions,{groundY,face=0}={}) {
     const p=src.clone();
     if(!distinct.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<1.2))distinct.push(p);
   }
-  const sorted=distinct.slice(0,3).sort((a,b)=>a.x-b.x);
-  const yard=new T.Group();yard.name='A’jol practice yard';yard.position.copy(sorted[0]).lerp(sorted[sorted.length-1],.5);
+  const c=Math.cos(face),sn=Math.sin(face);
+  const localX=p=>p.x*c-p.z*sn;
+  const sorted=distinct.slice(0,3).sort((a,b)=>localX(a)-localX(b));
+  const yard=new T.Group();yard.name='A’jol practice yard';
+  yard.position.copy(origin||sorted[0].clone().lerp(sorted.at(-1),.5));yard.rotation.y=face;
+  const toLocal=p=>{const x=p.x-yard.position.x,z=p.z-yard.position.z;return [x*c-z*sn,x*sn+z*c];};
   const mats=materials();
   const dummies=sorted.map((v,i)=>makeDummy(v,i,mats,face));
-  const localGround=(x,z)=>groundY ? groundY({x:yard.position.x+x,z:yard.position.z+z})-yard.position.y : 0;
-  const range=Math.min(4.7,Math.max(3.15,1.95+(sorted.at(-1).x-sorted[0].x)/2));
-  // Physics is deliberately local to objects with a substantial footprint.
-  // Stepping stones and the open southern approach remain freely walkable.
-  yard.userData.hubSolids=dummies.map(d=>({x:d.home.x-yard.position.x,z:d.home.z-yard.position.z,r:.41}));
+  const localGround=(x,z)=>groundY ? groundY({x:yard.position.x+x*c+z*sn,z:yard.position.z-x*sn+z*c})-yard.position.y : 0;
+  const range=Math.min(4.7,Math.max(3.15,1.95+(localX(sorted.at(-1))-localX(sorted[0]))/2));
+  // Footings are local to the oriented yard; the entrance stays open.
+  yard.userData.hubSolids=dummies.map(d=>{const [x,z]=toLocal(d.home);return {x,z,r:.51};});
+  yard.userData.approach=yard.position.clone().add(vec(2.9*sn,0,2.9*c));
+  yard.userData.lookAt=yard.position.clone().add(vec(.85*sn,1.2,.85*c));
   const solid=(x,z,r)=>yard.userData.hubSolids.push({x,z,r});
   const b=forms(yard,mats,{casts:false});
   const g=(x,z)=>localGround(x,z);
@@ -225,31 +378,52 @@ export function buildAjolTrainingYard(positions,{groundY,face=0}={}) {
     geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geo.setIndex(ix);geo.computeVertexNormals();b.add(geo,key);
   };
-  // Sample the underlying hillside in subdivisions so the surface doesn't bridge dunes.
-  const w=2*(range+.23),d=4.3,zMid=.23,profile=new T.PlaneGeometry(w,d,10,8);
-  profile.rotateX(-Math.PI/2);
-  const xyz=profile.attributes.position,index=profile.index.array,colors=new Float32Array(xyz.count*3);
-  const earth=new T.Color();
-  for(let i=0;i<xyz.count;i++){
-    const x=xyz.getX(i),z=xyz.getZ(i)+zMid;
-    xyz.setY(i,g(x,z)+.039);xyz.setZ(i,z);
-    earth.setHex((i%13<5)?0x7d674b:(i%17<6)?0x8d7451:0x746049);
-    colors.set([earth.r,earth.g,earth.b],i*3);
+  // An irregular, feathered mud apron sits on the ground instead of looking
+  // like a raised platform. Packed hoof/chip marks only sit along the dry lane.
+  const segments=32,rings=9,v=[0,g(0,.34)+.037,.34],col=[],alpha=[.94],ind=[];
+  const earth=new T.Color();earth.setHex(0x776448);col.push(earth.r,earth.g,earth.b);
+  for(let ring=1;ring<=rings;ring++)for(let i=0;i<segments;i++){
+    const a=i/segments*Math.PI*2,r=ring/rings;
+    const contour=1+Math.sin(a*3+.6)*.09+Math.cos(a*7)*.035;
+    const x=Math.cos(a)*(range+.14)*r*contour,z=.34+Math.sin(a)*2.4*r*contour;
+    v.push(x,g(x,z)+.035,z);
+    earth.setHex(i%9<3?0x7a6650:i%7<2?0x6f5e49:0x7d6a50).multiplyScalar(.91+rnd()*.16);
+    col.push(earth.r,earth.g,earth.b);
+    alpha.push(r>.76?(1-r)/.24:.9);
+    const j=1+(ring-1)*segments+i,k=1+(ring-1)*segments+(i+1)%segments;
+    if(ring===1)ind.push(0,k,j); else ind.push(j-segments,k,j,j-segments,k-segments,k);
   }
-  const inside=(id)=>Math.pow(Math.abs(xyz.getX(id))/(w*.5),2.7)+Math.pow(Math.abs(xyz.getZ(id)-zMid)/(d*.5),2.2)<=1.13;
-  const keep=[];
-  for(let i=0;i<index.length;i+=3) if(inside(index[i])&&inside(index[i+1])&&inside(index[i+2]))keep.push(index[i],index[i+1],index[i+2]);
-  profile.setIndex(keep);profile.setAttribute('color',new T.BufferAttribute(colors,3));profile.computeVertexNormals();
-  const apron=new T.Mesh(profile,new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1}));apron.name='Worn sparring ground';apron.receiveShadow=true;yard.add(apron);
-  for(let i=0;i<22;i++){
-    const x=(rnd()-.5)*(range*1.5),z=.2+(rnd()-.5)*3.25;
-    groundPatch(x,z,.09+rnd()*.28,.065+rnd()*.13,.054,i%2?'dirtWarm':'darkMud',6);
+  const profile=new T.BufferGeometry();profile.setIndex(ind);
+  profile.setAttribute('position',new T.Float32BufferAttribute(v,3));
+  profile.setAttribute('color',new T.Float32BufferAttribute(col.flatMap((n,i)=>i%3===2?[n,alpha[(i-2)/3]]:[n]),4));
+  profile.computeVertexNormals();
+  const apron=new T.Mesh(profile,new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,transparent:true,depthWrite:false,roughness:1}));
+  apron.name='Feathered sparring ground';apron.receiveShadow=true;apron.renderOrder=-1;yard.add(apron);
+  for(let i=0;i<32;i++){
+    const x=(rnd()-.5)*(range*1.46),z=.16+(rnd()-.5)*2.74;
+    if(i<20)groundPatch(x,z,.075+rnd()*.20,.05+rnd()*.12,.050,i%3?'dirtWarm':'darkMud',7);
+    else b.stone(i%3?'paving':'darkMud',.046+rnd()*.045,x,g(x,z)+.049,z,1.25,.27,1);
   }
-  // Uneven stepping stones fan towards the open southern approach, keeping
-  // every obstacle out of the central lane between the player and target.
+  // Each sleeper gets a ground-hugging contact shadow, reinforced with flat
+  // stones that seat the cross-brace into mud on both sides of the slope.
+  const contact=new T.MeshBasicMaterial({color:0x211916,vertexColors:true,transparent:true,depthWrite:false});
+  for(const d of dummies){
+    const [x,z]=toLocal(d.home),pos=[x,g(x,z)+.069,z],rgba=[1,1,1,.73],ix=[];
+    for(let j=0;j<16;j++){
+      const a=j/16*Math.PI*2,px=x+Math.cos(a)*.69,pz=z+Math.sin(a)*.58;
+      pos.push(px,g(px,pz)+.065,pz);rgba.push(1,1,1,0);ix.push(0,(j+1)%16+1,j+1);
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgba,4));geo.setIndex(ix);
+    const shadow=new T.Mesh(geo,contact);shadow.name='Sleeper contact';shadow.renderOrder=1;yard.add(shadow);
+    for(const [dx,dz,r] of [[-.36,-.24,.21],[.41,-.16,.22],[-.30,.26,.19],[.34,.27,.21]])
+      b.stone('paving',r,x+dx,g(x+dx,z+dz)+.023,z+dz,1.2,.35,.89);
+  }
+  // Stagger the path stones into the bare approach; low enough to walk over.
   for(let i=0;i<8;i++){
-    const x=-.87+i%3*.48+Math.sin(i*7.1)*.14,z=1.48+(i/3|0)*.39;
-    b.stone('paving',.25,x,g(x,z)+.01,z,1.20,.19,1.06);
+    const x=-.42+(i%2)*.71+Math.sin(i*7.1)*.19,z=1.48+(i/2|0)*.46;
+    b.stone('paving',.22+i%3*.04,x,g(x,z)+.035,z,1.20,.16,1.06);
   }
   for(const s of [-1,1]) {
     const x=s*range;
@@ -312,6 +486,7 @@ export function buildAjolTrainingYard(positions,{groundY,face=0}={}) {
   b.box('endgrain',1.63,.055,.207,sx,sy+1.425,sz,.018);
   for (let i=0;i<2;i++) for (const x of [-.733,.738]) b.cyl('rivet',.033,.033,.023,sx+x,sy+1.08+i*.22,sz+.106,7,Math.PI/2);
   b.end();
+  const laneLight=new T.PointLight(0xffc682,6.0,5.1,2);laneLight.name='Warm light over the practice lane';laneLight.position.set(.16,1.75,1.6);yard.add(laneLight);
   boardLettering(yard,g,sx,1.24,sz);
   return {group:yard,dummies};
 }
