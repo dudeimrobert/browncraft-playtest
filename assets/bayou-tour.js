@@ -3,7 +3,7 @@ import {ITEM_BY_ID} from './items.js';
 import {bayouSnapshot,bayouTrade,BAYOU_TOUR_STALLS} from './bayou-market-adapter.js';
 import {createBayouMarketUI} from './bayou-market-ui.js';
 import {GULLET_CENTER,STILLWATER_PIER} from './bayou-boardwalk.js';
-import './world3d.js?v=2.12.1';
+import './world3d.js?v=2.12.2';
 const $=id=>document.getElementById(id);
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 const vec=(x,y,z)=>new Vector3(x,y,z);
@@ -64,12 +64,15 @@ world.addEventListener('worldstate',({detail:s})=>{
  if(!ready)return;
  set($('bayou-log'),s.log||'Follow the lanterns aboard the Gullet.');
  const it=s.interact,btn=$('bayou-interact'), id=it?.id?.startsWith('bayou-')?it.id.slice(6):null;
- btn.hidden=!marketIds.has(id)&&it?.id!=='portal';
+ // The opening shot is for boarding. Once the player moves or inspects
+ // the actual Pootal, the ordinary return prompt takes over.
+ const boarding=selected==='entry'&&world.bayouTourOverlook;
+ btn.hidden=!marketIds.has(id)&&(it?.id!=='portal'||boarding);
  if(!btn.hidden)set(btn,it.id==='portal'?'Inspect the return Pootal':id==='exchange'?'Read Dock Register':`Browse ${titles.get(id)}`);
  const p=world.playerObj.position,g=world.gridOf(p.x,p.z);
  let spot,route;
  if(marketIds.has(id)){spot=titles.get(id);route=id==='exchange'?'Aboard · start here':'Aboard · at the counter';}
- else if(it?.id==='portal'){spot='Stillwater bank';route='Return to A’jol';}
+ else if(it?.id==='portal'&&!boarding){spot='Stillwater bank';route='Return to A’jol';}
  else if(p.x>1&&world.bayouDeckAt(g.x,g.y)){spot='The Gullet';route='Aboard · find a counter';}
  else {spot='Lantern Pier';route='From the bank · follow the pier';}
  if(selected==='overview'&&world.bayouTourOverlook){spot='The Gullet';route='From rail to rail';}
@@ -79,8 +82,9 @@ const layout=()=>stage.clientWidth<560;
 function updateProjection(){
  if(!ready)return;
  const phone=layout(),overview=selected==='overview'&&world.bayouTourOverlook;
- world.camera.zoom=closer?(phone?1.17:1.24):1;
- world.camera.fov=overview?(phone?67:55):(phone?56:50);
+ const arrival=selected==='entry'&&world.bayouTourOverlook;
+ world.camera.zoom=closer?(arrival?1.11:phone?1.17:1.24):1;
+ world.camera.fov=overview?(phone?67:55):arrival?(phone?62:56):(phone?56:50);
  world.camera.updateProjectionMatrix();
 }
 function safeSpot(p){
@@ -101,8 +105,11 @@ function go(stop,scroll=false){
    const forward=end.clone().sub(pier).setY(0).normalize();
    const bank=pier.clone().addScaledVector(forward,-.9);
    stand=safeSpot(bank)?bank:pier;
-   target=stand.clone().addScaledVector(forward,phone?4.0:5.4);
-   target.y+=1.1;offset=forward.clone().multiplyScalar(phone?-9.2:-10.4).add(vec(0,phone?6.1:7.7,0));
+   target=stand.clone().addScaledVector(forward,phone?6.3:6.9);
+   target.y+=1.37;
+   // Back up rather than tilting further down; hold the frog, lamps and
+   // boarding arch in one frame without changing WASD's forward vector.
+   offset=forward.clone().multiplyScalar(phone?-14.0:-15.6).add(vec(0,phone?7.2:8.4,0));
    face=end;
    msg='Walk down the lantern pier. The Dock Register is your first stop aboard.';
  }else if(overview){

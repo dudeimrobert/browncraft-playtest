@@ -1,5 +1,6 @@
+import {buildBayouPierArt} from './bayou-pier-art.js';
 import {buildBayouMarketScene} from './bayou-market-scene.js';
-import {GULLET_CENTER,GULLET_DECK_Y,STILLWATER_PIER,bayouDeckHeight,bayouClearStep} from './bayou-boardwalk.js';
+import {GULLET_CENTER,GULLET_DECK_Y,STILLWATER_PIER,bayouDeckHeight,bayouClearStep,bayouPierLead} from './bayou-boardwalk.js';
 import {buildAjolTentInterior} from './ajol-tent.js';
 import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
 import {buildAjolForge,tickAjolForge} from './ajol-forge.js';
@@ -902,41 +903,12 @@ class World3D extends HTMLElement {
   }
 
   buildStillwaterPier() {
-    const wood=new THREE.MeshStandardMaterial({color:0x65503a,roughness:.94});
-    const alternate=new THREE.MeshStandardMaterial({color:0x786044,roughness:.96});
-    const dark=new THREE.MeshStandardMaterial({color:0x332d23,roughness:1});
-    const bronze=new THREE.MeshStandardMaterial({color:0x998058,metalness:.2,roughness:.7});
-    const make=(name,w,h,d,at,mat=wood)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.name=name;m.position.copy(at);this.zoneGroup.add(m);return m;};
     const c=this.worldPos(...GULLET_CENTER),deckY=GULLET_DECK_Y;
     this.bayouMarket=buildBayouMarketScene(c);
     this.zoneGroup.add(this.bayouMarket.group);
     const points=STILLWATER_PIER;
     const coords=points.map(([x,y])=>this.worldPos(x,y));
-    for(let j=0;j<coords.length-1;j++){const a=coords[j],b=coords[j+1],mid=a.clone().add(b).multiplyScalar(.5);
-      const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);const ang=-Math.atan2(dz,dx);
-      const startY=a.y,endY=b.y;
-      const boards=Math.ceil(L/.35),tilt=Math.atan2(endY-startY,L);
-      for(let n=0;n<boards;n++){
-        const f=(n+.5)/boards,bx=a.x+dx*f,bz=a.z+dz*f,k=j*11+n;
-        const plank=make('stillwater-pier-plank',Math.hypot(L,endY-startY)/boards-.023,.15,3.34+Math.sin(k*19.1)*.063,
-          new THREE.Vector3(bx,startY+(endY-startY)*f-.074,bz),k%7<4?wood:alternate);
-        plank.rotation.set(0,ang,tilt,'YXZ');
-      }
-      for(const f of [.15,.85])for(const side of [-1,1]){const px=a.x+dx*f+Math.sin(ang)*side*1.4,pz=a.z+dz*f+Math.cos(ang)*side*1.4;make('pier-support-post',.22,2.0,.22,new THREE.Vector3(px,.12,pz),dark);}
-    }
-    // A visible trail of low amber lamps carries the eye from the Pootal
-    // to the first plank. Keep them outside the player lane.
-    const lampMat=new THREE.MeshBasicMaterial({color:0xf8bd68});
-    const rail=coords.at(-1).clone().sub(coords[0]).setY(0).normalize();
-    const side=new THREE.Vector3(-rail.z,0,rail.x);
-    for(const i of [0,2,4]){
-      const ground=coords[i].clone().addScaledVector(side,1.48);
-      make('stillwater-wayfinder-post',.135,1.04,.135,ground.clone().add(new THREE.Vector3(0,.50,0)),dark);
-      make('stillwater-wayfinder-lantern',.24,.29,.24,ground.clone().add(new THREE.Vector3(0,1.13,0)),lampMat);
-      make('stillwater-wayfinder-roof',.32,.08,.32,ground.clone().add(new THREE.Vector3(0,1.30,0)),bronze);
-    }
-    // Last walking surface slightly overlaps the pontoon deck so there is no gap.
-    make('gullet-boarding-connection',3.2,.14,3.0,new THREE.Vector3(coords.at(-1).x,deckY-.04,coords.at(-1).z),alternate);
+    this.zoneGroup.add(buildBayouPierArt(coords,deckY));
     this.bayouDockMetadata={from:points[0],to:points.at(-1),deckHeight:deckY,editable:true};
   }
 
@@ -2978,12 +2950,18 @@ class World3D extends HTMLElement {
   }
 
   updateCamera(dt) {
+    const p = this.playerObj.position;
+    let pierLead=0;
+    if(this.hubTour&&this.zone?.id==='stillwater'){
+      const g=this.gridOf(p.x,p.z);
+      pierLead=bayouPierLead(g.x,g.y);
+    }
     if(this.hubTour&&this.bayouTourOverlook){
       if(this.inputDir().lengthSq()<.01)return;
       this.bayouTourOverlook=false;
-      this.camera.fov=50;this.camera.updateProjectionMatrix();this.controls.maxDistance=24;
+      if(pierLead===0){this.camera.fov=50;this.camera.updateProjectionMatrix();}
+      this.controls.maxDistance=24;
     }
-    const p = this.playerObj.position;
     const k = 1 - Math.pow(0.0015, dt);
     if (this.state.mode === 'fight' && this.lockOn && this.lockOn.hp > 0) {
       const foe = this.lockOn.obj.position;
@@ -2994,7 +2972,13 @@ class World3D extends HTMLElement {
       this.camera.position.lerp(want, k * 0.75);
       this.controls.target.lerp(mid, k);
     } else {
-      this.controls.target.lerp(p.clone().add(new THREE.Vector3(0, 1.3, 0)), k);
+      const focus=p.clone().add(new THREE.Vector3(0, 1.3, 0));
+      if(pierLead>0){
+        const [x,z]=STILLWATER_PIER[0],[endX,endZ]=STILLWATER_PIER.at(-1);
+        const lead=5.75*pierLead/Math.hypot(endX-x,endZ-z);
+        focus.x+=(endX-x)*lead;focus.z+=(endZ-z)*lead;focus.y+=.34*pierLead;
+      }
+      this.controls.target.lerp(focus, k);
     }
     if ((this.cameraKick || 0) > 0) {
       this.cameraKick = Math.max(0, this.cameraKick - dt * 2.8);

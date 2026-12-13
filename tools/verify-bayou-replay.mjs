@@ -78,6 +78,12 @@ try{
  assert.equal(w.zone.id,'stillwater');
  assert.equal(w.paused,false);
  assert.equal(w.bayouMarket.group.parent,w.zoneGroup);
+ const art=w.zoneGroup.getObjectByName('Stillwater · lantern approach');
+ assert.ok(art&&art.children.length===6,'Pier art is batched into six material draws');
+ const pierFaces=art.children.reduce((sum,o)=>sum+o.geometry.index.count/3,0);
+ assert.ok(pierFaces>0&&pierFaces<3000,`Over-budget pier art: ${pierFaces}`);
+ const box=new THREE.Box3().setFromObject(art);
+ assert.ok(Number.isFinite(box.min.y)&&box.max.y>2,'Pier includes elevated lanterns');
  const bank=w.playerObj.position.clone();
  const pierStart=w.worldPos(...STILLWATER_PIER[0]),deck=w.worldPos(...GULLET_CENTER);
  assert.ok(bank.distanceTo(pierStart)<13&&deck.distanceTo(pierStart)>15);

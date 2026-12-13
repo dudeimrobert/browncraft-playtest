@@ -33,7 +33,17 @@ function swatch(color,type) {
   if(type==='wood'||type==='deck')k=.92+drift*.054+scratch*.027+r()*.08-rift-knot*.077;
   else if(type==='hull')k=.84+drift*.050+scratch*.023+r()*.12-knot*.046+.055*Math.sin(y*.22);
   else if(type==='metal')k=.88+.105*r()+.09*Math.sin(x*.09+y*.23)+(y%14===0?.12:0);
-  else if(type==='cloth')k=.9+r()*.105-(x%4===1||y%4===1?.045:0);
+  else if(type==='cloth'||type==='awning'){
+   k=.90+r()*.095-(x%3===1||y%3===1?.048:0);
+   if(type==='awning'){
+     // Selvedge, broken stitch, and faded rain trails on UV-aligned fabric.
+     const edge=Math.min(x,n-1-x),front=n-1-y;
+     const seam=(edge===2&&y%6<4)||(front===3&&x%6<4);
+     const runoff=Math.pow(Math.max(0,Math.sin(x*.373+.21*Math.sin(y*.13))),6);
+     k+=.067*Math.sin(x*.159+y*.074)-.115*runoff*Math.sqrt(y/(n-1));
+     k+=seam?.128:edge<2||front<2?-.14:0;
+   }
+ }
   else k=.89+r()*.17;
   const i=(y*n+x)*4;
   d[i]=Math.min(255,c.r*255*k);d[i+1]=Math.min(255,c.g*255*k);d[i+2]=Math.min(255,c.b*255*k);d[i+3]=255;
@@ -81,6 +91,19 @@ function cloth(p,m,w,z0,z1,y0,y1,x=0,slump=.13){
  }
  mesh(p,geo(v,ix,u),m);
 }
+function apron(p,m,w,base,z,x=0,span=12){
+ // Folded, scalloped edge forms real silhouettes, with no collision.
+ const points=[],uv=[],ix=[];
+ for(let i=0;i<=span;i++){
+  const u=i/span,sag=Math.abs(Math.sin(u*Math.PI*4));
+  const offset=Math.sin(u*Math.PI*8);
+  points.push([x+w*(u-.5),base,z],[x+w*(u-.5),base-.085-.090*sag,z+.026+offset*.029]);
+  uv.push([u,.76],[u,.985]);
+  if(i<span){const a=i*2;ix.push(a,a+1,a+2,a+2,a+1,a+3);}
+ }
+ mesh(p,geo(points,ix,uv),m);
+}
+
 function typeSign(p,text,sub,ink,w,h,x,y,z){
  const g=group(p,text,x,y,z);
  const c=typeof document==='object'?document.createElement('canvas'):null;
@@ -366,7 +389,7 @@ function makeStall(p,labels,m,layout,rects){
   const y=counter(g,m,3.72,{front:true});
   back(3.50,2.58,-1.57,m.exchange);
   posts(g,m,3.83,2.77,-1.68,.72);
-  cloth(g,m.exchange,3.95,-1.75,.79,3.25,2.82);
+  cloth(g,m.exchange,3.95,-1.75,.79,3.25,2.82);apron(g,m.exchange,3.95,2.817,.792);
   label(g,m,q,layout,'#f3dfae',null,3.39,.69,0,2.68,.854);
   olive(g,m,.79,0,-.87,1.03,m.green,m.exchange,'cap');
   const book=group(g,'Open dock manifest',-.73,y+.035,.20);book.rotation.y=-.14;
@@ -384,7 +407,7 @@ function makeStall(p,labels,m,layout,rects){
  }else if(id==='supplies'){
   const y=counter(g,m,3.65,{front:true});
   posts(g,m,3.95,2.92,-1.62,.72);
-  for(let i=0;i<8;i++)cloth(g,i%2?m.creamCloth:m.galley,.515,-1.68,.79,3.40,2.98,(i-3.5)*.515,.117);
+  for(let i=0;i<8;i++){const mtl=i%2?m.creamCloth:m.galley,x=(i-3.5)*.515;cloth(g,mtl,.515,-1.68,.79,3.40,2.98,x,.117);apron(g,mtl,.515,2.976,.792,x,4);}
   label(g,m,q,layout,'#f7d28b',null,2.77,.69,0,2.85,.86);
   olive(g,m,.58,0,-.90,1.06,m.belly,m.galley,'wrap');
   for(const [a,b] of [[-.92,-.16],[-.27,.29],[1.32,.17]])basket(g,m,a,y,b,.86);
@@ -424,7 +447,7 @@ function makeStall(p,labels,m,layout,rects){
  }else if(id==='charms'){
   const y=counter(g,m,3.65,{front:true});
   back(3.64,2.58,-1.62,m.apoth);posts(g,m,3.83,3.0,-1.71,.73);
-  cloth(g,m.apoth,3.97,-1.81,.81,3.50,3.02);
+  cloth(g,m.apoth,3.97,-1.81,.81,3.50,3.02);apron(g,m.apoth,3.97,3.016,.812);
   // Dye bands frame three scalloped curtain spans.
   for(let j=0;j<12;j++)pennant(g,j%3?m.apoth:m.gold,-1.71+j*.31,3.0,.81,.23+(j%3)*.066);
   label(g,m,q,layout,'#d1efd0',null,3.01,.62,0,2.70,.93);
@@ -443,7 +466,7 @@ function makeStall(p,labels,m,layout,rects){
   // Tucked behind a battered partition instead of treating illicit lots as a public auction.
   const y=counter(g,m,3.52,{front:true});
   back(3.67,2.83,-1.62,m.slate);
-  posts(g,m,3.78,2.81,-1.71,.67);cloth(g,m.silt,3.99,-1.70,.74,3.30,2.90);
+  posts(g,m,3.78,2.81,-1.71,.67);cloth(g,m.silt,3.99,-1.70,.74,3.30,2.90);apron(g,m.silt,3.99,2.896,.742);
   for(const s of [-1,1]){
    cloth(g,m.silt,.83,-.86,.67,2.88,2.73,s*1.39,.07);
    // Panels drape onto the short side; the counter stays openly approachable.
@@ -646,11 +669,11 @@ export function buildBayouMarketScene(origin=V()){
   metal:M(0x536064,{roughness:.64,metalness:.18}),iron:M(0x363f40,{roughness:.64,metalness:.21}),brass:M(0xc39756,{metalness:.18,roughness:.67}),
   rope:M(0xa78459),paper:M(0xecce95),cream:M(0xd2b488),pigment:M(0x69433a),ink:M(0x39313b),
   glow:M(0xf0bb62,{emissive:0xffa23c,emissiveIntensity:1.35}),
-  exchange:M(0xffffff,{map:swatch(0x42656a,'cloth'),side:T.DoubleSide}),
-  galley:M(0xffffff,{map:swatch(0xa65d3e,'cloth'),side:T.DoubleSide}),
-  creamCloth:M(0xffffff,{map:swatch(0xd5b279,'cloth'),side:T.DoubleSide}),
-  apoth:M(0xffffff,{map:swatch(0x647958,'cloth'),side:T.DoubleSide}),
-  silt:M(0xffffff,{map:swatch(0x5c455d,'cloth'),side:T.DoubleSide}),siltShade:M(0x544455),
+  exchange:M(0xffffff,{map:swatch(0x42656a,'awning'),side:T.DoubleSide}),
+  galley:M(0xffffff,{map:swatch(0xa65d3e,'awning'),side:T.DoubleSide}),
+  creamCloth:M(0xffffff,{map:swatch(0xd5b279,'awning'),side:T.DoubleSide}),
+  apoth:M(0xffffff,{map:swatch(0x647958,'awning'),side:T.DoubleSide}),
+  silt:M(0xffffff,{map:swatch(0x5c455d,'awning'),side:T.DoubleSide}),siltShade:M(0x544455),
   wax:M(0x7a8d74),roof:M(0xffffff,{map:swatch(0x755947,'wood')}),backRoof:M(0x574d3b,{side:T.DoubleSide}),runner:M(0xffffff,{map:swatch(0x68584d,'cloth')}),slate:M(0x414044),
   salvage:M(0x5a656b),salvageFace:M(0x7d7661),vial:M(0x826c9b,{emissive:0x342340,emissiveIntensity:.24,roughness:.41}),
   jade:M(0x508d74,{roughness:.53}),clay:M(0xb46b53),fruitRed:M(0xab5842),fruit:M(0xb19051),
@@ -662,10 +685,22 @@ export function buildBayouMarketScene(origin=V()){
  for(const l of BAYOU_STALL_LAYOUT)makeStall(stage,letters,palette,l,colliders);
  skiff(stage,palette,4.32,7.39);landing(stage,palette);
  for(const [x,z] of [[-7.72,1.04],[-3.38,.32],[2.35,.6],[7.42,.58],[11.74,.90]])marketRug(stage,palette,x,z,3.43,.96);
- const pennants=group(stage,'Exchange string markers');
- const iv=[V(-8.88,3.53,-.80),V(-3.45,3.30,-.90),V(2.32,3.57,-.96),V(7.5,3.29,-.95),V(11.89,3.61,-.85)];
- arc(pennants,palette.rope,iv,.026,29);
- const sat=new T.CatmullRomCurve3(iv);for(let i=1;i<20;i++){const q=sat.getPoint(i/20);pennant(pennants,[palette.exchange,palette.galley,palette.creamCloth,palette.apoth][i%4],q.x,q.y,q.z,.27+i%4*.07);}
+ const pennants=group(stage,'Pennants secured to aft eave');
+ // Fixed bronze tabs on the real fascia. The line stays at the cabin,
+ // not between the browsing camera and the painted stall names.
+ const iv=[V(-4.16,3.22,-3.71),V(-1.49,2.94,-3.69),V(1.44,3.18,-3.71),V(4.17,2.96,-3.69),V(6.94,3.22,-3.71)];
+ for(const i of [0,2,4]){
+  const {x,y,z}=iv[i];
+  box(pennants,palette.metal,.12,.19,.21,x,y+.095,z-.081);
+  box(pennants,palette.brass,.09,.073,.099,x,y+.011,z-.021);
+ }
+ arc(pennants,palette.rope,iv,.022,20);
+ const sat=new T.CatmullRomCurve3(iv);
+ for(let i=1;i<14;i++){
+  if(i===7)continue;
+  const q=sat.getPoint(i/14);
+  pennant(pennants,[palette.exchange,palette.galley,palette.creamCloth,palette.apoth][i%4],q.x,q.y,q.z,.15+i%3*.060);
+ }
  batch(stage);
  bayouWaterGlints(root);bayouLightPools(root);const drift=bayouFireflies(root);
  const lightgroup=group(root,'Market lantern glow');

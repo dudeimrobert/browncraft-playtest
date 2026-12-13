@@ -1,3 +1,4 @@
+import {bayouPierLead} from '../assets/bayou-boardwalk.js';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {buildBayouMarketScene} from '../assets/bayou-market-scene.js';
@@ -63,3 +64,16 @@ w.addInteract('bayou-ledger',booth.name,'Browse',booth.obj,booth.radius,()=>call
 w.interactAt();assert.equal(calls.at(-1),'browsed');
 w.playerObj.position.set(0,0,0);w.interactAt();assert.equal(w.state.interact,null);
 console.log('PASS: actual world travel guard enters Stillwater and returns to A’jol; only nearby counter opens.');
+
+const leadStart=bayouPierLead(11.2,22.5),leadMiddle=bayouPierLead(14.6,19.75);
+assert.equal(leadStart,1);assert.equal(leadMiddle,1);
+assert.ok(bayouPierLead(18,17)<.7);
+assert.equal(bayouPierLead(24,15),0);
+assert.equal(bayouPierLead(11.2,19),0);
+let previous=1;
+for(let i=51;i<=120;i++){
+ const f=i/100,v=bayouPierLead(11.2+6.8*f,22.5-5.5*f);
+ assert.ok(v<=previous+1e-9&&previous-v<.055);
+ previous=v;
+}
+console.log('PASS: pier camera lead holds and tapers continuously without affecting land or deck.');

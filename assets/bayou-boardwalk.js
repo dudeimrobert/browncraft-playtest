@@ -25,3 +25,13 @@ export function bayouClearStep(market,p,x,z,r=.24){
   }
   return true;
 }
+
+// A camera-only lead down the boarding route. Stay present at the first
+// board and taper to ordinary player follow across the landing.
+export function bayouPierLead(x,z) {
+  const f=project(x,z);
+  const lateral=Math.hypot(x-sx-f*dx,z-sz-f*dz);
+  const clamp=n=>Math.min(1,Math.max(0,n));
+  const smooth=n=>(n=clamp(n),n*n*(3-2*n));
+  return smooth((f+.185)/.115)*smooth((1.17-f)/.32)*smooth((1.42-lateral)/.67);
+}
