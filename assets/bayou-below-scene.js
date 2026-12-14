@@ -2,7 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),up=V(0,1,0);
-const BRINDLE_ART=new URL('./gullet/brindle-innkeeper.webp?v=2.12.8',import.meta.url).href;
+const BRINDLE_ART=new URL('./gullet/brindle-innkeeper.webp?v=crayon1',import.meta.url).href;
 const seed=n=>()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
 const M=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.9,...extra});
 function G(p,name,x=0,y=0,z=0){
@@ -344,9 +344,9 @@ function innkeeper(p,m,block){
     const back=new T.MeshBasicMaterial({opacity:0,alphaTest:.36,side:T.BackSide,color:0x827050,toneMapped:false});
     const art=new T.TextureLoader().load(BRINDLE_ART,()=>{print.opacity=back.opacity=1;});
     art.colorSpace=T.SRGBColorSpace;art.anisotropy=2;print.map=back.map=art;
-    mesh(prop,new T.PlaneGeometry(1.60,1.94),print,0,.996,.064);
+    mesh(prop,new T.PlaneGeometry(1.94*4/3,1.94),print,0,.996,.064);
     // A dark rear card plane sits behind the inked face.
-    mesh(prop,new T.PlaneGeometry(1.60,1.94),back,0,.996,.014);
+    mesh(prop,new T.PlaneGeometry(1.94*4/3,1.94),back,0,.996,.014);
   }
   block('innkeeper register',x,z,1.58,.74);
   block('innkeeper card stand',x-.10,z-.59,.81,.42);

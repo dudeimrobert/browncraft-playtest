@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Anvil remains at the world-space landmark. Workshop dressing is one movable assembly.
 // Positive local Z is the open apron; the roof shades only the working bench and hearth.
-const CUTOUT_URL = new URL('./ajol/blacksmith-cutout.webp?v=2.12.8', import.meta.url).href;
+const CUTOUT_URL = new URL('./ajol/blacksmith-cutout.webp?v=crayon1', import.meta.url).href;
 const IRON_SHAPE = [
   [-.69,.05],[-.20,.045],[-.13,.22],[-.20,.33],[-.77,.42],
   [-1.08,.61],[-1.05,.67],[-.43,.62],[.66,.62],[.65,.40],
@@ -250,7 +250,7 @@ export function buildAjolForge(origin, {groundAt} = {}) {
   // Old trader treatment: front-facing printed board with a cut-out silhouette and shallow backing.
   const bx0=2.32,bz0=-.84,by0=sample(bx0,bz0);
   const cardboard = new G.Group();cardboard.name='A’jol smith cutout';cardboard.position.set(bx0,by0-.034,bz0);
-  const height=3.30,width=height*584/620;
+  const height=3.30,width=height*4/3;
   if(typeof document!=='undefined'){
     const tex=new G.TextureLoader().load(CUTOUT_URL);
     tex.colorSpace=G.SRGBColorSpace;tex.anisotropy=2;
