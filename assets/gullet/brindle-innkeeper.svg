@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="680" viewBox="0 0 560 680">
+ <defs>
+  <path id="die" d="M173 196Q146 163 149 120Q143 94 163 70Q189 45 233 56Q263 64 273 84Q330 68 368 83Q392 49 428 57Q463 64 471 91Q484 128 462 162Q486 191 482 221Q478 245 444 267L440 286Q480 302 505 345Q517 382 492 421Q477 454 448 473Q450 520 413 555Q416 581 444 608Q461 625 440 639Q418 649 390 636Q364 619 321 617Q291 614 281 593Q244 599 218 583Q194 611 166 629Q126 652 87 638Q59 631 73 610Q87 592 123 573L143 550Q111 512 117 474Q80 456 68 431Q56 421 63 397Q68 384 85 377L91 355Q105 328 126 311Q146 295 170 287L184 263Q160 255 151 234Q143 215 173 196Z"/>
+  <clipPath id="cut"><use href="#die" /></clipPath>
+  <pattern id="fiber" width="68" height="77" patternUnits="userSpaceOnUse">
+    <path d="M4 3l18 1m13 7 7-2m8 8 8 1M0 29l24 3m9-8 14 1m9 10 13-2M4 43l11 1m9 7 17-1m8-8 4 2m7 8 7-1M6 66l14-2m8 4 17 1m8 5 12-1" fill="none" stroke="#50372c" stroke-width="1.2"/>
+    <path d="M10 10l13 1m25-8 9 1M3 23h16m23 9h6m2-9 15 1M8 56l14 1m12 4 15-2m-6 14 8 1M5 73l13-2" fill="none" stroke="#ffe6b6" stroke-width="1.9" opacity=".65"/>
+  </pattern>
+  <linearGradient id="face" x1="30%" y1="0%" x2="61%" y2="100%"><stop stop-color="#a5ab70"/><stop offset=".39" stop-color="#818f57"/><stop offset="1" stop-color="#526042"/></linearGradient>
+  <linearGradient id="vest" x1="0%" y1="0%" x2="67%" y2="100%"><stop stop-color="#588784"/><stop offset=".55" stop-color="#376161"/><stop offset="1" stop-color="#223c40"/></linearGradient>
+  <linearGradient id="scarf" x1="25%" y1="0%" x2="60%" y2="100%"><stop stop-color="#d39054"/><stop offset="1" stop-color="#8f4b3b"/></linearGradient>
+  <linearGradient id="paper" x1="0%" y1="0%" x2="65%" y2="100%"><stop stop-color="#ffdda9"/><stop offset="1" stop-color="#c39968"/></linearGradient>
+ </defs>
+ <use href="#die" fill="url(#paper)" stroke="#714c36" stroke-width="19" stroke-linejoin="round" transform="translate(5 4)"/>
+ <use href="#die" fill="url(#paper)" stroke="#d0a478" stroke-width="11" stroke-linejoin="round"/>
+ <g clip-path="url(#cut)">
+  <g stroke="#392a26" stroke-linecap="round" stroke-linejoin="round">
+   <!-- Grounded webbed toes and salt-damp work trousers. -->
+   <path d="M139 514Q122 550 102 573Q70 596 82 614Q93 631 132 619Q141 629 186 600Q217 577 218 548L185 511Z"
+    fill="#737856" stroke-width="9"/>
+   <path d="M391 511Q408 555 407 573Q417 592 440 612Q453 632 423 630Q408 626 392 621Q377 622 366 612Q337 604 324 585L324 539Z" fill="#727854" stroke-width="9"/>
+   <path d="M149 601Q130 607 118 612m51-21-15 13m224-6 15 13m-4-23 18 15" fill="none" stroke="#3d4934" stroke-width="5"/>
+   <path d="M135 475Q111 511 143 548Q174 572 220 560Q250 585 292 569Q320 590 363 565Q409 563 424 528Q437 503 417 468Z" fill="#4e443c" stroke-width="9"/>
+   <!-- Waxed green waistcoat and worn river linen. -->
+   <path d="M207 268Q149 286 105 343L117 398L136 413Q129 478 143 523Q188 557 242 543Q285 559 322 544Q376 547 416 512L433 436Q474 441 492 388L484 345Q466 304 407 285Z" fill="url(#paper)" stroke-width="10"/>
+   <path d="M188 287Q155 302 138 324L157 413Q137 484 139 522Q182 549 236 538L258 504L279 541Q356 555 415 512L437 415Q405 371 424 301L391 279Q341 299 302 323L254 337Q219 333 188 287Z" fill="url(#vest)" stroke-width="9"/>
+   <path d="M159 402Q161 378 147 342m30 167q25 14 56 9l23-37 22 42q45 6 84-3m14-203q-35 16-62 28" fill="none" stroke="#caa878" stroke-width="3.1" stroke-dasharray="6 8"/>
+   <path d="M265 360l13 118" fill="none" stroke="#274547" stroke-width="6"/>
+   <path d="M225 364l-16 31m128-35 39-15 8 34-45 14Z" fill="#487775" stroke-width="3.5"/>
+   <circle cx="268" cy="390" r="7" fill="#c59255" stroke-width="3"/><circle cx="271" cy="420" r="7" fill="#c59255" stroke-width="3"/><circle cx="277" cy="454" r="7" fill="#c59255" stroke-width="3"/>
+   <!-- Squat, broad river frog portrait. -->
+   <path d="M178 185Q158 165 156 133Q151 95 180 73Q207 54 237 67Q257 72 274 96Q319 84 366 97Q393 62 430 69Q464 74 468 105Q470 132 455 161Q480 183 476 217Q473 252 433 266Q389 286 336 284Q281 296 221 272Q170 263 154 239Q145 222 169 203Z" fill="url(#face)" stroke-width="10"/>
+   <path d="M177 221Q191 216 213 221Q265 240 310 236Q374 226 425 216Q456 209 471 218Q469 244 428 258Q374 279 318 274Q264 286 216 265Q169 254 158 237Q154 229 177 221Z" fill="#b7b275" stroke="none"/>
+   <path d="M175 222Q191 235 212 242Q264 259 320 250Q391 241 438 220Q454 212 463 206" fill="none" stroke-width="6"/>
+   <path d="M204 224q16-7 34 2m113-13q28-9 51-9" fill="none" stroke="#707c51" stroke-width="5"/>
+   <path d="M184 155Q175 139 183 117Q191 95 218 93Q250 91 258 125Q262 150 243 166Q208 181 184 155Z" fill="#ebc67d" stroke-width="7"/>
+   <path d="M381 141Q370 121 382 101Q397 83 424 88Q449 93 448 121Q445 152 415 159Q391 159 381 141Z" fill="#ebc67d" stroke-width="7"/>
+   <path d="M191 129Q217 138 248 120m-4 9q-7 23-17 25m162-28q26 0 47-18m-4 9q-4 25-18 26" fill="none" stroke-width="5.1"/>
+   <path d="M221 130q12-5 13 5-1 12-8 16-9-1-9-10Zm191-10q12-3 12 5-2 12-11 14-7-3-7-10Z" fill="#322c26" stroke-width="2"/>
+   <path d="M300 192q3-4 7-3m32-3 7-3" fill="none" stroke-width="6"/>
+   <path d="M176 110q12-29 38-31m194-2q21-2 34 8" fill="none" stroke="#c4c08a" stroke-width="6"/>
+   <path d="M186 185l7 5m-4 8 3 3m14-8 4 2m235-28 4 3m-22 7 4 4m10 7 4 2" stroke="#ad9d69" fill="none" stroke-width="4.4"/>
+   <path d="M295 260q13 7 45 1" stroke="#ccc092" fill="none" stroke-width="4.2"/>
+   <!-- Rust neckerchief, brass lantern badge, turned cuffs. -->
+   <path d="M187 262Q225 283 264 287Q307 302 351 281Q394 280 430 262L433 289Q393 320 334 327Q311 333 298 319L280 327Q242 324 210 309L179 295Z"
+    fill="url(#scarf)" stroke-width="8"/>
+   <path d="M298 311q-16 15-11 32l17 23 13-5 17-28q-6-18-22-22Z" fill="#b77749" stroke-width="7"/>
+   <path d="M308 327q-26 36-51 54l26 7 11 19q19-17 26-37m2-39q28 18 28 49l-13-5-14 6-7-21" fill="#b06346" stroke-width="5"/>
+   <path d="M192 284q53 24 106 21m32-1q52-5 91-22" fill="none" stroke="#edb676" stroke-width="3.2" stroke-dasharray="10 8"/>
+   <path d="M354 402l28-9 5 20-14 11-16-5Z" fill="#d4a66c" stroke-width="3"/>
+   <path d="M365 414l-1-10 9-3 4 10Z" fill="#ad7045" stroke-width="1.8"/>
+   <!-- Rolled sleeves and open, friendly hand. -->
+   <path d="M110 338Q89 357 82 384L105 405Q125 414 151 396L148 363Z" fill="#c6a578" stroke-width="6"/>
+   <path d="M124 386Q107 371 84 381Q63 385 66 405Q68 421 86 433Q100 446 124 428Q139 418 153 411Q146 389 124 386Z" fill="#8d9662" stroke-width="7"/>
+   <path d="M73 399q13-5 24 3m-17 13q11-7 22-2m-12 13 16-7" fill="none" stroke="#586648" stroke-width="3.1"/>
+   <path d="M448 337Q475 337 489 361L494 392Q485 421 445 430L422 404Q442 378 448 337Z" fill="#bc966e" stroke-width="7"/>
+   <path d="M442 397Q460 397 465 411L479 423Q477 453 452 472Q423 481 410 465Q406 451 416 438L423 417Z" fill="#869260" stroke-width="7"/>
+   <path d="M448 453q12-3 19-14m-27 7 14-11" fill="none" stroke="#596648" stroke-width="3.4"/>
+   <!-- Room keys hanging at the waist. -->
+   <circle cx="327" cy="483" r="14" fill="none" stroke="#cf9f5d" stroke-width="6"/>
+   <path d="M322 491l-16 29 8 4 3-6 7 3m14-28 13 29 11-4-3-7m-20-13 7-3" fill="none" stroke="#d3a76a" stroke-width="5"/>
+  </g>
+  <path d="M0 0h560v680H0z" fill="url(#fiber)" opacity=".47"/>
+  <use href="#die" fill="none" stroke="#e8c292" stroke-width="9" stroke-linejoin="round"/>
+ </g>
+ <use href="#die" fill="none" stroke="#3c2c29" stroke-width="3.2" stroke-linejoin="round" opacity=".88"/>
+</svg>

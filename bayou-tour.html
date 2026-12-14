@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Browncraft · The Gullet Market</title>
+<link rel="stylesheet" href="./assets/bayou-tour.css?v=2.12.5">
+<link rel="stylesheet" href="./assets/rest-transition.css?v=2.12.5">
+<script type="importmap">{"imports":{"three":"./assets/vendor/three/build/three.module.js","three/addons/":"./assets/vendor/three/examples/jsm/"}}</script>
+</head>
+<body><main>
+<header><span>BROWNCRAFT / BAYOU BAZAAR</span><a href="./ajol-tour.html">A’jol playtest</a></header>
+<h1>Market aboard the Gullet</h1>
+<p class="intro">Cross the lantern pier, browse the stalls, then take the stairs to the Lantern Hold. This is a no-save playtest.</p>
+<section class="scene" aria-label="Playable market">
+ <div id="bayou-stage">
+  <div id="bayou-view"></div><div id="bayou-load" role="status">Preparing Stillwater Basin…</div>
+  <div class="stage-info"><strong id="bayou-spot">Lantern Pier</strong><span id="bayou-wallet"></span></div>
+  <div id="bayou-pad" aria-label="Movement pad"><i></i></div>
+  <button id="bayou-interact" type="button" hidden></button>
+ </div>
+ <div class="stage-caption">
+  <strong id="bayou-route">From the bank</strong>
+  <p id="bayou-log" role="status">The lanterns are coming into view.</p>
+ </div>
+</section>
+<div class="tour-controls" aria-label="Tour and view options">
+ <div class="tour-quick"><button type="button" data-visit="entry" aria-pressed="true">Lantern Pier</button><button type="button" data-visit="overview" aria-pressed="false">Whole boat</button><button type="button" data-visit="stairs" aria-pressed="false">Below-deck stairs</button></div>
+ <div class="tour-view"><button id="bayou-closer" type="button" aria-pressed="false">Closer view</button><label>Render <select id="bayou-grade"><option value="off">Standard</option><option value="fine">Retro Fine</option><option value="chunky">Retro Chunky</option></select></label></div>
+</div>
+<p class="demo-note" id="bayou-below-note" hidden>Follow the lamps past the Keel &amp; Kettle to the long table. The Stillwater and Reed rooms are at the far end.</p>
+<section class="dock-index">
+ <div><h2>Stalls aboard</h2><p>Walk up to a counter, or choose one below to jump there. Then use the on-screen prompt to browse.</p></div>
+ <div class="stall-grid">
+  <button type="button" data-visit="exchange" aria-pressed="false"><span>EXCHANGE</span><strong>Dock Register</strong><small>Cargo notices and the route home.</small></button>
+  <button type="button" data-visit="supplies" aria-pressed="false"><span>PROVISIONS</span><strong>Towpath Provisions</strong><small>Food and remedies for the road.</small></button>
+  <button type="button" data-visit="salvage" aria-pressed="false"><span>SALVAGE</span><strong>Hook &amp; Rivet</strong><small>Recovered armor, tools and off-hands.</small></button>
+  <button type="button" data-visit="charms" aria-pressed="false"><span>CHARMS</span><strong>The Reed Reliquary</strong><small>Small, wearable curios.</small></button>
+  <button type="button" data-visit="ledger" aria-pressed="false"><span>RARE LOTS</span><strong>The Silt Ledger</strong><small>Posted prices. New finds each tide.</small></button>
+ </div>
+</section>
+<p class="demo-note" id="bayou-bag"></p>
+<p class="demo-note" id="bayou-help"></p>
+</main><script type="module" src="./assets/bayou-tour.js?v=2.12.5"></script></body>
+</html>

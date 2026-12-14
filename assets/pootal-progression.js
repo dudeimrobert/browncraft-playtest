@@ -16,9 +16,9 @@ export function normalizeProgress(data={}){
 // 2.9.0: there is no fixed realm order any more. Every Guardian realm is reachable, but only by chance (see rollTraverse).
 export function realmUnlocked(id,keys={}){return id==='stillwater'||['hearth','fords','steppe','ember'].includes(id);}
 export function canTraverse(from,to,keys={}){
- return from!==to&&realmUnlocked(from,keys)&&realmUnlocked(to,keys)&&(from==='hearth'||to==='hearth');
+ return from!==to&&realmUnlocked(from,keys)&&realmUnlocked(to,keys)&&(from==='hearth'||to==='hearth'||to==='stillwater');
 }
-export function realmChoices(from,keys={}){return REALMS.map(r=>({...r,available:canTraverse(from,r.id,keys),reason:r.id===from?'You are here':!realmUnlocked(r.id,keys)?`Requires ${r.id==='steppe'?'Fragment of Return':'Fragment of Pressure'}`:from!=='hearth'&&r.id!=='hearth'?'Travel through A’jol':r.id==='hearth'?'Return waypoint ready':r.neutral?'Neutral sanctuary · Open passage':'Waypoint ready'}));}
+export function realmChoices(from,keys={}){return REALMS.map(r=>({...r,available:canTraverse(from,r.id,keys),reason:r.id===from?'You are here':!realmUnlocked(r.id,keys)?`Requires ${r.id==='steppe'?'Fragment of Return':'Fragment of Pressure'}`:from!=='hearth'&&r.id!=='hearth'&&!r.neutral?'Travel through A’jol':r.id==='hearth'?'Return waypoint ready':r.neutral?'Neutral sanctuary · Open passage':'Waypoint ready'}));}
 
 // ── 2.9.0 · Traverse the Brown ──────────────────────────────────────────
 // A traverse from A'jol lands somewhere random. Attunement items bend the odds; a Lodestone also picks the Guardian.

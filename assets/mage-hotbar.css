@@ -1,0 +1,32 @@
+.mage-tray[hidden],.mage-focus[hidden]{display:none!important}.mage-tray{display:flex;align-items:end;gap:6px;font:700 13px/1.1 system-ui,sans-serif;pointer-events:auto}
+.mage-shell{display:grid;grid-template-columns:minmax(0,1fr) 29px;gap:3px;position:relative;min-width:0;border:2px solid #ebddf6;border-radius:17px 21px 21px 15px;background:linear-gradient(#eadcf5,#bdabda);padding:4px 4px 6px 9px;box-shadow:0 4px #8574a5,0 9px 14px #0009}
+.mage-handle{position:absolute;bottom:100%;left:35%;width:30%;height:13px;border:5px solid #b2d94d;border-bottom:0;border-radius:14px 14px 0 0;box-shadow:inset 0 2px #557a1a}
+.mage-spine{position:absolute;top:14%;bottom:14%;left:-7px;width:12px;border-radius:8px;background:linear-gradient(90deg,#fffa,transparent,#29304c66),linear-gradient(#6dbfea 0 17%,#a8ce52 17% 34%,#b88bd9 34% 50%,#f08bb0 50% 65%,#efac66 65% 81%,#ffe079 81%);box-shadow:1px 1px #395574}
+.mage-deck{min-width:0;border-radius:12px;background:linear-gradient(#279fd8,#1266a5);border:1px solid #81d7fb;padding:4px 5px 5px;box-shadow:inset 0 -3px #044c7b}
+.mage-grille{align-self:center;width:100%;height:38px;border-radius:12px;background:radial-gradient(circle,#534464 1px,transparent 1.65px) 0 0/5px 5px}
+.mage-caption{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px 4px;color:#fff1b2;font-size:11px;white-space:nowrap}.mage-caption b{color:#28334d;border-radius:4px;background:#ffdf93;padding:3px 6px}.mage-pressure{letter-spacing:.04em;color:#fff4bd}
+.mage-schools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.mage-school{min-width:0;border-radius:8px;padding:2px 3px 3px;background:#2768a1;border:1px solid #92d4f6}
+.mage-school[data-school=release]{background:#ac5354;border-color:#ffa990}.mage-school[data-school=return]{background:#2c7266;border-color:#8cdfa4}
+.mage-tab{color:#fff9eb;text-transform:capitalize;font-size:10px;text-align:center;padding:1px 0 3px;letter-spacing:.03em}
+.mage-words{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}.mage-tray .mage-words button{position:relative;font:850 13px/1.05 system-ui,sans-serif;min-width:46px;min-height:49px;display:grid;justify-items:center;align-content:center;gap:1px;letter-spacing:0;color:#252a48;padding:3px;border:1px solid #fff9;border-radius:7px;background:linear-gradient(#fff1b1,#edcd77);box-shadow:0 2px #232c51;touch-action:manipulation}
+.mage-tray .mage-words button:nth-child(2){background:linear-gradient(#f5e6ff,#d7b6ee)}.mage-icon{line-height:0}.mage-icon svg{width:25px;height:23px}.mage-words kbd{position:absolute;right:3px;top:2px;font:8px system-ui;color:#443755}
+.mage-tray .mage-words button.pair:not(:disabled){outline:1px solid #ffffaf;outline-offset:1px}
+.mage-tray .mage-words button[aria-pressed=true]{outline:2px solid #fff78b;outline-offset:1px;transform:translateY(1px)}
+.mage-tray .mage-words button:disabled,.mage-tray .mage-words button.mage-cooling{opacity:.56}
+.mage-note{color:#fff4d6;text-align:left;padding:5px 2px 0;font-size:10px;min-height:16px}
+.mage-tray .mage-flask{min-height:40px;padding:4px 7px;border:1px solid #dbbb7c;border-radius:9px;background:#261c13;color:#f9e3a8;font:750 11px system-ui;letter-spacing:0}.mage-flask span{display:block}
+.mage-focus{display:flex;gap:5px;align-items:center;background:#1b2221;padding:4px 5px;border:1px solid #877456;border-radius:5px;color:#ffe1a8;font:700 10px system-ui}
+.mage-focus select{min-width:0;background:#23332d;color:#fff5d7;border:1px solid #a99876;border-radius:3px;font:inherit}
+.game-shell.mage-active .spell-hud{display:none}.game-shell.mage-active .objective-wrap{bottom:160px}.game-shell.mage-active .boss-hud{bottom:140px}.game-shell.mage-active.boss-active .objective-wrap{bottom:193px}
+@media(max-width:760px){
+ .mage-tray.mobile-tray{position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));width:min(400px,calc(100vw - 16px));left:50%;transform:translateX(-50%);gap:4px}
+ .mage-tray .mage-shell{flex:1;grid-template-columns:minmax(0,1fr);padding-right:4px}.mage-grille{display:none}
+ .mage-tray .mage-words button{min-width:0;min-height:44px;font-size:12px;padding:2px}.mage-words kbd{display:none}.mage-schools{gap:3px}.mage-school{padding:2px}.mage-words{gap:2px}.mage-icon svg{width:22px;height:20px}
+ .mage-tray .mage-flask{font-size:10px;padding:3px}.mage-focus{position:absolute;right:7px;bottom:56px}
+ .game-shell.mage-active .move-pad{width:68px;height:68px}.game-shell.mage-active .move-knob{width:36px;height:36px;margin:-18px}
+ .game-shell.mage-active .objective-wrap{bottom:202px}.game-shell.mage-active .boss-hud{bottom:194px}.game-shell.mage-active.boss-active .objective-wrap{bottom:241px}
+}
+
+.mage-lab-link{display:inline-flex;align-items:center;min-height:44px;color:#f6d796;font:700 12px system-ui;padding:4px 8px}
+
+.game-shell.mage-active #hotbar,.game-shell.mage-active #mobileHotbar{display:none!important}

@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Browncraft · Mage 3D Effects Lab</title>
+<link rel="stylesheet" href="./assets/mage-hotbar.css?v=2.11.3">
+<script type="importmap">{"imports":{"three":"./assets/vendor/three/build/three.module.js","three/addons/":"./assets/vendor/three/examples/jsm/"}}</script>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#171f1b;color:#faf2d7;font:16px/1.4 system-ui,sans-serif}main{width:min(880px,100%);margin:auto;padding:12px}header{display:flex;gap:10px;align-items:center;justify-content:space-between}h1{font:700 clamp(25px,5vw,40px) Georgia;margin:0}p{margin:8px 0}a{color:#f8d08a}#scene{display:grid;place-items:center;position:relative;height:clamp(230px,45svh,430px);border-radius:14px;overflow:hidden;border:1px solid #8d9671;background:#263b30}canvas{display:block;touch-action:none}#error{position:absolute;padding:14px;background:#242720;color:#f9dbad}.tools{display:grid;gap:8px;margin-top:13px;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}button{font:750 14px system-ui;color:#f6edce;min-height:44px;border-radius:7px;background:#34453a;border:1px solid #9da27d;cursor:pointer;padding:3px 7px}button[aria-current=true]{background:#ead182;color:#222a23}button:focus-visible{outline:2px solid #ffe99e;outline-offset:2px}.header-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#readout{color:#efe2b8;min-height:2.8em}#status{font-size:.88rem;color:#dae0c3}
+</style>
+<main>
+<header><h1>Mage 3D Effects Lab</h1><a href="./">Return to game</a></header>
+<p>Orbit the 3D arena and replay the six spell effects from the game build.</p>
+<div id="scene" aria-label="Orbitable 3D scene"><p id="error" hidden></p></div>
+<div class="header-actions"><button id="sequence" type="button">Play sequence</button><button id="camera" type="button">Change angle</button><span id="status" role="status">Loading Swamp Toad…</span></div>
+<div class="tools" aria-label="Spell effects" id="effects"></div>
+<p id="readout" role="status">Choose a spell to replay it.</p>
+</main><script type="module" src="./assets/mage-lab.js?v=2.11.3"></script></html>

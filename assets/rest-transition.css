@@ -1,0 +1,22 @@
+.bc-rest-veil {
+ position:absolute;inset:0;z-index:48;isolation:isolate;display:grid;place-items:center;
+ padding:clamp(12px,3vw,36px);touch-action:none;user-select:none;opacity:0;
+ background:radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--rest-tint) 43%,#090a09),#080b0b 66%);
+ color:#fae9c4;transition:opacity .42s ease-in;
+}
+.bc-rest-veil[data-phase="sleep"] {opacity:1}
+.bc-rest-veil[data-phase="wake"] {opacity:0;transition:opacity .5s ease-out}
+.bc-rest-card {
+ text-align:center;width:min(100%,30rem);padding:clamp(14px,3vh,32px) 10px;
+ display:grid;justify-items:center;gap:clamp(8px,1.4vh,15px);
+ color:#fae9c4;text-shadow:0 2px 16px #090907;
+}
+.bc-rest-seal {
+ display:grid;place-items:center;width:3.15rem;height:3.15rem;
+ border:1px solid #a1794f;border-radius:50%;font:1.55rem/1 Georgia,serif;
+ box-shadow:0 0 32px #81522a73,inset 0 0 14px #81522a59;color:#efd095;
+}
+.bc-rest-card small {font:600 .68rem/1.4 Cinzel,Georgia,serif;letter-spacing:.20em;color:#dfbe8a}
+.bc-rest-card strong {font:400 clamp(1.55rem,5vw,3rem)/1.1 Georgia,serif;text-wrap:balance}
+.bc-rest-card span {font:italic clamp(.93rem,2.2vw,1.15rem)/1.4 Georgia,serif;color:#e4cba7;text-wrap:balance}
+@media(prefers-reduced-motion:reduce){.bc-rest-veil,.bc-rest-veil[data-phase="wake"]{transition:none}}

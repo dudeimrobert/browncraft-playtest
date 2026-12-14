@@ -1,3 +1,5 @@
-Browncraft Alpha 2.11.1 — Knight Ability Art
+# Browncraft Alpha 2.12.5 · The Lantern Hold
 
-Run `python3 launch.py`, or serve this folder with a local HTTP server and open `index.html`. See [the 2.11.1 release notes](ALPHA_2.11.1_NOTES.md).
+Use the [live Netlify playtest](https://cute-pasca-bd912e.netlify.app/), or run `python3 launch.py` and open the address it prints. From A’jol, use the Pootal to reach Stillwater Basin. Cross the lantern pier, explore Bayou Bazaar, then take the stairs beyond the Silt Ledger.
+
+The [A’jol tour](ajol-tour.html) and [Bayou tour](bayou-tour.html?stop=stairs) are no-save sandboxes. For release details see [Alpha 2.12.5](ALPHA_2.12.5_NOTES.md).

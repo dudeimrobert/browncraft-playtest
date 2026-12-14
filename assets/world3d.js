@@ -1,8 +1,22 @@
+import {playRestTransition} from './rest-transition.js';
+import {buildBayouPierArt} from './bayou-pier-art.js';
+import {buildBayouMarketScene} from './bayou-market-scene.js';
+import {GULLET_CENTER,GULLET_DECK_Y,STILLWATER_PIER,bayouDeckHeight,bayouClearStep,bayouPierLead} from './bayou-boardwalk.js';
+import {buildGulletStairwell,makeGulletDryWaterGeometry,GULLET_STAIR_ID,GULLET_STAIR_SPOTS} from './bayou-stairwell.js';
+import {makeBayouBelowScene} from './bayou-below-scene.js';
+import {buildAjolTentInterior} from './ajol-tent.js';
+import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
+import {buildAjolForge,tickAjolForge} from './ajol-forge.js';
+import {AJOL_YARD, AJOL_TARGETS, ajolToWorld, releaseAjolYard} from './ajol-layout.js';
+import {buildAjolTrainingYard,hitAjolTrainingDummy,tickAjolTrainingDummy} from './ajol-training.js';
+import {normalizeRetro,makeRetroPass} from './retro-world.js';
+import {mageMethods,normalizeSchool,clearMageFX} from './mage-combat.js';
 import {modelSpecies} from './species-preview.js?v=2.11.0';
 import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.11.0';
-import { captureLevel, applyProject, loadProject } from './level-project.js';
+import { captureLevel, applyProject, loadProject, setEntry, serializeEntry } from './level-project.js';
 import { REALMS, realmInfo, normalizeProgress, realmChoices, canTraverse, realmUnlocked, pootalChoices, rollTraverse, guardianChance, fragmentsHeld, GUARDIAN_REALMS } from './pootal-progression.js?v=2.11.0';
 import * as THREE from 'three';
+import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
@@ -113,31 +127,38 @@ class World3D extends HTMLElement {
       bossKills: {}, pootalKeys: {}, story: normalizeStory(null), brownPity: 0, talentRanks: {}, talentPoints: 0, pressure: 0, kit: [], autoAttack: false, pootalDialog: null, bossDialog: null, interact: null,
       log: `You wake at A'jol, ${this.profile.name || 'wanderer'}. Where all life begins — or began.`
     };
+    this.resetMageCombat();
     this.move = { x: 0, y: 0 };
     this.keys = {};
     this.blocking = false;
     this.popups = [];
     this.interactables = [];
     this.levelZones = ZONES;
-    this.zone = ZONES.hearth;
+    this.zone = this.hubTour&&this.hubTourZone==='stillwater'?ZONES.stillwater:ZONES.hearth;
     this.levelPreview = new URLSearchParams(globalThis.location?.search || "").has('levelPreview');
-    if (!this.editorMode && !this.levelPreview) this.loadProgress();
+    if (!this.editorMode && !this.levelPreview && !this.hubTour) this.loadProgress();
     if (this.levelPreview) { this.zone=ZONES[new URLSearchParams(globalThis.location?.search || "").get('previewRealm')]||ZONES.hearth; this.state.pootalKeys={fords:true,steppe:true,ember:true}; }
     if (!this.editorMode && !this.levelPreview) this.loadTalents(this._savedTalents);
     this.applyDerivedStats(true);
     this.syncKit();
     if (this.state.discipline === 'knight') { if (!KNIGHT_SKILLS.includes(this.state.spell)) this.state.spell = 'charge'; }
     else if (!SPELL_ORDER.includes(this.state.spell)) this.state.spell='bolt';
-    this.init();
+    Promise.resolve(this.init()).catch(error=>{console.error('Browncraft init failed',error);if(this.hubTour)this.dispatchEvent(new Event('hub-tour-error'));});
   }
 
   disconnectedCallback() {
+    this.cancelShelteredRest();
     cancelAnimationFrame(this._raf);
+    this.ajolInterior?.dispose();
+    if(this.bayouBelow)this.leaveGulletHold({quiet:true});
+    clearMageFX(this);
     if (this._ro) this._ro.disconnect();
     removeEventListener('keydown', this._keyDown);
     removeEventListener('keyup', this._keyUp);
     if (this.renderer?.domElement && this._pointerDown) this.renderer.domElement.removeEventListener('pointerdown', this._pointerDown);
     if (this.renderer?.domElement && this._pointerUp) this.renderer.domElement.removeEventListener('pointerup', this._pointerUp);
+    this.retroPass?.dispose();
+    for(const q of this.popups||[]){q.sp.material.map?.dispose();q.sp.material.dispose();q.sp.removeFromParent();}
     if (this.renderer) this.renderer.dispose();
   }
 
@@ -153,15 +174,17 @@ class World3D extends HTMLElement {
     scene.background = new THREE.Color(0x0d0f0c);
     scene.fog = new THREE.Fog(0x121410, 42, 118);
     this.scene = scene;
+    this.popupScene=new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     // Bound fill-rate on high-DPI displays; adjust slowly from observed frame times.
-    this._renderScale = Math.min(window.devicePixelRatio || 1, 1.25);
+    this._renderScale = this.hubTour ? .78 : Math.min(window.devicePixelRatio || 1, 1.25);
     renderer.setPixelRatio(this._renderScale);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if(this.hubTour)renderer.shadowMap.autoUpdate=false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -205,16 +228,17 @@ class World3D extends HTMLElement {
     this._ro = new ResizeObserver(() => this.resize());
     this._ro.observe(this);
     if (!this.editorMode) { this.bindInput(); this.bindTargeting(); }
+    this.hubTourReady=!!this.hubTour;
     this.emit();
 
     let last = performance.now();
-    let frameSeconds = 0, frameCount = 0;
+    let frameSeconds = 0, frameCount = 0, lastTourFrame=0;
     const loop = () => {
       this._raf = requestAnimationFrame(loop);
       const now = performance.now();
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      if (dt < 0.1 && !document.hidden) {
+      if (!this.hubTour && dt < 0.1 && !document.hidden) {
         frameSeconds += dt; frameCount++;
         if (frameSeconds >= 2 && frameCount >= 20) {
           const fps = frameCount / frameSeconds;
@@ -230,12 +254,37 @@ class World3D extends HTMLElement {
       this._t = (this._t || 0) + dt;
       this.update(dt, this._t);
       controls.update();
+      this.placePopups();
       if (this.editorMode && !this._editorNeedsRender) return;
       this._editorNeedsRender=false;
       this.updateModelLod(now);
-      renderer.render(scene, this.camera);
+      if(this.hubTour){if(now-lastTourFrame<42)return;lastTourFrame=now;}
+      this.drawFrame(renderer,scene);
     };
     loop();
+  }
+
+  setRetroMode(mode) {
+    const next=normalizeRetro(mode);
+    this.retroMode=next;
+    if(next==='off'&&this.retroPass){this.retroPass.dispose();this.retroPass=null;}
+  }
+
+  drawFrame(renderer,scene) {
+    if(!this.editorMode&&this.retroMode&&this.retroMode!=='off'){
+      try{
+        this.retroPass ||= makeRetroPass();
+        this.retroPass.draw(renderer,scene,this.camera,this.retroMode,this.clientWidth,this.clientHeight);
+      }catch(error){
+        console.warn('Retro render unavailable, falling back to standard.',error);
+        this.setRetroMode('off');renderer.setRenderTarget(null);renderer.render(scene,this.camera);
+      }
+    }else renderer.render(scene,this.camera);
+    if(this.popupScene&&this.popups.length){
+      const clear=renderer.autoClear;renderer.autoClear=false;
+      try{renderer.clearDepth();renderer.render(this.popupScene,this.camera);}
+      finally{renderer.autoClear=clear;}
+    }
   }
 
   async loadModelAssets() {
@@ -248,7 +297,7 @@ class World3D extends HTMLElement {
       guardianSteppe: 'assets/models/vuldross-guardian.glb',
       guardianEmber: 'assets/models/cindergut-guardian.glb'
     };
-    await Promise.all(Object.entries(specs).map(async ([key, url]) => {
+    await Promise.all(Object.entries(specs).filter(([key])=>!this.hubTour||!key.startsWith('guardian')).map(async ([key, url]) => {
       try {
         const gltf = await this.gltfLoader.loadAsync(url);
         let root = gltf.scene || gltf.scenes?.[0];
@@ -505,14 +554,11 @@ class World3D extends HTMLElement {
     return t === GROUND || t === PATH;
   }
 
-  bayouDeckAt(x,y) {
-    if(this.zone?.id!=='stillwater')return false;
-    // The deck and pier remain boardable even over deep water. Grid coordinates.
-    if(x>=17.0&&x<=31.0&&y>=11.7&&y<=18.5)return true;
-    const ax=11.2,ay=22.5,bx=18.0,by=17.0;
-    const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
-    return Math.hypot(x-(ax+t*dx),y-(ay+t*dy))<1.12;
+  bayouSurface(x,y) {
+    if(this.zone?.id!=='stillwater')return null;
+    return bayouDeckHeight(x,y,this.hAt(...STILLWATER_PIER[0])+.045);
   }
+  bayouDeckAt(x,y){return this.bayouSurface(x,y)!==null;}
 
   hAt(x, y) {
     const cx = Math.min(this.cols - 1, Math.max(0, x)), cy = Math.min(this.rows - 1, Math.max(0, y));
@@ -525,18 +571,43 @@ class World3D extends HTMLElement {
   }
 
   worldPos(x, y, lift = 0) {
-    return new THREE.Vector3((x + 0.5) * TILE - this.w / 2, (this.zone?.id==='stillwater'&&this.bayouDeckAt(x,y)?1.05:this.hAt(x, y)) + lift, (y + 0.5) * TILE - this.h / 2);
+    return new THREE.Vector3((x + 0.5) * TILE - this.w / 2, (this.bayouSurface(x,y)??this.hAt(x,y)) + lift, (y + 0.5) * TILE - this.h / 2);
   }
   gridOf(vx, vz) { return { x: (vx + this.w / 2) / TILE - 0.5, y: (vz + this.h / 2) / TILE - 0.5 }; }
   tileAt(v) { return { x: Math.floor((v.x + this.w / 2) / TILE), y: Math.floor((v.z + this.h / 2) / TILE) }; }
-  freeAt(vx, vz) { const t = this.tileAt({ x: vx, z: vz }); return this.walkable(t.x, t.y); }
-  groundY(v) { const g = this.gridOf(v.x, v.z); return this.zone?.id==='stillwater'&&this.bayouDeckAt(g.x,g.y)?1.05:this.hAt(g.x,g.y); }
+  freeAt(vx, vz) { if(this.ajolInterior||this.bayouBelow)return (this.ajolInterior||this.bayouBelow).canOccupy(vx,vz); const t=this.tileAt({x:vx,z:vz});if(this.zone?.id==='stillwater'){const g=this.gridOf(vx,vz);if(this.bayouDeckAt(g.x,g.y))return true;return t.x>=1&&t.y>=1&&t.x<this.cols-1&&t.y<this.rows-1&&this.type[t.y*this.cols+t.x]!==WATER;}return this.walkable(t.x,t.y); }
+  groundY(v) { if(this.ajolInterior||this.bayouBelow)return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
+
+  hubClearStep(obj,x,z) {
+    if(this.ajolInterior||this.bayouBelow||obj!==this.playerObj)return true;
+    if(this.zone?.id==='stillwater'){
+      const p=obj.position,a=this.gridOf(p.x,p.z),b=this.gridOf(x,z);
+      const dockA=this.bayouSurface(a.x,a.y),dockB=this.bayouSurface(b.x,b.y);
+      // The mask has dry pixels beside the elevated ramp. Enter from the
+      // landing, not by snapping up the rail-less, high side of the pier.
+      if((dockA===null)!==(dockB===null) &&
+         Math.abs((dockA??this.hAt(a.x,a.y))-(dockB??this.hAt(b.x,b.y)))>.40)return false;
+      return bayouClearStep(this.bayouMarket,p,x,z);
+    }
+    if(this.zone?.id!=='hearth')return true;
+    const p=obj.position;
+    for(const g of [this.ajolCamp,this.ajolForge,this.ajolTraining]){
+      if(!g?.userData?.hubSolids?.length)continue;
+      const a=g.rotation.y,c=Math.cos(a),k=Math.sin(a);
+      for(const f of g.userData.hubSolids){
+        const wx=g.position.x+f.x*c+f.z*k,wz=g.position.z-f.x*k+f.z*c,r=f.r+.26;
+        const after=(x-wx)**2+(z-wz)**2;
+        if(after<r*r&&after<(p.x-wx)**2+(p.z-wz)**2)return false;
+      }
+    }
+    return true;
+  }
 
   slide(obj, dir, dist) {
     const p = obj.position;
     const nx = p.x + dir.x * dist, nz = p.z + dir.z * dist;
-    if (this.freeAt(nx, p.z)) p.x = nx;
-    if (this.freeAt(p.x, nz)) p.z = nz;
+    if(this.freeAt(nx,p.z)&&this.hubClearStep(obj,nx,p.z))p.x=nx;
+    if(this.freeAt(p.x,nz)&&this.hubClearStep(obj,p.x,nz))p.z=nz;
   }
 
   buildAjolTerrain(atlas) {
@@ -641,8 +712,8 @@ class World3D extends HTMLElement {
   // Stillwater Basin uses a fixed low-cost translucent surface instead of
   // the animated subdivided water plane shared by the other realms.
   buildStillwaterWater() {
-    const geometry = new THREE.PlaneGeometry(this.w, this.h, 1, 1);
-    geometry.rotateX(-Math.PI / 2);
+    const boat=this.worldPos(...GULLET_CENTER);
+    const geometry=makeGulletDryWaterGeometry(this.w,this.h,boat.x,boat.z);
     const material = new THREE.MeshBasicMaterial({
       color: 0x31534a,
       transparent: true,
@@ -837,36 +908,13 @@ class World3D extends HTMLElement {
   }
 
   buildStillwaterPier() {
-    const wood=new THREE.MeshStandardMaterial({color:0x65503a,roughness:.94});
-    const alternate=new THREE.MeshStandardMaterial({color:0x786044,roughness:.96});
-    const dark=new THREE.MeshStandardMaterial({color:0x332d23,roughness:1});
-    const bronze=new THREE.MeshStandardMaterial({color:0x998058,metalness:.2,roughness:.7});
-    const make=(name,w,h,d,at,mat=wood)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.name=name;m.position.copy(at);this.zoneGroup.add(m);return m;};
-    // A simple 60ft-inspired pontoon placeholder. This is an accessible blockout,
-    // NOT the approved finished Gullet exterior model.
-    const c=this.worldPos(24,15);const deckY=1.05;
-    make('gullet-placeholder-pontoon-left',29,.95,1.5,new THREE.Vector3(c.x,-.05,c.z-5.5),dark);
-    make('gullet-placeholder-pontoon-right',29,.95,1.5,new THREE.Vector3(c.x,-.05,c.z+5.5),dark);
-    make('gullet-placeholder-main-deck',30,.35,13,new THREE.Vector3(c.x,deckY-.22,c.z),wood);
-    for(let i=0;i<16;i++){const x=c.x-14+i*1.85;make('gullet-deck-board-'+i,1.76,.06,12.7,new THREE.Vector3(x,deckY-.017,c.z),i%3?wood:alternate);}
-    // Soft, humble canopy and stalls; placeholder until dedicated Gullet model.
-    for(let i=0;i<5;i++){const x=c.x-11+i*5.4;for(const z of [c.z-4.5,c.z+4.5])make('gullet-canopy-post',.22,3.0,.22,new THREE.Vector3(x,deckY+1.5,z),dark);}
-    const cloth=new THREE.MeshStandardMaterial({color:0x96816a,side:THREE.DoubleSide,roughness:1,transparent:true,opacity:.88});
-    make('gullet-placeholder-canopy',25,.09,9.8,new THREE.Vector3(c.x,deckY+3.04,c.z),cloth);
-    for(let i=0;i<5;i++){const x=c.x-10+i*4.8;make('gullet-market-stall',2,.85,1.15,new THREE.Vector3(x,deckY+.45,c.z-3.1),alternate);}
-    // Physically connected: source shore -> rising pole-supported pier -> 
-    // boarding ramp meeting the deck at exactly deckY.
-    const points=[[11.2,22.5],[12.5,21.4],[13.9,20.25],[15.3,19.1],[16.6,18.0],[18.0,17.0]];
+    const c=this.worldPos(...GULLET_CENTER),deckY=GULLET_DECK_Y;
+    this.bayouMarket=buildBayouMarketScene(c);
+    this.zoneGroup.add(this.bayouMarket.group);
+    this.bayouMarket.stairs=buildGulletStairwell(this.bayouMarket.group,this.bayouMarket.colliders);
+    const points=STILLWATER_PIER;
     const coords=points.map(([x,y])=>this.worldPos(x,y));
-    for(let j=0;j<coords.length-1;j++){const a=coords[j],b=coords[j+1],mid=a.clone().add(b).multiplyScalar(.5);
-      const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);const ang=-Math.atan2(dz,dx);
-      const startY=j===0?.68:deckY;const endY=deckY;
-      const surfaceY=(startY+endY)/2;
-      for(let n=0;n<4;n++){const f=(n+.5)/4;const bx=a.x+dx*f,bz=a.z+dz*f;const plank=make('stillwater-pier-plank',L/4-.06,.15,3.35,new THREE.Vector3(bx,surfaceY-.09,bz),n%2?wood:alternate);plank.rotation.y=ang;}
-      for(const f of [.15,.85])for(const side of [-1,1]){const px=a.x+dx*f+Math.sin(ang)*side*1.4,pz=a.z+dz*f+Math.cos(ang)*side*1.4;make('pier-support-post',.22,2.0,.22,new THREE.Vector3(px,.12,pz),dark);}
-    }
-    // Last walking surface slightly overlaps the pontoon deck so there is no gap.
-    make('gullet-boarding-connection',3.2,.14,3.0,new THREE.Vector3(coords.at(-1).x,deckY-.04,coords.at(-1).z),alternate);
+    this.zoneGroup.add(buildBayouPierArt(coords,deckY));
     this.bayouDockMetadata={from:points[0],to:points.at(-1),deckHeight:deckY,editable:true};
   }
 
@@ -1127,10 +1175,21 @@ class World3D extends HTMLElement {
 
   buildAmbientParticles() {
     this.ambientFX=[];
-    const n=this.zone.id==='hearth'?34:52;
+    const diffuse=(power)=>{
+      const size=32,px=new Uint8Array(size*size*4);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const i=(y*size+x)*4,d=Math.hypot((x+.5)/16-1,(y+.5)/16-1);
+        px[i]=px[i+1]=px[i+2]=255;px[i+3]=Math.round(255*Math.max(0,1-d)**power);
+      }
+      const map=new THREE.DataTexture(px,size,size);map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearFilter;map.needsUpdate=true;return map;
+    };
+    const soft=this.zone.id==='hearth'||this.zone.id==='stillwater';
+    const glowMask=soft?diffuse(1.7):null;
+    const mistMask=soft?diffuse(1.05):null;
+    const n=soft?34:52;
     for(let i=0;i<n;i++){
       const color = this.zone.id==='ember'?0xff8b4a:this.zone.id==='steppe'?0xd7c2a2:0xe0c278;
-      const mat=new THREE.SpriteMaterial({color,transparent:true,opacity:this.zone.id==='steppe'?.2:.5,depthWrite:false});
+      const mat=new THREE.SpriteMaterial({map:glowMask,color,transparent:true,opacity:this.zone.id==='steppe'?.2:.5,depthWrite:false});
       const sp=new THREE.Sprite(mat);sp.scale.set(this.zone.id==='steppe'?0.22:0.16, this.zone.id==='steppe'?0.22:0.16, 1);
       sp.position.set(rnd(-this.w*.42,this.w*.42),rnd(.7,5.5),rnd(-this.h*.42,this.h*.42));
       this.zoneGroup.add(sp);this.ambientFX.push({sp,phase:rnd(0,6.28),speed:rnd(.2,.6),kind:'mote'});
@@ -1138,7 +1197,7 @@ class World3D extends HTMLElement {
     this.mistFX=[];
     const mistCount = this.zone.id === 'ember' ? 8 : 14;
     for (let i=0;i<mistCount;i++) {
-      const mat = new THREE.SpriteMaterial({ color: this.zone.id === 'ember' ? 0x6e4b3f : 0xe6e9df, transparent: true, opacity: this.zone.id === 'steppe' ? 0.08 : 0.12, depthWrite: false });
+      const mat = new THREE.SpriteMaterial({ map:mistMask,color: this.zone.id === 'ember' ? 0x6e4b3f : 0xe6e9df, transparent: true, opacity: this.zone.id === 'steppe' ? 0.08 : 0.12, depthWrite: false });
       const sp = new THREE.Sprite(mat);
       const sc = this.zone.id === 'hearth' || this.zone.id === 'fords' ? rnd(4.5, 8.5) : rnd(3.6, 6.5);
       sp.scale.set(sc, sc * 0.55, 1);
@@ -1207,38 +1266,32 @@ class World3D extends HTMLElement {
     merchant.userData.editorCompanions=[stall,bag];
     this.addInteract('merchant', 'the merchant', 'Trade with', merchant, 3.6, () => this.tradeWithMerchant());
 
-    const tPos = at(0.685, 0.265);
-    const tentOrigin = this.worldPos(tPos.x, tPos.y);
-    const tent = new THREE.Group();
-    const teepee = new THREE.Mesh(new THREE.ConeGeometry(1.8, 2.1, 4), new THREE.MeshStandardMaterial({ color: 0x736751, roughness: 1 })); teepee.rotation.y = Math.PI / 4; teepee.position.y = 1.05; teepee.castShadow = true; tent.add(teepee);
-    const entrance = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x473a2c, side: THREE.DoubleSide })); entrance.position.set(0,0.72,1.12); tent.add(entrance);
-    tent.name='Rest tent';
-    tent.position.copy(tentOrigin); this.zoneGroup.add(tent);
-    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0xd94f2b, emissive: 0xd94f2b, emissiveIntensity: 2.4 }));
-    fire.position.copy(tentOrigin).add(new THREE.Vector3(1.8, 0.28, 0.6)); this.zoneGroup.add(fire);
-    const fireLight = new THREE.PointLight(0xd9752b, 1.8, 8); fireLight.position.copy(fire.position).add(new THREE.Vector3(0, 0.45, 0)); this.zoneGroup.add(fireLight);
-    tent.userData.editorCompanions=[fire,fireLight];
-    this.addInteract('tent', 'the rest tent', 'Rest at', tent, 3.6, () => this.restAtTent());
-
-    const dPositions = [at(0.28, 0.75), at(0.31, 0.75)];
-    dPositions.forEach(dp => {
-      const dummy = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.7, 6), new THREE.MeshStandardMaterial({ color: 0x6b5a3f, roughness: 1 })); post.position.y = 0.85; dummy.add(post);
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.8, 6), new THREE.MeshStandardMaterial({ color: 0x9c8a5f, roughness: 1 })); torso.position.y = 1.55; dummy.add(torso);
-      const arms = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x6b5a3f, roughness: 1 })); arms.rotation.z = Math.PI / 2; arms.position.y = 1.75; dummy.add(arms);
-      dummy.name='Training dummy';
-      dummy.position.copy(this.worldPos(dp.x, dp.y)); dummy.castShadow = true; this.zoneGroup.add(dummy);
+    const tPos=at(.685,.265);
+    const tentOrigin=this.worldPos(tPos.x,tPos.y);
+    const tent=this.ajolCamp=buildAjolCamp(this,tentOrigin);
+    this.zoneGroup.add(tent);
+    this.addInteract('tent','the tent','Enter',tent,3.0,()=>this.enterAjolTent());
+    const fire=tent.getObjectByName('Cookfire with grill and ash bed');
+    if(fire)this.addInteract('campfire','at the campfire','Cook',fire,2.45,()=>{
+      this.dispatchEvent(new CustomEvent('campfire-open'));
     });
 
-    const aPos = at(0.74, 0.74);
-    const anvilOrigin = this.worldPos(aPos.x, aPos.y);
-    const forgeBox = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x3a3630, roughness: 0.9 })); forgeBox.position.copy(anvilOrigin).add(new THREE.Vector3(-1.7, 0.55, 0)); forgeBox.castShadow = true; this.zoneGroup.add(forgeBox);
-    const coals = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.16, 0.54), new THREE.MeshStandardMaterial({ color: 0xd9752b, emissive: 0xd94f2b, emissiveIntensity: 2.6 })); coals.position.copy(forgeBox.position).add(new THREE.Vector3(0, 0.6, 0)); this.zoneGroup.add(coals);
-    const forgeLight = new THREE.PointLight(0xd9752b, 2.1, 8); forgeLight.position.copy(coals.position).add(new THREE.Vector3(0, 0.5, 0)); this.zoneGroup.add(forgeLight);
-    const anvilBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6, metalness: 0.4 })); anvilBase.position.copy(anvilOrigin).add(new THREE.Vector3(0, 0.25, 0)); anvilBase.castShadow = true; this.zoneGroup.add(anvilBase);
-    const anvilTop = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.44), new THREE.MeshStandardMaterial({ color: 0x232323, roughness: 0.4, metalness: 0.6 })); anvilTop.position.copy(anvilOrigin).add(new THREE.Vector3(0, 0.62, 0)); anvilTop.castShadow = true; this.zoneGroup.add(anvilTop);
-    anvilBase.userData.editorCompanions=[anvilTop,forgeBox,coals,forgeLight];
-    this.addInteract('anvil', 'the anvil', 'Work', anvilBase, 3.4, () => this.workAnvil());
+
+    const center=this.worldPos(AJOL_YARD.col,AJOL_YARD.row);
+    const targets=AJOL_TARGETS.map(([x,z])=>{
+      const p=ajolToWorld(center,x,z,AJOL_YARD.face);
+      return new THREE.Vector3(p.x,this.groundY(p),p.z);
+    });
+    const yard=buildAjolTrainingYard(targets,{origin:center,face:AJOL_YARD.face,groundY:p=>this.groundY(p)});
+    this.ajolTraining=yard.group;
+    this.zoneGroup.add(yard.group,...yard.dummies.map(d=>d.obj));
+    this.enemies.push(...yard.dummies);
+
+    const aPos=at(.74,.74);
+    const anvilOrigin=this.worldPos(aPos.x,aPos.y);
+    const forge=this.ajolForge=buildAjolForge(anvilOrigin,{groundAt:(x,z)=>this.groundY({x,z})});
+    this.zoneGroup.add(forge);
+    this.addInteract('anvil','the anvil','Work',forge,3.4,()=>this.workAnvil());
 
     this.buildPootal(.5,.14);
   }
@@ -1341,10 +1394,10 @@ class World3D extends HTMLElement {
   }
 
   saveProgress(overrides = {}) {
-    if (this.editorMode || this.levelPreview) return;
+    if (this.editorMode || this.levelPreview || this.hubTour) return;
     try {
       const s = this.state;
-      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
+      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
     } catch (_) {}
   }
 
@@ -1358,6 +1411,7 @@ class World3D extends HTMLElement {
       this.state.bossDefeated = !!this.state.bossKills.fords;
       this.state.brownPity=Math.max(0,Math.min(10,Number(d.brownPity)||0));
       this.state.story=normalizeStory(d.story);
+      if(this.state.discipline==='mage')this.state.mageSchool=normalizeSchool(d.mageSchool);
       this._savedTalents={talentRanks:d.talentRanks||{}};
       // Passages are never kept: a reload inside one wakes in A’jol.
       if(ZONES[d.zone]&&!ZONES[d.zone].procedural&&realmUnlocked(d.zone,this.state.pootalKeys)){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
@@ -1396,7 +1450,159 @@ class World3D extends HTMLElement {
   setFlaskBonus(n = 0) { this.flaskBonus = Math.max(0, n | 0); if (!this.state) return; const max = FLASK.max + Math.max(0, n | 0); const gain = max - this.state.flasksMax; this.state.flasksMax = max; this.state.flasks = Math.max(0, Math.min(max, this.state.flasks + Math.max(0, gain))); this.emit(); }
 
   restAtTent() {
-    this.rest();
+    return this.shelteredRest('tent','Wayfarer’s Tent','You wake rested. Health, Brown, stamina and flasks restored.');
+  }
+
+  shelteredRest(kind,place,message){
+    if(this.resting||this.paused||this._travelling||this.state.mode!=='roam')return false;
+    // Browser views show the transition; simulation/test worlds have no DOM.
+    if(!this.ownerDocument){this.rest(message);return true;}
+    const parent=this.closest('.game-shell')||this;
+    this.resting=true;this.keys={};this.setMove(0,0);this.locoSpeed=0;this.act_=null;
+    const movable=this.controls.enabled;
+    this.controls.enabled=false;
+    try{
+      this.restFade=playRestTransition(parent,{
+        kind,place,apply:()=>this.rest(message),
+        done:()=>{
+          this.restFade=null;this.resting=false;this.controls.enabled=movable;
+          this.keys={};this.setMove(0,0);
+        },
+      });
+    }catch(error){
+      this.resting=false;this.controls.enabled=movable;
+      throw error;
+    }
+    return true;
+  }
+
+  cancelShelteredRest(){this.restFade?.cancel();}
+
+
+  enterAjolTent() {
+    if(this.ajolInterior||this.state.mode!=='roam'||this.zone.id!=='hearth'||this._travelling||this.paused)return false;
+    const tent = this.interactables.find(i=>i.id==='tent');
+    if(!tent || this.playerObj.position.distanceTo(tent.obj.getWorldPosition(new THREE.Vector3()))>=tent.radius)return false;
+    const room=buildAjolTentInterior();
+    this.ajolTentReturn={
+      position:this.playerObj.position.clone(),yaw:this.playerObj.rotation.y,
+      camera:this.camera.position.clone(),target:this.controls.target.clone(),
+      min:this.controls.minDistance,max:this.controls.maxDistance,interactables:this.interactables,
+      zoneName:this.state.zoneName, objective:this.state.objective,
+    };
+    this.clearTarget();this.act_=null;this.dodging=null;this.locoSpeed=0;this.setMove(0,0);
+    this.zoneGroup.visible=false;this.ajolInterior=room;
+    this.scene.add(room.group);room.group.add(this.playerObj);
+    this.playerObj.position.copy(room.spawn);this.playerObj.rotation.set(0,Math.PI,0);
+    this.interactables=room.features.map(f=>({...f,action:()=>room.activate(f.id,{
+      onExit:()=>this.leaveAjolTent(),
+      onRest:()=>this.restAtTent(),
+      onLibrary:()=>{this.say('The Annals of the Brown are open.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'library'}));},
+      onDesk:()=>{this.say('A map, a quill and a blank page.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'desk'}));},
+      onWardrobe:()=>this.dispatchEvent(new CustomEvent('tent-wardrobe')),
+    })}));
+    Object.assign(this.state,{inTent:true,zoneName:'A’jol · Wayfarer’s Tent',objective:'Rest at the bed, inspect the furnishings, or leave by the flap.',interact:null});
+    this.controls.minDistance=6;this.controls.maxDistance=13;
+    this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);
+    this.controls.update();this.renderer.shadowMap.needsUpdate=true;this.updateInteract();
+    this.say('The canvas hushes. You are home for a while.');return true;
+  }
+
+  leaveAjolTent({quiet=false}={}) {
+    const room=this.ajolInterior,r=this.ajolTentReturn;
+    this.cancelShelteredRest();
+    if(!room||!r)return false;
+    this.zoneGroup.add(this.playerObj);this.zoneGroup.visible=true;
+    this.playerObj.position.copy(r.position);this.playerObj.rotation.set(0,r.yaw,0);
+    this.locoSpeed=0;this.setMove(0,0);this.keys={};
+    this.ajolInterior=null;this.ajolTentReturn=null;
+    room.dispose();room.group.removeFromParent();
+    this.interactables=r.interactables;this.state.inTent=false;
+    this.state.zoneName=r.zoneName;this.state.objective=r.objective;this.state.interact=null;
+    this.controls.minDistance=r.min;this.controls.maxDistance=r.max;
+    this.camera.position.copy(r.camera);this.controls.target.copy(r.target);this.controls.update();
+    this.renderer.shadowMap.needsUpdate=true;this.updateInteract();
+    if(!quiet)this.say('You step back out into A’jol.');
+    return true;
+  }
+
+  enterGulletHold() {
+    if(this.bayouBelow||this.ajolInterior||this.zone?.id!=='stillwater'||this.state.mode!=='roam'||this.paused||this._travelling)return false;
+    const stair=this.interactables.find(it=>it.id===GULLET_STAIR_ID);
+    if(!stair||this.playerObj.position.distanceTo(stair.obj.getWorldPosition(new THREE.Vector3()))>=stair.radius)return false;
+    const room=makeBayouBelowScene();
+    const hemi=this.scene.children.find(o=>o.isHemisphereLight);
+    this.bayouReturn={
+      position:this.playerObj.position.clone(),rotation:this.playerObj.rotation.clone(),
+      camera:this.camera.position.clone(),target:this.controls.target.clone(),
+      min:this.controls.minDistance,max:this.controls.maxDistance,fov:this.camera.fov,zoom:this.camera.zoom,
+      overlook:this.bayouTourOverlook,zoneName:this.state.zoneName,objective:this.state.objective,
+      interactables:this.interactables,background:this.scene.background,fog:this.scene.fog,
+      sun:this.sun?.intensity,hemi,hemiIntensity:hemi?.intensity,hemiColor:hemi?.color.clone(),hemiGround:hemi?.groundColor.clone()
+    };
+    this.clearTarget();this.act_=null;this.dodging=null;this.locoSpeed=0;this.keys={};this.setMove(0,0);
+    this.zoneGroup.visible=false;this.bayouBelow=room;this.bayouTourOverlook=false;
+    this.scene.add(room.group);room.group.add(this.playerObj);
+    this.playerObj.position.copy(room.spawn||room.anchors.exit);this.playerObj.rotation.set(0,-Math.PI*.5,0);
+    this.scene.background=new THREE.Color(0x121815);this.scene.fog=new THREE.Fog(0x161e1a,33,68);
+    if(this.sun)this.sun.intensity=.33;
+    if(hemi){hemi.intensity=.50;hemi.color.setHex(0xffebcb);hemi.groundColor.setHex(0x725848);}
+    this.interactables=[];
+    const feature=(id,point,radius,action)=>{
+      const obj=new THREE.Object3D();obj.position.copy(point);room.group.add(obj);
+      const {name,verb}=GULLET_STAIR_SPOTS[id];this.addInteract(id,name,verb,obj,radius,action);
+    };
+    feature('gullet-up',room.anchors.exit,1.7,()=>this.leaveGulletHold());
+    feature('bayou-tavern',room.anchors.tavern,1.85,()=>this.dispatchEvent(new CustomEvent('bayou-market-open',{detail:'tavern'})));
+    if(room.anchors.innkeeper)feature('gullet-innkeeper',room.anchors.innkeeper,1.30,()=>this.say('Brindle: Both rooms are yours to rest in, free of charge. Stillwater is the quiet one; Reed has the bunks. The Galley can pack you something for the road.'));
+    feature('gullet-gather',room.anchors.gather,1.75,()=>{
+      const stories=[
+        'A deckhand leaves you a seat: “You can tell a lot about a tide by what the Ledger won’t put in the window.”',
+        'Someone chalked a reminder here: the Silt Ledger’s rare lots change with the six-hour tide.',
+        'Over an empty cup, a scrap of advice: take the Pootal back to A’jol when the lanterns start to gutter.',
+      ];
+      this.say(stories[Math.floor(Date.now()/21600000)%stories.length]);
+    });
+    feature('gullet-rest-a',room.anchors.roomA,1.20,()=>this.restAtGullet('Stillwater Room'));
+    feature('gullet-rest-b',room.anchors.roomB,1.20,()=>this.restAtGullet('Reed Room'));
+    Object.assign(this.state,{inGulletHold:true,zoneName:'The Gullet · Lantern Hold',objective:'Order at the galley, join the long table, or rest in either berth. Use the stairs to return.',interact:null});
+    this.controls.minDistance=6.7;this.controls.maxDistance=20;this.camera.zoom=1;
+    this.camera.fov=this.clientWidth<560?65:54;this.camera.updateProjectionMatrix();
+    this.recenterGullet(true);this.renderer.shadowMap.needsUpdate=true;this.updateInteract();
+    this.say('Below the waterline, the stew is hot and the hull creaks with the tide.');return true;
+  }
+
+  restAtGullet(berth){
+    if(!this.bayouBelow||this.paused||this.state.mode!=='roam')return false;
+    return this.shelteredRest('inn',berth,`You wake in the ${berth}. Health, Brown, stamina and flasks restored.`);
+  }
+
+  recenterGullet(arrival=false){
+    const p=this.playerObj.position;
+    const target=new THREE.Vector3(arrival?p.x-(this.clientWidth<560?4.9:3.9):p.x,.72,0);
+    this.controls.target.copy(target);
+    this.camera.position.copy(target).add(new THREE.Vector3(arrival?6.4:3.5,arrival?10.9:9.4,arrival?11.6:10.8));
+    this.controls.update();
+  }
+
+  leaveGulletHold({quiet=false}={}){
+    const room=this.bayouBelow,r=this.bayouReturn;
+    this.cancelShelteredRest();
+    if(!room||!r)return false;
+    this.zoneGroup.add(this.playerObj);this.zoneGroup.visible=true;
+    this.playerObj.position.copy(r.position);this.playerObj.rotation.copy(r.rotation);
+    this.locoSpeed=0;this.setMove(0,0);this.keys={};this.bayouBelow=null;this.bayouReturn=null;
+    room.group.removeFromParent();room.dispose?.();
+    this.scene.background=r.background;this.scene.fog=r.fog;
+    if(this.sun)this.sun.intensity=r.sun;
+    if(r.hemi){r.hemi.intensity=r.hemiIntensity;r.hemi.color.copy(r.hemiColor);r.hemi.groundColor.copy(r.hemiGround);}
+    this.interactables=r.interactables;this.bayouTourOverlook=r.overlook;
+    Object.assign(this.state,{inGulletHold:false,zoneName:r.zoneName,objective:r.objective,interact:null});
+    this.controls.minDistance=r.min;this.controls.maxDistance=r.max;
+    this.camera.fov=r.fov;this.camera.zoom=r.zoom;this.camera.updateProjectionMatrix();
+    this.camera.position.copy(r.camera);this.controls.target.copy(r.target);this.controls.update();
+    this.renderer.shadowMap.needsUpdate=true;this.updateInteract();
+    if(!quiet)this.say('You climb back to the market deck.');return true;
   }
 
   workAnvil() {
@@ -1414,7 +1620,7 @@ class World3D extends HTMLElement {
     if(this.hearthPortal.userData.runes)this.hearthPortal.userData.runes.emissiveIntensity=active?1.2:.08;
   }
 
-  atPootal(){return this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<8.0;}
+  atPootal(){return !this.resting&&!this.bayouBelow&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<8.0;}
   useClickedPootal(object){
     let node=object;
     while(node&&node!==this.hearthPortal)node=node.parent;
@@ -1424,6 +1630,7 @@ class World3D extends HTMLElement {
     return true;
   }
   openPootal(){
+    if(this.hubTour){this.say(this.zone.id==='stillwater'?'The no-save tour stays in Stillwater. In the game, this Pootal returns to A’jol.':'The tour stays in A’jol.');return;}
     if(!this.atPootal()||this.paused||this._travelling||this.state.mode!=='roam'||this.act_||this.dodging)return;
     const from=this.zone.id;
     const message=from==='hearth'?'The Brown decides where you land. Only A’jol and the Bayou Bazaar can be chosen. Attune with a shard or Lodestone to draw a Guardian near.'
@@ -1452,7 +1659,7 @@ class World3D extends HTMLElement {
     const p = this.playerObj.position;
     let best = null, bd = Infinity;
     for (const it of this.interactables) {
-      const d = p.distanceTo(it.obj.position);
+      const d = p.distanceTo(it.obj.getWorldPosition(this._interactPoint ||= new THREE.Vector3()));
       if (d < it.radius && d < bd) { bd = d; best = it; }
     }
     const cur = this.state.interact;
@@ -1463,7 +1670,8 @@ class World3D extends HTMLElement {
   }
 
   interactAt() {
-    if (this.state.mode === 'dead' || this.state.mode === 'fight') return;
+    if (this.resting || this.paused || this.state.mode === 'dead' || this.state.mode === 'fight') return;
+    this.updateInteract();
     const it = this.interactables.find(i => i.id === (this.state.interact && this.state.interact.id));
     if (it) it.action();
   }
@@ -1568,7 +1776,7 @@ class World3D extends HTMLElement {
       if(enemy.bossMove==='boughSweep'){enemy.telegraph=this.buildBoughSweepTelegraph();this.zoneGroup.add(enemy.telegraph);}
       this.enemies.push(enemy);
     });
-    this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
+    this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
 
     const d = 30;
     this.camera.position.copy(this.playerObj.position).add(new THREE.Vector3(0, d * 0.74, d * 0.72));
@@ -1576,6 +1784,9 @@ class World3D extends HTMLElement {
   }
 
   async buildZone(zone, fromDir) {
+    this.cancelShelteredRest();
+    if(this.ajolInterior)this.leaveAjolTent({quiet:true});
+    if(this.bayouBelow)this.leaveGulletHold({quiet:true});
     if (this.zoneGroup) {
       this.scene.remove(this.zoneGroup);
       this.zoneGroup.traverse(o => {
@@ -1591,6 +1802,7 @@ class World3D extends HTMLElement {
       });
     }
     this.zone = zone;
+    this.bayouMarket=null;
     this.levelCollision = new Map();
     this.cols = zone.cols || DEFAULT_COLS;
     this.rows = zone.rows || DEFAULT_ROWS;
@@ -1632,8 +1844,12 @@ class World3D extends HTMLElement {
     if(zone.id==='stillwater')this.buildStillwaterPier();
     await this.buildActors(fromDir);
     this.zoneVisit=(this.zoneVisit||0)+1;this.guardianDown=false;
-    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.state.interact=null;
-    if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater')this.buildPootal(.23,.73);else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();}else this.buildPootal();
+    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.ajolCamp=null;this.ajolForge=null;this.ajolTraining=null;this.state.interact=null;
+    if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater'){
+      this.buildPootal(.23,.73);
+      if(this.bayouMarket?.stairs){const {name,verb}=GULLET_STAIR_SPOTS[GULLET_STAIR_ID];this.addInteract(GULLET_STAIR_ID,name,verb,this.bayouMarket.stairs,1.70,()=>this.enterGulletHold());}
+      for(const f of this.bayouMarket?.stalls||[])this.addInteract('bayou-'+f.id,f.name,f.id==='exchange'?'Read':'Browse',f.obj,f.radius,()=>this.dispatchEvent(new CustomEvent('bayou-market-open',{detail:f.id})));
+    }else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();}else this.buildPootal();
     if (procedural) this.buildRealmMinimap(); else this.removeRealmMinimap();
     // Leave character shadows intact, but exclude all static props and portal
     // details from the expensive second (shadow-map) render pass.
@@ -1642,7 +1858,7 @@ class World3D extends HTMLElement {
       if (!o.isMesh) return;
       let parent=o;
       while (parent && !actorRoots.has(parent)) parent=parent.parent;
-      if (!parent) o.castShadow=false;
+      if (!parent&&!o.userData?.hubHeroShadow) o.castShadow=false;
     });
     if(fromDir==='pootal'){const t=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+(zone.id==='stillwater'?1:2))||this.pootalTile;this.spawn=t;this.playerObj.position.copy(this.worldPos(t.x,t.y));}
 
@@ -1654,22 +1870,32 @@ class World3D extends HTMLElement {
       const fillC = new THREE.PointLight(0x8f6b78, 0.7, 40, 2); fillC.position.set(0, 10, 0); this.zoneGroup.add(fillC);
     }
     this.state.zone = zone.id;
+    if(zone.id==='stillwater'&&!this._travelling)this.state.log='Stillwater Basin. Follow the lantern pier to the Gullet.';
     this.state.zoneName = this.realm?.blend ? `${zone.name} · ${ZONES[this.realm.blend]?.name||''} verge` : zone.name;
     this.state.passage = this.realm ? { id: this.realm.passage, movement: this.realm.movement.name, omen: this.realm.movement.omen, blurb: this.realm.blurb, cleared: this.realm.cleared, guardian: this.realm.guardian, blend: this.realm.blend } : null;
     if (zone.id === 'hearth') {
       this.state.hp=this.state.hpMax; this.state.stam=this.state.stamMax; this.state.focus=this.state.focusMax;
+      this.resetMageCombat();
       this.state.flasks=this.state.flasksMax; this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
     }
-    this.state.objective=zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Explore the Bayou Bazaar. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
+    this.state.objective=zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
     this.lockOn = null;
     this.lockRing.visible = false;
     this.tellRing.material.opacity = 0;
     this.controls.enableRotate = true;
     this.state.mode = 'roam';
+    if(this.state.discipline==='mage')this.state.mageWord='';
     this.state.bossBattle = false;
     this.state.target = null;
     if (procedural) this.levelEntries = [];
     else { captureLevel(this); await applyProject(this, this.levelProject); }
+    if(zone.id==='hearth') {
+      releaseAjolYard(this,(entry,patch)=>setEntry(this,entry,{...serializeEntry(entry),...patch}));
+      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]]]);
+      for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
+        const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
+      }
+    }
     if (fromDir === 'pootal') {const tile=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+2)||this.pootalTile;this.spawn=tile;this.playerObj.position.copy(this.worldPos(tile.x,tile.y));}
     this.storyAfterZone(zone);
     this.recenter();
@@ -1697,7 +1923,7 @@ class World3D extends HTMLElement {
       await this.buildZone(zone,'pootal');
       const r=this.realm;
       this.state.log=r?`${r.movement.omen} ${r.guardian?`${realmInfo(next).boss} stirs at the far end.`:'No Guardian answers here. Its ring holds a hoard instead.'}`:zone.blurb;
-      this.state.objective=next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Explore the Bayou Bazaar. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
+      this.state.objective=next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
       this.storyObjective();
       this.saveProgress();
     }catch(error){
@@ -1750,23 +1976,43 @@ class World3D extends HTMLElement {
 
   popup(text, color, pos) {
     const cv = document.createElement('canvas');
-    cv.width = 256; cv.height = 128;
-    const cx = cv.getContext('2d');
-    cx.font = 'bold 74px Georgia, serif';
-    cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.lineWidth = 8; cx.strokeStyle = 'rgba(0,0,0,0.85)';
-    cx.strokeText(text, 128, 64);
-    cx.fillStyle = color;
-    cx.fillText(text, 128, 64);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
-    sp.scale.set(3, 1.5, 1);
-    sp.position.copy(pos).add(new THREE.Vector3(rnd(-0.4, 0.4), 2.4, 0));
-    this.scene.add(sp);
-    this.popups.push({ sp, life: 0 });
+    const size = createCombatTextBitmap(cv, text, color);
+    if (!size) return;
+    const map = new THREE.CanvasTexture(cv);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false
+    }));
+    const origin = pos.clone().add(new THREE.Vector3(rnd(-0.24, 0.24), 2.28, 0));
+    sp.position.copy(origin);
+    sp.visible = false; // First placement happens after the camera is current.
+    (this.popupScene||this.scene).add(sp);
+    this.popups.push({ sp, life: 0, origin, size });
+  }
+
+  placePopups() {
+    if (!this.popups.length || !this._popupViewport) return;
+    const c = this.camera, vp = this._popupViewport;
+    const projection = c.projectionMatrix.elements;
+    const aim = this._popupAim ??= new THREE.Vector3();
+    const center = this._popupCenter ??= new THREE.Vector3();
+    c.updateMatrixWorld();
+    for (const q of this.popups) {
+      aim.copy(q.origin).project(c);
+      center.copy(q.origin);
+      center.y += q.life * 1.55;
+      center.project(c);
+      const bounds = containCombatText(aim, center, q.size, vp);
+      q.sp.visible = !!bounds;
+      if (!bounds) continue;
+      q.sp.position.set(bounds.x, bounds.y, center.z).unproject(c);
+      q.sp.scale.set(2 * bounds.w / (vp.width * projection[0]), 2 * bounds.h / (vp.height * projection[5]), 1);
+    }
   }
 
   // ---------- engage / disengage ----------
   engage(foe) {
+    if(foe.training){foe.engaged=true;this.state.mode='fight';return true;}
     if(foe.boss&&!foe.introduced){
       foe.introduced=true;this.pendingBoss=foe;this.state.bossBattle=true;
       this.state.bossDialog={name:foe.name,line:realmInfo(this.zone.id).dialogue};
@@ -1796,17 +2042,22 @@ class World3D extends HTMLElement {
   selectTarget(foe) {
     if (!foe || foe.hp <= 0) { this.clearTarget(); return; }
     if (this.lockOn === foe) { this.clearTarget(); return; }
+    if(foe.training&&this.playerObj.position.distanceTo(foe.obj.position)>16){this.say('Move closer to the practice target.');return;}
+    if(this.lockOn?.training)this.lockOn.engaged=false;
     if (!foe.engaged&&!this.engage(foe)) return;
     this.lockOn = foe;
     this.controls.enableRotate = false;
     this.lockRing.visible = true;
     this.state.target = { name: foe.name, hp: foe.hp, hpMax: foe.hpMax };
-    this.state.log = `Focused on ${foe.name}.`;
+    this.state.log = foe.training?`Practicing on ${foe.name}. It regenerates and never fights back.`:`Focused on ${foe.name}.`;
     this.emit();
   }
 
   clearTarget() {
+    const practice=this.lockOn?.training;
+    if(practice)this.lockOn.engaged=false;
     this.lockOn = null;
+    if(practice&&this.state.mode==='fight'&&!this.enemies.some(e=>!e.training&&e.engaged&&e.hp>0)){this.state.mode='roam';this.state.autoAttack=false;}
     this.lockRing.visible = false;
     this.state.target = null;
     this.controls.enableRotate = true;
@@ -1820,13 +2071,14 @@ class World3D extends HTMLElement {
     let down = null;
     this._pointerDown = ev => { if (ev.button !== 0) return; down = { x: ev.clientX, y: ev.clientY }; };
     this._pointerUp = ev => {
-      if (!down || this.paused || ev.button !== 0) { down = null; return; }
+      if (!down || this.resting || this.paused || ev.button !== 0) { down = null; return; }
       const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y); down = null;
       if (moved > 6) return;
       const r = canvas.getBoundingClientRect();
       ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
       ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
       ray.setFromCamera(ndc, this.camera);
+      if(this.ajolInterior||this.bayouBelow)return;
       const candidates = [...(this.hearthPortal?[this.hearthPortal]:[]), ...(this.enemies?.filter(e => e.hp > 0 || (e.lootable && !e.looted)).map(e => e.obj) || []), ...(this.realmCaches||[]).filter(c=>!c.opened).map(c=>c.obj)];
       const hits = ray.intersectObjects(candidates, true);
       if (!hits.length) { this.clearTarget(); return; }
@@ -1923,7 +2175,7 @@ class World3D extends HTMLElement {
   }
 
   hurtPlayer(dmg, from) {
-    if (this.dodging && this.dodging.t < 0.3) { this.popup('miss', '#e7e0d0', this.playerObj.position); return; }
+    if ((this.state.discipline==='mage'&&this.mageEvadeT>0)||(this.dodging && this.dodging.t < 0.3)) { this.popup('miss', '#e7e0d0', this.playerObj.position); return; }
     if(Math.random()<Math.max(0,Math.min(.75,(this.characterItemStats?.EVA||0)/100))){this.popup('evade','#e7e0d0',this.playerObj.position);return;}
     let taken = Math.max(1, Math.round(dmg / this.buffMul('def')));
     if (this.blocking) {
@@ -1939,6 +2191,7 @@ class World3D extends HTMLElement {
     }
     taken=Math.max(1,taken-(this.characterItemStats?.DEF||0));
     taken=this.talentTaken(taken);
+    if(this.state.discipline==='mage'&&this.state.mageWard>0){const absorbed=Math.min(this.state.mageWard,taken);this.state.mageWard-=absorbed;taken-=absorbed;this.popup('Ward '+absorbed,'#ffd486',this.playerObj.position);}
     if (this.state.shield > 0) {
       const absorbed=Math.min(this.state.shield, Math.ceil(taken*0.65));
       this.state.shield-=absorbed; taken-=absorbed; this.shieldAbsorbed=(this.shieldAbsorbed||0)+absorbed;
@@ -1953,6 +2206,7 @@ class World3D extends HTMLElement {
     this.popup('-' + taken, '#e06a4d', this.playerObj.position);
     if (from) this.slide(this.playerObj, new THREE.Vector3().subVectors(this.playerObj.position, from.obj.position).setY(0).normalize(), 0.3);
     if (this.state.hp === 0) {
+      this.resetMageCombat();
       this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
       this.state.mode = 'dead';
       this.state.log = 'Your light goes out. A’jol calls you home.';
@@ -1996,6 +2250,13 @@ class World3D extends HTMLElement {
     dmg=Math.max(1,dmg+(this.characterItemStats?.[magic?'BRC':'ATK']||0));
     dmg=this.talentDmg(foe,dmg);
     if(Math.random()<Math.max(0,Math.min(1,(this.characterItemStats?.CRIT||0)/100)))dmg=Math.round(dmg*1.5);
+    if(foe.training){
+      hitAjolTrainingDummy(foe,dmg);
+      if(this.hubTour)this.dispatchEvent(new CustomEvent('ajol-practice-hit',{detail:{name:foe.name,damage:dmg}}));
+      this.popup(String(dmg),label||'#e7ce88',foe.obj.position);
+      this.hitStop=Math.max(this.hitStop||0,.021);
+      this.mark();return;
+    }
     foe.hp = Math.max(0, foe.hp - dmg);
     foe.flash = 0.3;
     foe.staggerT = foe.affix === 'burdened' ? 0 : 0.24;
@@ -2021,7 +2282,7 @@ class World3D extends HTMLElement {
       foe.lootId = `${this.zone.id}-${this.enemies.indexOf(foe)}-${Date.now()}`;
       this.dispatchEvent(new CustomEvent('corpse-created',{detail:{enemyId:foe.lootId,name:foe.name,boss:!!foe.boss,zone:this.zone.id,resin:foe.homeRealm||this.zone.id,elite:!!foe.elite,depth:foe.depth||0,movement:this.realm?.movement.id||null}}));
       foe.engaged = false;
-      this.state.enemies = this.enemies.filter(e => e.hp > 0).length;
+      this.state.enemies = this.enemies.filter(e => e.hp > 0 && !e.training).length;
       if (foe.boss) {
         const firstKill=!this.state.pootalKeys[this.zone.id];this.guardianDown=true;
         this.state.bossKills[this.zone.id]=true;
@@ -2075,7 +2336,7 @@ class World3D extends HTMLElement {
   setPaused(on) {
     this.paused = !!on;
     this.state.paused = this.paused;
-    if (this.paused) { this.move = { x: 0, y: 0 }; this.keys = {}; this.setBlock(false); }
+    if (this.paused) { if(this.state.discipline==='mage')this.state.mageWord=''; this.move = { x: 0, y: 0 }; this.keys = {}; this.setBlock(false); }
     this.emit();
   }
 
@@ -2099,21 +2360,26 @@ class World3D extends HTMLElement {
   }
 
   setMove(x, y) {
+    if(this.resting){this.move={x:0,y:0};return;}
     const m = Math.hypot(x, y);
     this.move = m > 1 ? { x: x / m, y: y / m } : { x, y };
   }
 
   act(kind) {
+    if(this.resting)return;
+    if((this.ajolInterior||this.bayouBelow)&&(!['interact','rest','recenter'].includes(kind)))return;
     if(kind==='boss-intro-close'){this.beginPendingBoss();return;}
     if(kind==='pootal-close'){this.closePootal();return;}
     if(kind?.startsWith('pootal:')){const id=kind.slice(7);if(id==='hearth'||id==='stillwater')this.traversePootal(id);return;}
     if(this._travelling||this.state.pootalDialog||(this.paused&&!kind?.startsWith('growthset:')))return;
     if (kind === 'light' || kind === 'heavy') this.strike(kind);
+    else if(kind?.startsWith('mage-word:'))this.pickMageWord(kind.slice(10));
+    else if(kind?.startsWith('mage-school:'))this.chooseMageSchool(kind.slice(12));
     else if (kind === 'cast') this.cast();
     else if (kind?.startsWith('skill:')) this.useSkill(kind.slice(6));
     else if (kind === 'spellswap') this.swapSpell();
     else if (kind === 'flask') this.drink();
-    else if (kind === 'rest') this.rest();
+    else if (kind === 'rest') { if(this.bayouBelow){const id=this.state.interact?.id;if(id==='gullet-rest-a'||id==='gullet-rest-b')this.interactAt();return;} if(this.ajolInterior){if(this.state.interact?.id==='bed')this.interactAt();return;} this.rest(); }
     else if (kind === 'dodge') this.dodge();
     else if (kind === 'switch') this.pickLock(1);
     else if (kind === 'interact') this.interactAt();
@@ -2128,6 +2394,8 @@ class World3D extends HTMLElement {
   }
 
   recenter() {
+    if(this.bayouBelow){this.recenterGullet();return;}
+    if(this.ajolInterior){this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);this.controls.update();return;}
     const t = this.playerObj.position.clone().add(new THREE.Vector3(0, 1.3, 0));
     this.controls.target.copy(t);
     this.camera.position.copy(t).add(new THREE.Vector3(0, 0.85, 0.7).normalize().multiplyScalar(19));
@@ -2145,12 +2413,13 @@ class World3D extends HTMLElement {
     this.controls.enableRotate = true;
     this.playerObj.position.copy(this.worldPos(this.spawn.x, this.spawn.y));
     this.enemies.forEach(e => {
+      if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
       if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
     });
-    this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
+    this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
     this.say('You wake again at the crossroads.');
   }
 
@@ -2186,21 +2455,23 @@ class World3D extends HTMLElement {
     }
   }
 
-  rest() {
+  rest(message) {
     if (this.state.mode === 'fight') { this.say('Not while something is still swinging at you.'); return; }
     this.state.hp = this.state.hpMax;
     this.state.stam = this.state.stamMax;
+    this.resetMageCombat();
     this.state.focus = this.state.focusMax;
     this.state.flasks = this.state.flasksMax;
     this.slowT=0;this.state.slowed=false;
     this.enemies.forEach(e => {
+      if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
       if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
     });
-    this.state.enemies = this.enemies.filter(e=>e.hp>0).length;
-    this.say('You kneel a while. The fords stir back to life around you.');
+    this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
+    this.say(message||'You kneel a while. The fords stir back to life around you.');
   }
 
   setMood(m) {
@@ -2231,10 +2502,12 @@ class World3D extends HTMLElement {
       if (this.keys[k]) return;
       this.keys[k] = true;
       if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(k)) ev.preventDefault();
-      if (this.paused) return;
+      if (this.resting || this.paused) return;
       if (this.state.mode === 'dead') return;
+      if(this.bayouBelow){if(k==='x')this.interactAt();return;}
       // 2.10.1: keys 1-8 fire the action bar. The app owns what sits in each slot. F still drinks.
       if (k >= '1' && k <= '8' && k.length === 1) { this.dispatchEvent(new CustomEvent('hotbar-key', { detail: { index: Number(k) - 1 } })); return; }
+      if(this.ajolInterior){if(k==='x')this.interactAt();return;}
       if (k === 'f') this.drink();
       else if (k === 'x') this.interactAt();
       else if (k === ' ') this.dodge();
@@ -2255,6 +2528,7 @@ class World3D extends HTMLElement {
     const w = this.clientWidth, h = this.clientHeight;
     if (!w || !h || w < 4 || h < 4) { requestAnimationFrame(() => this.resize()); return; }
     this.renderer.setSize(w, h, false);
+    this._popupViewport = { width: w, height: h };
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -2274,8 +2548,18 @@ class World3D extends HTMLElement {
   }
 
   update(dt, time) {
+    if(this.resting)return;
     this.tickBuffs(dt);
     if (this.editorMode) return;
+    if(this.ajolInterior||this.bayouBelow){
+      if(this.bayouBelow)this.playerObj?.userData.syncGear?.(this.characterGear);
+      if(!this.paused){this.movePlayer(dt,time);this.playerAction(dt);this.regen(dt);this.updateInteract();}
+      (this.ajolInterior||this.bayouBelow).update?.(time);
+      this.updateCamera(dt);this.updatePopups(dt);
+      this._emitT=(this._emitT||0)+dt;
+      if(this._dirty&&this._emitT>.09){this._emitT=0;this.emit();}
+      return;
+    }
     // Preserve the original waves in other realms, but do no per-frame water
     // work at all in Stillwater Basin (including opacity changes).
     if (this.zone.id !== 'stillwater' && this.water && this.waterBase) {
@@ -2298,6 +2582,7 @@ class World3D extends HTMLElement {
     if ((this.hitStop || 0) > 0) { this.hitStop = Math.max(0, this.hitStop - dt); this.updateCamera(dt * 0.2); this.updatePopups(dt * 0.2); return; }
     if (this.paused) { this.updatePopups(dt); this.updateCamera(dt); return; }
     this.playerObj?.userData.syncGear?.(this.characterGear);
+    this.tickMageCombat(dt);
     const dead = this.state.mode === 'dead';
     if(dead && this.playerObj?.userData.nativeAnimations){this.deathPoseT=Math.min(1,(this.deathPoseT||0)+dt/1.5);this.playerObj.userData.poseNative('Death_D',this.deathPoseT);}else this.deathPoseT=0;
     if((this.slowT||0)>0){this.slowT=Math.max(0,this.slowT-dt);if(this.slowT===0){this.state.slowed=false;this.mark();}}
@@ -2311,7 +2596,7 @@ class World3D extends HTMLElement {
       this.regen(dt);
       this.updateInteract();
     }
-    this.updateStory(dt, time);
+    if(!this.hubTour)this.updateStory(dt, time);
     if (this.hearthPortal) {
       this.hearthPortal.userData.disc.material.emissiveIntensity = 0.95 + Math.sin(time*3)*.2;
       this.hearthPortal.userData.disc.rotation.z = time * 0.12;
@@ -2324,7 +2609,8 @@ class World3D extends HTMLElement {
     }
     this.enemyAI(dt, time);
     this.updateRealm(dt, time);
-    if (this.zone.id === 'hearth') this.updateAjolDressing(time);
+    if (this.zone.id === 'hearth'){this.updateAjolDressing(time);updateAjolCamp(this.ajolCamp,time);tickAjolForge(this.ajolForge,this.camera,time);}
+    if(this.zone.id==='stillwater')this.bayouMarket?.update?.(time);
     this.updateCamera(dt);
     this.updatePopups(dt);
 
@@ -2482,6 +2768,7 @@ class World3D extends HTMLElement {
         if (torso) torso.rotation.x = -0.08 - Math.sin(nt*Math.PI)*0.08;
         if (shield) shield.position.x = -0.92;
       }
+      if(a.mage&&!a.done&&a.t>=sp.cast){a.done=true;this.settleMageCast(a);}
       if (knightSp) this.knightSpellTick(a, dt);
       else if (sp.key==='charge' && a.t>=0.12 && a.t<=sp.cast+0.12) {
         const direction=new THREE.Vector3(Math.sin(this.playerObj.rotation.y),0,Math.cos(this.playerObj.rotation.y));
@@ -2493,7 +2780,7 @@ class World3D extends HTMLElement {
           this.popup('FART CHARGE','#cfa974',this.playerObj.position);
         }
       }
-      if (!knightSp && !a.done && a.t >= sp.cast) {
+      if (!a.mage && !knightSp && !a.done && a.t >= sp.cast) {
         a.done = true;
         if (sp.key==='guard') {
           this.state.shield=Math.min(Math.round(this.state.hpMax*0.30),Math.max(0,this.state.shield)+Math.round(this.state.hpMax*0.30));
@@ -2607,6 +2894,12 @@ class World3D extends HTMLElement {
     let tell = 0;
 
     for (const e of this.enemies) {
+      if(e.training){
+        e.engaged=this.lockOn===e;
+        tickAjolTrainingDummy(e,dt);
+        if(this.lockOn===e&&p.distanceTo(e.obj.position)>16)this.clearTarget();
+        continue;
+      }
       if (e.hp <= 0) {
         if (e.obj.visible && (e.deathT || 0) < 0.62) {
           e.deathT = (e.deathT || 0) + dt;
@@ -2619,6 +2912,7 @@ class World3D extends HTMLElement {
         }
         continue;
       }
+      e.mageRootT=Math.max(0,(e.mageRootT||0)-dt);
       if ((e.stunT || 0)>0){e.stunT=Math.max(0,e.stunT-dt);e.obj.rotation.z=Math.sin(e.stunT*18)*0.08;e.cool=Math.max(e.cool,0.4);continue;}
       if ((e.staggerT || 0) > 0) { e.staggerT = Math.max(0,e.staggerT-dt); e.obj.rotation.z = Math.sin(e.staggerT*36)*0.16; }
       else e.obj.rotation.z *= 0.82;
@@ -2668,6 +2962,7 @@ class World3D extends HTMLElement {
           e.obj.rotation.x = Math.sin(time*4 + e.home.x)*0.025;
           const attackRange=e.bossMove==='boughSweep'?3.7:2.5;
           if (d > attackRange) {
+            if(e.mageRootT>0)continue;
             to.normalize();
             const strafe = Math.sin(time * 0.8 + e.hpMax) * 0.25;
             const side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(strafe);
@@ -2777,6 +3072,25 @@ class World3D extends HTMLElement {
 
   updateCamera(dt) {
     const p = this.playerObj.position;
+    if(this.bayouBelow){
+      if(!this.paused&&this.inputDir().lengthSq()>.01){
+        const target=this.controls.target;
+        const dx=(p.x-target.x)*(1-Math.exp(-dt*4)),dz=(p.z*.49-target.z)*(1-Math.exp(-dt*4));
+        target.x+=dx;target.z+=dz;this.camera.position.x+=dx;this.camera.position.z+=dz;
+      }
+      return;
+    }
+    let pierLead=0;
+    if(this.hubTour&&this.zone?.id==='stillwater'){
+      const g=this.gridOf(p.x,p.z);
+      pierLead=bayouPierLead(g.x,g.y);
+    }
+    if(this.hubTour&&this.bayouTourOverlook){
+      if(this.inputDir().lengthSq()<.01)return;
+      this.bayouTourOverlook=false;
+      if(pierLead===0){this.camera.fov=50;this.camera.updateProjectionMatrix();}
+      this.controls.maxDistance=24;
+    }
     const k = 1 - Math.pow(0.0015, dt);
     if (this.state.mode === 'fight' && this.lockOn && this.lockOn.hp > 0) {
       const foe = this.lockOn.obj.position;
@@ -2787,7 +3101,13 @@ class World3D extends HTMLElement {
       this.camera.position.lerp(want, k * 0.75);
       this.controls.target.lerp(mid, k);
     } else {
-      this.controls.target.lerp(p.clone().add(new THREE.Vector3(0, 1.3, 0)), k);
+      const focus=p.clone().add(new THREE.Vector3(0, 1.3, 0));
+      if(pierLead>0){
+        const [x,z]=STILLWATER_PIER[0],[endX,endZ]=STILLWATER_PIER.at(-1);
+        const lead=5.75*pierLead/Math.hypot(endX-x,endZ-z);
+        focus.x+=(endX-x)*lead;focus.z+=(endZ-z)*lead;focus.y+=.34*pierLead;
+      }
+      this.controls.target.lerp(focus, k);
     }
     if ((this.cameraKick || 0) > 0) {
       this.cameraKick = Math.max(0, this.cameraKick - dt * 2.8);
@@ -2801,10 +3121,9 @@ class World3D extends HTMLElement {
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const q = this.popups[i];
       q.life += dt;
-      q.sp.position.y += dt * 2.1;
-      q.sp.material.opacity = Math.max(0, 1 - q.life / 0.85);
-      if (q.life > 0.85) {
-        this.scene.remove(q.sp);
+      q.sp.material.opacity = Math.max(0, 1 - Math.max(0, q.life - 0.5) / 0.55);
+      if (q.life > 1.05) {
+        q.sp.removeFromParent();
         q.sp.material.map.dispose();
         q.sp.material.dispose();
         this.popups.splice(i, 1);
@@ -2814,5 +3133,6 @@ class World3D extends HTMLElement {
 }
 
 Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
+Object.assign(World3D.prototype, mageMethods);
 
 if (!customElements.get('world-3d')) customElements.define('world-3d', World3D);

@@ -1,8 +1,8 @@
 # Browncraft Dev Log
 
-Last updated: 2026-11-29
-Current build: Alpha 2.11.1 · Knight Ability Art
-Next build: to be decided
+Last updated: 2026-12-14
+Current build: Alpha 2.12.5 · The Lantern Hold
+Next milestone: a Pootal travel map with charted permanent locales and routes into procedural passages
 
 This is the running record of where Browncraft stands. It is updated with every release: pending work moves to Released, and new work is added to Pending. Full detail for each release is in that version's ALPHA_<version>_NOTES.md, inside its folder under BROWNCRAFT/_Alpha. The Google Doc "Browncraft Dev Log" in BROWNCRAFT/_Alpha is the live copy.
 
@@ -10,6 +10,11 @@ This is the running record of where Browncraft stands. It is updated with every 
 
 | Version | Status | Title | Date |
 |---|---|---|---|
+| 2.12.5 | Alpha release | The Lantern Hold: dry stairs, Brindle, and shelter rest fades | 2026-12-14 |
+| 2.12.4 | Playtest | Walkable Lantern Hold and five dressed stallkeepers | 2026-12-14 |
+| 2.12.3 | Playtest | Port rail junction and continuous deck runner | 2026-12-14 |
+| 2.12.2 | Playtest | Bayou Bazaar finish and boarding passes | 2026-12-13 |
+| 2.11.2 | Released | All 130 fitted equipment models | Dec. 2026 |
 | 2.11.1 | Released | Knight Ability Art | 2026-11-29 |
 | 2.11.0 | Released | The Missing Minute | 2026-11-29 |
 | 2.10.1 | Released | The Action Bar | 2026-11-28 |

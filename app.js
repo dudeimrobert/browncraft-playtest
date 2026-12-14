@@ -1,3 +1,11 @@
+import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js';
+import {createBayouMarketUI} from './assets/bayou-market-ui.js';
+import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
+import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js';
+import {createAjolCooking} from './assets/ajol-cooking.js';
+import {normalizeRetro} from './assets/retro-world.js';
+import {renderMageTray} from './assets/mage-hotbar.js';
+import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
 import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';
 import { rewardProfile } from './assets/realm-gen.js?v=2.11.2';
 import { createSpeciesPreview } from './assets/species-preview.js?v=2.11.2';
@@ -10,6 +18,7 @@ const q = s => document.querySelector(s);
 const entry = q('#entry');
 const characterSelect = q('#characterSelect');
 const game = q('#game');
+let retroMode='off';try{const value=new URLSearchParams(location.search).get('render');retroMode=normalizeRetro(value??localStorage.getItem('browncraft-render-test'));}catch{}
 const worldMount = q('#worldMount');
 const menu = q('#menu');
 const panel = q('#menuPanel');
@@ -124,7 +133,14 @@ const croakKey=profile=>`browncraft-croaks-v1-${profile?.id||'guest'}`;
 const lootBagKey=profile=>`browncraft-loot-items-v1-${profile?.id||'guest'}`;
 const corpseRewards=new Map();
 let openCorpseId=null;
-const getCroaks=()=>Math.max(0,Number(localStorage.getItem(croakKey(selectedProfile()))||0)||0);
+function getCroaks(profile=selectedProfile()){
+  let p=null;try{p=readBayouPurse(localStorage,profile?.id);}catch{}
+  return p?.croaks??Math.max(0,Math.floor(Number(localStorage.getItem(croakKey(profile))||0)||0));
+}
+function writeCroaks(profile,total){
+  const current=readBayouPurse(localStorage,profile?.id),croaks=Math.max(0,Math.round(total));
+  if(current)writeBayouPurse(localStorage,profile.id,{...current,croaks});else localStorage.setItem(croakKey(profile),String(croaks));
+}
 const walletParts=amount=>({gold:Math.floor(amount/100),silver:Math.floor(amount%100/10),copper:amount%10});
 // 2.9.1 · Old starter and keepsake IDs in saved data are renamed to their standard IDs on load.
 const LEGACY_ID_MAP={"rusty_sword": "BC-STR-0001", "dull_dagger": "BC-STR-0002", "warped_wand": "BC-STR-0003", "branch_staff": "BC-STR-0004", "wooden_guard": "BC-STR-0005", "worn_tunic": "BC-STR-0006", "faded_robe": "BC-STR-0007", "patched_vest": "BC-STR-0008", "moss_wrap": "BC-STR-0009", "cracked_helm": "BC-STR-0010", "mossy_boots": "BC-STR-0011", "trophy-amber-resin": "BC-RSN-0001", "trophy-brownstone": "BC-RSN-0002", "trophy-spore-cinder": "BC-RSN-0003"};
@@ -177,7 +193,7 @@ function takeCorpseRow(index){
   const corpse=corpseRewards.get(openCorpseId);if(!corpse)return;
   const row=corpse.rows[index];if(!row)return;
   if(row.kind!=='currency'&&!bagFits(row)){world?.say?.(bagFullMessage());const msg=q('#corpseLootFull');if(msg)msg.hidden=false;return false;}
-  if(row.kind==='currency')localStorage.setItem(croakKey(selectedProfile()),String(getCroaks()+row.amount));
+  if(row.kind==='currency')writeCroaks(selectedProfile(),getCroaks()+row.amount);
   else if(ITEM_BY_ID[row.id]){const gear=getGear(selectedProfile());gear.inventory.push(row.id);saveGear(selectedProfile(),gear);}else {const items=getCollectedLoot();items.push({...row});saveCollectedLoot(items);}
   if(String(row.id).startsWith('BC-RSN-'))world?.storyEvidence?.('resin');
   corpse.rows.splice(index,1);bagSignature='';renderWallet();
@@ -270,6 +286,7 @@ const LEGACY_SAVE = 'browncraft-build05-progress';
 const MAX_CHARACTERS = 8;
 const DISCIPLINES = {
   knight: { label: 'Knight', blurb: 'Steel and steadfast guard', vitality: 2, might: 2, arcana: 2, endurance: 2, stamRegen: 1 },
+  mage: { label: 'Mage', blurb: 'Pair words to shape Pressure, Release and Return', vitality: 1, might: 1, arcana: 4, endurance: 2, stamRegen: 1 },
   caster: { label: 'Warlock', blurb: 'Forbidden Brown arts', vitality: 1, might: 1, arcana: 4, endurance: 2, stamRegen: 1 },
   rogue: { label: 'Rogue', blurb: 'Speed and precision', vitality: 1, might: 2, arcana: 2, endurance: 3, stamRegen: 1.4 },
   shaman: { label: 'Shaman', blurb: 'Primal rites and renewal', vitality: 2, might: 1, arcana: 3, endurance: 2, stamRegen: 1.12 }
@@ -305,13 +322,17 @@ const GEAR={...LEGACY_GEAR,...ITEM_BY_ID};
 const GEAR_SLOTS=SLOTS;
 const STARTER_GEAR={
   knight:{mainHand:'BC-STR-0001',offhand:'BC-STR-0005',chest:'BC-STR-0006'},
+  mage:{mainHand:'BC-STR-0003',chest:'BC-STR-0007'},
   caster:{mainHand:'BC-STR-0003',chest:'BC-STR-0007'},
   rogue:{mainHand:'BC-STR-0002',chest:'BC-STR-0008'},
   shaman:{mainHand:'BC-STR-0004',chest:'BC-STR-0009'}
 };
 const gearKeyFor=id=>`browncraft-gear-v1:${id}`;
-function getGear(profile){if(!profile)return null;let data;try{data=JSON.parse(localStorage.getItem(gearKeyFor(profile.id))||'null')}catch{};if(data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped){data.inventory=data.inventory.map(migrateId);for(const k of Object.keys(data.equipped))data.equipped[k]=migrateId(data.equipped[k]);}return data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped?data:{equipped:{...STARTER_GEAR[profile.discipline]||STARTER_GEAR.knight},inventory:[]};}
-function saveGear(profile,data){localStorage.setItem(gearKeyFor(profile.id),JSON.stringify(data));}
+function getGear(profile){if(!profile)return null;let data;try{data=readBayouPurse(localStorage,profile.id)?.gear??JSON.parse(localStorage.getItem(gearKeyFor(profile.id))||'null')}catch{};if(data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped){data.inventory=data.inventory.map(migrateId);for(const k of Object.keys(data.equipped))data.equipped[k]=migrateId(data.equipped[k]);}return data&&typeof data==='object'&&Array.isArray(data.inventory)&&data.equipped?data:{equipped:{...STARTER_GEAR[profile.discipline]||STARTER_GEAR.knight},inventory:[]};}
+function saveGear(profile,data){
+ const current=readBayouPurse(localStorage,profile.id);
+ if(current)writeBayouPurse(localStorage,profile.id,{...current,gear:data});else localStorage.setItem(gearKeyFor(profile.id),JSON.stringify(data));
+}
 function transferGear(profile,itemId,source,slot){
  const data=getGear(profile),item=GEAR[itemId];if(!data||!item)return false;
  const level=state&&world?.profile?.id===profile.id?state.level:progressFor(profile).level;
@@ -678,7 +699,7 @@ function openCreator(){
 function closeCreator(){ q('#newCharacterModal').hidden=true;document.body.classList.remove('creating'); q('.character-stage').prepend(q('#characterPreview')); preview?.resize(); renderRoster(); }
 function updateCreatorPreviewLabel(){const d=DISCIPLINES[selectedDiscipline]||DISCIPLINES.knight;q('#creatorPreviewLabel').textContent=`${FROGS[selectedFrog]?.label||'Tree Frog'} · ${d.label}`;q('#creatorSubmit').textContent=`Begin as ${d.label}`;renderClassDetail();renderSkinSwatches();}
 // 2.10.0 · Creator helpers: class detail, skin presets, random names.
-const CLASS_KIT={knight:['Fart Charge','Brown Strike','Brown Shield'],caster:['Brown Bolt','Heavy Strike','Brown Mend'],rogue:['Brown Bolt','Heavy Strike','Brown Mend'],shaman:['Brown Bolt','Heavy Strike','Brown Mend']};
+const CLASS_KIT={mage:['Hold In','Push Out','Pull Back','3 cross-school spells'],knight:['Fart Charge','Brown Strike','Brown Shield'],caster:['Brown Bolt','Heavy Strike','Brown Mend'],rogue:['Brown Bolt','Heavy Strike','Brown Mend'],shaman:['Brown Bolt','Heavy Strike','Brown Mend']};
 function renderClassDetail(){const d=DISCIPLINES[selectedDiscipline]||DISCIPLINES.knight,gear=Object.values(STARTER_GEAR[selectedDiscipline]||{}).map(id=>LEGACY_GEAR[id]?.name).filter(Boolean);
   const stat=k=>`<span><b>${d[k]}</b>${{vitality:'Fiber',might:'Pressure',arcana:'Brown',endurance:'Gut'}[k]}</span>`;
   q('#classDetail').innerHTML=`<div class="cd-stats">${['vitality','might','arcana','endurance'].map(stat).join('')}</div><p><small>Abilities</small>${CLASS_KIT[selectedDiscipline].map((n,i)=>`<em>${i+1}</em> ${esc(n)}`).join(' · ')}</p><p><small>Starts with</small>${esc(gear.join(', '))}</p><p class="cd-tree ${selectedDiscipline==='knight'?'ready':''}">${selectedDiscipline==='knight'?'Talent tree: The Disciplined Vessel':'Talent tree coming soon. Points are banked.'}</p>`;}
@@ -713,11 +734,28 @@ q('#newCharacterForm').addEventListener('submit',e=>{
 q('#deleteCharacterBtn').addEventListener('click',()=>{
   const p=selectedProfile(); if(!p) return;
   if(!confirm(`Delete ${p.name}? This removes this character's local progression.`)) return;
-  characters=characters.filter(c=>c.id!==p.id); persistCharacters(); localStorage.removeItem(saveKeyFor(p.id)); localStorage.removeItem(gearKeyFor(p.id));
+  characters=characters.filter(c=>c.id!==p.id); persistCharacters(); localStorage.removeItem(saveKeyFor(p.id)); localStorage.removeItem(gearKeyFor(p.id)); localStorage.removeItem(bayouPurseKey(p.id));
   selectedCharacterId=characters[0]?.id||null; renderRoster();
 });
 q('#enterRealmBtn').addEventListener('click',()=>{ const p=selectedProfile(); if(p) startGame(p); });
 
+let cookSession=null,fieldbook=null,bayouMarketUI=null;
+const campCooking=createAjolCooking({
+  readInventory:()=>cookSession?getGear(cookSession.profile)?.inventory:null,
+  slotsUsed:ids=>bagSlotsUsed({...getGear(cookSession.profile),inventory:ids}),
+  capacity:()=>bagCapacity(cookSession.profile),
+  commit:(next,expected)=>{
+    if(!cookSession||world!==cookSession.world||world.zone?.id!=='hearth'||world.ajolInterior||world.state.interact?.id!=='campfire')return false;
+    const p=cookSession.profile,gear=getGear(p);
+    if(gear?.inventory.length!==expected.length||!gear.inventory.every((id,i)=>id===expected[i]))return false;
+    saveGear(p,{...gear,inventory:next});
+    world.characterGear={...gear,inventory:next};
+    bagSignature='';
+    return true;
+  },
+  onOpen:()=>cookSession?.world.setPaused(true),
+  onClose:()=>{cookSession?.world.setPaused(false);cookSession=null;},
+});
 function startGame(profile){
   stopTitleMusic();
   stopRealmMusic();
@@ -731,6 +769,37 @@ function startGame(profile){
   world.characterGear=getGear(profile);
   world.characterItemStats=equipmentStats(world.characterGear,GEAR);
   world.setFlaskBonus?.(getFlaskVessels());
+  world.addEventListener('campfire-open',()=>{
+    if(!menu.hidden||!bag.hidden||campCooking.openNow)return;
+    cookSession={profile,world};if(!campCooking.open())cookSession=null;
+  });
+  world.addEventListener('tent-wardrobe',()=>openBag());
+  const ownerWorld=world;
+  fieldbook=createAjolFieldbook({
+    notes:createFieldNotes(profile.id,localStorage),
+    onOpen:()=>ownerWorld.setPaused(true),
+    onClose:()=>ownerWorld.setPaused(false),
+  });
+  world.addEventListener('tent-fieldbook',e=>fieldbook?.open(e.detail));
+  const marketSession=()=>({
+    level:ownerWorld.state.level,fragments:fragmentsHeld(),croaks:getCroaks(profile),
+    inventory:getGear(profile).inventory, capacity:bagCapacity(profile),
+    receipts:readBayouPurse(localStorage,profile.id)?.receipts,
+    slotsUsed:inventory=>bagSlotsUsed({...getGear(profile),inventory}),
+  });
+  bayouMarketUI=createBayouMarketUI({
+    getSnapshot:stall=>bayouSnapshot(stall,marketSession()),
+    purchase:(stall,key,quote)=>{
+      if(world!==ownerWorld||world.zone?.id!=='stillwater'||world.state.mode!=='roam'||world.state.interact?.id!=='bayou-'+stall||((stall==='tavern')!==!!world.bayouBelow))return {ok:false,message:'Step back up to this counter to trade.'};
+      return bayouTrade(stall,key,marketSession,quote,next=>{
+        writeBayouPurse(localStorage,profile.id,{croaks:next.croaks,gear:{...getGear(profile),inventory:next.inventory},receipts:next.receipts});
+        world.characterGear=getGear(profile);bagSignature=''; try{renderWallet();if(!bag.hidden)renderBag();}catch(error){console.warn('Market purchase saved; HUD refresh postponed',error);}
+      });
+    },
+    onOpen:()=>ownerWorld.setPaused(true),
+    onClose:()=>ownerWorld.setPaused(false),
+  });
+  world.addEventListener('bayou-market-open',e=>bayouMarketUI?.open(e.detail));
   world.addEventListener('merchant-open',e=>openTrader(e.detail));
   world.addEventListener('talents-open',e=>openTalents(e.detail));
   world.addEventListener('hotbar-key',e=>useHotbar(e.detail.index));
@@ -740,11 +809,13 @@ function startGame(profile){
   world.addEventListener('corpse-created',e=>makeCorpseRewards(e.detail));
   world.addEventListener('corpse-loot',e=>openLoot(e.detail));
   world.addEventListener('worldstate', e=>{ state=e.detail; renderHud(state); syncRealmMusic(state); });
+  world.setRetroMode?.(retroMode);
   worldMount.appendChild(world);
   q('#playerName').textContent=profile.name;
   requestAnimationFrame(()=>world.resize?.());
 }
 function destroyWorld(){
+  campCooking.close();fieldbook?.destroy();fieldbook=null;bayouMarketUI?.destroy();bayouMarketUI=null;
   hideDeathScreen();
   closeLoot();corpseRewards.clear();
   if(world){ try{ world.setPaused?.(true); world.remove(); }catch(_){} world=null; state=null; }
@@ -802,7 +873,7 @@ deathQuitBtn.addEventListener('click',()=>{
   openCharacterSelect();
 });
 
-function openMenu(){ if(!world||state?.pootalDialog||state?.loading)return; closeBag();menu.hidden=false; world.setPaused?.(true); renderMenu(); }
+function openMenu(){ if(!world||world.resting||state?.pootalDialog||state?.loading)return; closeBag();menu.hidden=false; world.setPaused?.(true); renderMenu(); }
 function closeMenu(){ menu.hidden=true; world?.setPaused?.(false); }
 q('#menuBtn').addEventListener('click',openMenu); q('#resumeBtn').addEventListener('click',closeMenu);
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{ if(b.dataset.tab==='inventory'||b.dataset.tab==='equipment'){openBag();return;} currentTab=b.dataset.tab; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b)); renderMenu(); }));
@@ -832,11 +903,13 @@ function renderMenu(){
   else {
     panel.innerHTML=`<h2>Settings</h2><div class="sub">System and controls</div>
       <div class="setting-line"><div><strong>Control Layout</strong><small>Desktop keeps the screen clean; Mobile restores the movement wheel.</small></div><select id="layoutSelect"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></div>
+      <div class="setting-line"><div><strong>World render test</strong><small>Retro affects the 3D scene only; text and controls stay sharp.</small></div><select id="retroSelect" aria-label="World render test"><option value="off">Standard</option><option value="fine">Retro · Fine</option><option value="chunky">Retro · Chunky</option></select></div>
       <div class="setting-line"><div><strong>Music</strong><small>Area themes and battle music.</small></div><button id="musicToggleBtn" class="system-action">${soundEnabled?'On':'Off'}</button></div>
       <div class="setting-line"><div><strong>Targeting</strong><small>Click an enemy to lock on. Click it again or empty ground to release.</small></div><span>Manual</span></div>
       <div class="setting-line"><div><strong>Rig Debug</strong><small>Show the procedural Frog Knight bone hierarchy in the realm.</small></div><button id="rigDebugBtn" class="system-action">${skeletonDebug?'On':'Off'}</button></div>
       <div class="setting-line"><div><strong>Character</strong><small>Return to your roster without ending the session.</small></div><button id="switchCharacterBtn" class="system-action">Character Select</button></div>
       <div class="setting-line danger-line"><div><strong>Session</strong><small>Return to the Browncraft title screen.</small></div><button id="logoutMenuBtn" class="system-action">Log Out</button></div>`;
+    const grade=panel.querySelector('#retroSelect');grade.value=retroMode;grade.addEventListener('change',()=>{retroMode=normalizeRetro(grade.value);world?.setRetroMode(retroMode);try{localStorage.setItem('browncraft-render-test',retroMode);}catch{}});
     const sel=panel.querySelector('#layoutSelect'); sel.value=layout; sel.addEventListener('change',()=>{layout=sel.value; localStorage.setItem('browncraft-control-layout',layout); applyLayout();});
     const musicBtn=panel.querySelector('#musicToggleBtn'); if(musicBtn) musicBtn.onclick=()=>{ toggleSound(); renderMenu(); };
     const rigBtn=panel.querySelector('#rigDebugBtn'); if(rigBtn) rigBtn.onclick=()=>{ skeletonDebug=!skeletonDebug; world?.setSkeletonDebug?.(skeletonDebug); renderMenu(); };
@@ -852,7 +925,7 @@ const pad=q('#movePad'), knob=q('#moveKnob'); let pid=null;
 function moveFromEvent(e){ if(!world)return; const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,m=Math.hypot(dx,dy)||1,k=Math.min(1,max/m),x=dx/max*k,y=dy/max*k; knob.style.transform=`translate(${x*max}px,${y*max}px)`; world.setMove?.(x,y); }
 pad.addEventListener('pointerdown',e=>{pid=e.pointerId;pad.setPointerCapture(pid);moveFromEvent(e)}); pad.addEventListener('pointermove',e=>{if(e.pointerId===pid)moveFromEvent(e)}); function endPad(e){if(pid!==null&&e.pointerId===pid){pid=null;knob.style.transform='';world?.setMove?.(0,0)}} pad.addEventListener('pointerup',endPad); pad.addEventListener('pointercancel',endPad);
 addEventListener('resize',applyLayout);
-addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;if(e.key==='Escape'&&!q('#hotbarPicker').hidden){e.preventDefault();closeHotbarPicker();return;}if(e.key==='Escape'&&!talentsEl.hidden){e.preventDefault();closeTalents();return;}if(e.key.toLowerCase()==='n'&&!game.hidden&&trader.hidden&&q('#corpseLoot').hidden&&bag.hidden){e.preventDefault();talentsEl.hidden?openTalents({atWell:false}):closeTalents();return;}if(e.key.toLowerCase()==='b'&&!game.hidden&&q('#corpseLoot').hidden&&trader.hidden){e.preventDefault();bag.hidden?openBag():closeBag();return;}if(e.key==='Escape'&&!q('#corpseLoot').hidden){e.preventDefault();closeLoot();return;}if(e.key==='Escape'&&!bag.hidden){e.preventDefault();closeBag();return;}if(e.key==='Escape'&&!trader.hidden){e.preventDefault();closeTrader();return;} if(e.key==='Escape'&&state?.pootalDialog){e.preventDefault();world?.act('pootal-close');return;} if(e.key==='Escape'&&!q('#newCharacterModal').hidden){closeCreator();return;} if(e.key==='Escape'&&!game.hidden){menu.hidden?openMenu():closeMenu();} });
+addEventListener('keydown',e=>{if(world?.resting){e.preventDefault();return;}if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;if(e.key==='Escape'&&!q('#hotbarPicker').hidden){e.preventDefault();closeHotbarPicker();return;}if(e.key==='Escape'&&!talentsEl.hidden){e.preventDefault();closeTalents();return;}if(e.key.toLowerCase()==='n'&&!game.hidden&&trader.hidden&&q('#corpseLoot').hidden&&bag.hidden){e.preventDefault();talentsEl.hidden?openTalents({atWell:false}):closeTalents();return;}if(e.key.toLowerCase()==='b'&&!game.hidden&&q('#corpseLoot').hidden&&trader.hidden){e.preventDefault();bag.hidden?openBag():closeBag();return;}if(e.key==='Escape'&&!q('#corpseLoot').hidden){e.preventDefault();closeLoot();return;}if(e.key==='Escape'&&!bag.hidden){e.preventDefault();closeBag();return;}if(e.key==='Escape'&&!trader.hidden){e.preventDefault();closeTrader();return;} if(e.key==='Escape'&&state?.pootalDialog){e.preventDefault();world?.act('pootal-close');return;} if(e.key==='Escape'&&!q('#newCharacterModal').hidden){closeCreator();return;} if(e.key==='Escape'&&!game.hidden){menu.hidden?openMenu():closeMenu();} });
 
 function applyPreviewStarterVisuals(model,discipline){
   // Temporary, class-specific visual identifiers. Replace with rig-bound class armor GLBs later.
@@ -960,7 +1033,7 @@ const LOOT_SELL=4; // resin, trophies and other loose materials
 // Function declarations: World setup can ask for these before this part of the module has run.
 function flaskVesselKey(profile){return `browncraft-flask-vessels-v1-${profile?.id||'guest'}`;}
 function getFlaskVessels(profile=selectedProfile()){return Math.max(0,Math.min(3,Number(localStorage.getItem(flaskVesselKey(profile)))||0));}
-const setCroaks=n=>{localStorage.setItem(croakKey(selectedProfile()),String(Math.max(0,Math.round(n))));renderWallet();};
+const setCroaks=n=>{writeCroaks(selectedProfile(),n);renderWallet();};
 const fragmentsHeld=()=>Object.values(state?.pootalKeys||{}).filter(Boolean).length;
 const priceOf=item=>item?.id&&GEAR[item.id]?sellValue(GEAR[item.id]):item?.id===null?0:LOOT_SELL;
 const croakText=n=>{const p=walletParts(n);return [p.gold&&`${p.gold}g`,p.silver&&`${p.silver}s`,(p.copper||!n)&&`${p.copper}c`].filter(Boolean).join(' ');};
@@ -1083,7 +1156,19 @@ function slotView(e,s){
 }
 let hotbarSig='',hotbarPress=null;
 function renderHotbar(s){
-  if(!s)return;const bar=getHotbar();const views=bar.map(e=>slotView(e,s));
+  if(!s)return;
+  const mage=s.discipline==='mage';
+  game.classList.toggle('mage-active',mage);
+  for(const id of ['#mageDesktop','#mageMobile']){
+    const host=q(id);host.hidden=!mage;if(mage)renderMageTray(host,s);
+  }
+  for(const id of ['#hotbar','#mobileHotbar'])q(id).hidden=mage;
+  for(const box of document.querySelectorAll('.mage-focus')){
+    box.hidden=!mage||s.mode!=='roam'||s.zone!=='hearth';
+    if(box.querySelector('select').value!==(s.mageSchool||''))box.querySelector('select').value=s.mageSchool||'';
+  }
+  if(mage){hotbarSig='';q('#pressureRow').hidden=true;return;}
+  const bar=getHotbar();const views=bar.map(e=>slotView(e,s));
   const sig=bar.map(e=>e?(e.t+(e.k||e.id||'')):'-').join()+'|'+views.map(v=>v.locked?1:0).join('')+'|'+(s.discipline||'');
   const hosts=[q('#hotbar'),q('#mobileHotbar')];
   if(sig!==hotbarSig){hotbarSig=sig;
@@ -1101,7 +1186,9 @@ function renderHotbar(s){
   const auto=!!s.autoAttack;q('#autoDot').className=auto?'on':'';const at=auto?'Auto-attack on':s.mode==='fight'?'Select a foe to start swinging':'Auto-attack ready';if(q('#autoText').textContent!==at)q('#autoText').textContent=at;
 }
 const renderKit=renderHotbar;
-function useHotbar(i){const e=getHotbar()[i];if(!world||!state)return;if(!e){openHotbarPicker(i);return;}
+function useHotbar(i){if(!world||!state)return;
+  if(state.discipline==='mage'){if(MAGE_WORDS[i])world.act('mage-word:'+MAGE_WORDS[i]);else if(i===7)world.act('flask');return;}
+  const e=getHotbar()[i];if(!e){openHotbarPicker(i);return;}
   if(e.t==='flask'){world.act('flask');return;}
   if(e.t==='skill'){world.act('skill:'+e.k);return;}
   const row=bagRowFor(e.id);if(!row){world.say?.(`No ${GEAR[e.id]?.name||'item'} left in your bag.`);return;}useBagConsumable(row);hotbarSig='';renderHotbar(state);}
@@ -1233,3 +1320,6 @@ async function startBrownTraverse(){
   const roll=await world?.traverseBrown(pick?{kind:pick.kind,realm:pick.realm}:null);
   if(roll&&pick)world?.say?.(`${GEAR[pick.id].name} spent. ${roll.guardian?'A Guardian answers.':'No Guardian answered this time.'}`);
 }
+
+for(const host of document.querySelectorAll('.mage-tray'))host.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.word)world?.act('mage-word:'+b.dataset.word);else if(b.classList.contains('mage-flask'))world?.act('flask');});
+for(const el of document.querySelectorAll('.mage-focus select'))el.addEventListener('change',()=>world?.act('mage-school:'+el.value));

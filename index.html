@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Browncraft — Alpha 2.11.2 · The Missing Minute</title>
+  <title>Browncraft — Alpha 2.12.5 · Bayou Bazaar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=2.11.2" />
+  <link rel="stylesheet" href="./styles.css?v=2.11.3" />
+  <link rel="stylesheet" href="./assets/mage-hotbar.css?v=2.11.3" />
   <link rel="stylesheet" href="./assets/character-select-dusk.css?v=2.11.2" />
-  <script type="importmap">
+  <link rel="stylesheet" href="./assets/rest-transition.css?v=2.12.5">
+<script type="importmap">
   {
     "imports": {
       "three": "./assets/vendor/three/build/three.module.js",
@@ -45,13 +47,16 @@
           <button id="loginBtn" class="original-login-primary" type="button">Sign In</button>
           <div class="original-login-links">
             <button id="guestBtn" type="button">Enter as guest</button>
+            <a href="./mage-lab.html" class="mage-lab-link">Mage 3D effects lab</a>
+            <a href="./ajol-tour.html" class="mage-lab-link">A’jol playtest</a>
+            <a href="./bayou-tour.html" class="mage-lab-link">Bayou Bazaar playtest</a>
             <button id="createBtn" type="button" disabled title="Authentication will be added later">Forge new account</button>
             <a class="character-lab-link" href="./rig-test.html">Imported Rig Test</a>
           </div>
         </div>
       </div>
       <div class="original-login-footer">
-        <span>Alpha 2.11.2 · THE MISSING MINUTE</span>
+        <span>Alpha 2.12.5 · BAYOU BAZAAR</span>
         <button id="soundBtn" type="button">Sound · On</button>
       </div>
     </section>
@@ -110,6 +115,7 @@
             <h3 id="crClassTitle">Class <small>Shapes how you fight</small></h3>
             <div class="discipline-grid">
               <button type="button" data-discipline="knight" class="active"><strong>Knight</strong><em>The disciplined vessel</em><small>Armor, endurance and controlled force</small></button>
+              <button type="button" data-discipline="mage"><strong>Mage</strong><em>The word-weaver</em><small>Pressure, Release and Return word combos</small></button>
               <button type="button" data-discipline="caster"><strong>Warlock</strong><em>The bargainer</em><small>Forbidden Brown arts</small></button>
               <button type="button" data-discipline="rogue"><strong>Rogue</strong><em>The silent release</em><small>Speed and precision</small></button>
               <button type="button" data-discipline="shaman"><strong>Shaman</strong><em>The listener</em><small>Primal rites and renewal</small></button>
@@ -193,7 +199,9 @@
       </div>
 
       <div id="desktopControls" class="desktop-controls action-bar hotbar-dock">
+        <div id="mageDesktop" class="mage-tray" role="toolbar" aria-label="Mage word spells, keys 1 through 6" hidden></div>
         <div id="hotbar" class="hotbar" role="toolbar" aria-label="Action bar, keys 1 to 8"></div>
+        <label class="mage-focus" hidden>Mage focus <select aria-label="Mage focus"><option value="">Untrained</option><option value="pressure">Pressure</option><option value="release">Release</option><option value="return">Return</option></select></label>
         <div class="kit-utility">
           <button data-act="dodge" class="util-btn"><b>Dodge</b><small>Space</small></button>
           <button data-block="true" class="util-btn"><b>Guard</b><small>Shift</small></button>
@@ -202,11 +210,13 @@
       <div id="hotbarPicker" class="hotbar-picker" role="dialog" aria-label="Choose what goes in this slot" hidden></div>
 
       <div id="mobileControls" class="mobile-controls" hidden>
+        <div id="mageMobile" class="mage-tray mobile-tray" role="toolbar" aria-label="Mage word spells" hidden></div>
         <div id="movePad" class="move-pad" aria-label="Movement pad">
           <div id="moveKnob" class="move-knob"></div>
         </div>
         <div class="mobile-actions">
           <div id="mobileHotbar" class="mobile-hotbar" role="toolbar" aria-label="Action bar"></div>
+          <label class="mage-focus" hidden>Mage focus <select aria-label="Mage focus"><option value="">Untrained</option><option value="pressure">Pressure</option><option value="release">Release</option><option value="return">Return</option></select></label>
           <div class="mobile-utils">
             <button data-act="dodge" class="m-util" aria-label="Dodge">↻ <small>Dodge</small></button>
             <button data-block="true" class="m-util" aria-label="Guard">▣ <small>Guard</small></button>
@@ -287,7 +297,7 @@
     </section>
   </main>
 
-  <script type="module" src="./assets/world3d.js?v=2.11.2"></script>
-  <script type="module" src="./app.js?v=2.11.2"></script>
+  <script type="module" src="./assets/world3d.js?v=2.12.5"></script>
+  <script type="module" src="./app.js?v=2.12.5"></script>
 <a class="workshop-link" href="level-editor.html">Realm Workshop ↗</a></body>
 </html>
