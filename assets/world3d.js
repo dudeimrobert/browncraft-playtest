@@ -3,10 +3,10 @@ import {buildBayouPierArt} from './bayou-pier-art.js';
 import {buildBayouMarketScene} from './bayou-market-scene.js';
 import {GULLET_CENTER,GULLET_DECK_Y,STILLWATER_PIER,bayouDeckHeight,bayouClearStep,bayouPierLead} from './bayou-boardwalk.js';
 import {buildGulletStairwell,makeGulletDryWaterGeometry,GULLET_STAIR_ID,GULLET_STAIR_SPOTS} from './bayou-stairwell.js';
-import {makeBayouBelowScene} from './bayou-below-scene.js';
-import {buildAjolTentInterior} from './ajol-tent.js';
+import {makeBayouBelowScene} from './bayou-below-scene.js?v=2.12.8';
+import {buildAjolTentInterior} from './ajol-tent.js?v=2.12.8';
 import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
-import {buildAjolForge,tickAjolForge} from './ajol-forge.js';
+import {buildAjolForge,tickAjolForge} from './ajol-forge.js?v=2.12.8';
 import {AJOL_YARD, AJOL_TARGETS, ajolToWorld, releaseAjolYard} from './ajol-layout.js';
 import {buildAjolTrainingYard,hitAjolTrainingDummy,tickAjolTrainingDummy} from './ajol-training.js';
 import {normalizeRetro,makeRetroPass} from './retro-world.js';
@@ -1511,10 +1511,11 @@ class World3D extends HTMLElement {
       onExit:()=>this.leaveAjolTent(),
       onRest:()=>this.restAtTent(),
       onLibrary:()=>{this.say('The Annals of the Brown are open.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'library'}));},
-      onDesk:()=>{this.say('A map, a quill and a blank page.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'desk'}));},
+      onMap:()=>this.dispatchEvent(new Event('tent-map')),
+      onDesk:()=>{this.say('A quill and a fresh page.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'desk'}));},
       onWardrobe:()=>this.dispatchEvent(new CustomEvent('tent-wardrobe')),
     })}));
-    Object.assign(this.state,{inTent:true,zoneName:'A’jol · Wayfarer’s Tent',objective:'Rest at the bed, inspect the furnishings, or leave by the flap.',interact:null});
+    Object.assign(this.state,{inTent:true,zoneName:'A’jol · Wayfarer’s Tent',objective:'Rest at the bed, check the chart, or put away your gear.',interact:null});
     this.controls.minDistance=6;this.controls.maxDistance=13;
     this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);
     this.controls.update();this.renderer.shadowMap.needsUpdate=true;this.updateInteract();

@@ -52,7 +52,9 @@ const to=id=>actor.position.copy(v.interactables.find(f=>f.id===id).obj.getWorld
 to('bed');v.interactAt();assert.deepEqual(['hp','stam','focus','flasks'].map(k=>v.state[k]),[80,90,100,2]);
 to('library');v.interactAt();assert.match(v.state.log,/Annals/);
 to('desk');v.interactAt();assert.match(v.state.log,/quill/);
+let mapOpened=0;v.addEventListener('tent-map',()=>mapOpened++);
+to('map');v.interactAt();assert.equal(mapOpened,1);
 let ward=0;v.addEventListener('tent-wardrobe',()=>ward++);
 to('wardrobe');v.interactAt();assert.equal(ward,1);
 to('exit');v.interactAt();assert.equal(v.ajolInterior,null);assert.equal(camp.visible,true);assert.ok(actor.position.equals(old));
-console.log('PASS: 3 selective tree edits, oriented targets and contact geometry, five reachable fixtures, room entry/rest/inspection/wardrobe/return.');
+console.log('PASS: 3 selective tree edits, oriented targets and contact geometry, reachable tent fixtures and map interaction, room entry/rest/inspection/wardrobe/return.');

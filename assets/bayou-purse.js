@@ -1,6 +1,5 @@
-// The Bazaar's first purchase migrates the existing purse and gear into a
-// single character record. One replacement writes the item, Croaks and receipt
-// together, so quota/write failures cannot charge without handing over the lot.
+// The first Bazaar purchase or wardrobe transfer migrates the old values into
+// one character record. A single replacement persists both sides of each move.
 export const bayouPurseKey=id=>'browncraft-purse-gear-v2:'+encodeURIComponent(id);
 export function readBayouPurse(storage,id){
   if(!id)return null;
@@ -10,7 +9,13 @@ export function readBayouPurse(storage,id){
   if(v?.schema!==1||!Number.isSafeInteger(v.croaks)||v.croaks<0||!Array.isArray(v.gear?.inventory)||!v.gear.equipped)throw Error('Invalid purse record');
   return v;
 }
-export function writeBayouPurse(storage,id,{croaks,gear,receipts=null}){
+export function writeBayouPurse(storage,id,{croaks,gear,receipts=null,loot,wardrobe}){
   if(!id||!Number.isSafeInteger(croaks)||croaks<0||!Array.isArray(gear?.inventory)||!gear.equipped)throw Error('Invalid market transaction');
-  storage.setItem(bayouPurseKey(id),JSON.stringify({schema:1,croaks,gear,receipts}));
+  // Older market/purse writers only send the fields they know. They must not
+  // erase carried loot or the wardrobe just because a character trades again.
+  if(loot===undefined||wardrobe===undefined){
+    let current;try{current=readBayouPurse(storage,id);}catch{}
+    loot??=current?.loot;wardrobe??=current?.wardrobe;
+  }
+  storage.setItem(bayouPurseKey(id),JSON.stringify({schema:1,croaks,gear,receipts,loot,wardrobe}));
 }

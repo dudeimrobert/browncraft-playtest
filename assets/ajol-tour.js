@@ -1,20 +1,25 @@
-import {createAjolFieldbook,createFieldNotes} from './ajol-fieldbook.js';
+import {createAjolFieldbook,createFieldNotes} from './ajol-fieldbook.js?v=2.12.8';
+import {FLUSHED_LIBRARY_URL} from './ajol-library-link.js';
+import {createAjolCrayonMap} from './ajol-crayon-map.js';
 import {AJOL_RECIPE,createAjolCooking} from './ajol-cooking.js';
-import {ITEM_BY_ID} from './items.js';
+import {ITEM_BY_ID,stackRows} from './items.js';
+import {createTentWardrobe,createTentWardrobeAdapter} from './tent-wardrobe.js';
 import {Vector3} from 'three';
 import {renderMageTray} from './mage-hotbar.js';
 import {WORDS} from './mage-combat.js';
-import './world3d.js?v=2.12.5';
+import './world3d.js?v=2.12.8';
 const $=id=>document.getElementById(id);
 const world=document.createElement('world-3d');
 world.hubTour=true;
 world.characterProfile={id:'ajol-tour-temp',name:'Tour Mage',discipline:'mage',vitality:2,might:2,arcana:4,endurance:2,appearance:{frog:'toad',head:100,build:100}};
 world.characterGear={equipped:{},inventory:[]};
 let active='camp',ready=false, demoBag=[AJOL_RECIPE.ingredient,AJOL_RECIPE.ingredient];
-const stopping={camp:'The tent is open. Step inside to rest.',fire:'Cook at the fire. Your tour bag has ingredients for one Mudcake.',training:'Both targets face the road. Try Push + Out, then switch targets.',forge:'Forge · workshop and anvil, with a blacksmith cutout.'};
+const stopping={camp:'The tent is open. Step inside to rest.',fire:'Cook at the fire. Your tour bag has ingredients for one Mudcake.',training:'Both targets face the road. Try Push + Out, then switch targets.',forge:'Forge · crayon blacksmith, tools, and anvil.'};
 const hits=new Map();
-const fieldbook=createAjolFieldbook({notes:createFieldNotes(null),onOpen:()=>world.setPaused(true),onClose:()=>world.setPaused(false)});
+const fieldbook=createAjolFieldbook({notes:createFieldNotes(null),libraryUrl:FLUSHED_LIBRARY_URL,onOpen:()=>world.setPaused(true),onClose:()=>world.setPaused(false)});
 world.addEventListener('tent-fieldbook',e=>fieldbook.open(e.detail));
+const chart=createAjolCrayonMap({onOpen:()=>world.setPaused(true),onClose:()=>world.setPaused(false)});
+world.addEventListener('tent-map',()=>chart.open());
 world.addEventListener('ajol-practice-hit',({detail:d})=>{
  const best=Math.max(d.damage,hits.get(d.name)?.best||0);
  hits.set(d.name,{last:d.damage,best});
@@ -31,12 +36,18 @@ const cooking=createAjolCooking({
  onOpen:()=>world.setPaused(true),onClose:()=>world.setPaused(false),
 });
 world.addEventListener('campfire-open',()=>cooking.open());
-world.addEventListener('tent-wardrobe',()=>world.say('Your traveling gear belongs here. In the full game this opens equipment and your bag.'));
+let demoStash={inventory:[AJOL_RECIPE.output],loot:[]};
+const wardrobe=createTentWardrobe({...createTentWardrobeAdapter({
+ readRecord:()=>({gear:{equipped:{},inventory:demoBag},loot:[],wardrobe:demoStash}),
+ commit:next=>{demoBag=next.gear.inventory;demoStash=next.wardrobe;syncFood();return true;},
+ slotsUsed:gear=>stackRows(gear.inventory,ITEM_BY_ID).length,capacity:()=>6,
+}),demo:true,onOpen:()=>world.setPaused(true),onClose:()=>world.setPaused(false)});
+world.addEventListener('tent-wardrobe',()=>wardrobe.open());
 $('tourEat').onclick=()=>{
  const at=demoBag.indexOf(AJOL_RECIPE.output),item=ITEM_BY_ID[AJOL_RECIPE.output];
  if(at>=0&&world.useConsumable(item.use,item.name)){demoBag.splice(at,1);syncFood();world.say('You eat the Mudcake. Its Food effect restores health over time.');}
 };
-const visibleActions=new Set(['tent','campfire','anvil','exit','bed','library','desk','wardrobe']);
+const visibleActions=new Set(['tent','campfire','anvil','exit','bed','library','desk','wardrobe','map']);
 world.addEventListener('worldstate',({detail:s})=>{
  if(world.hubTourReady&&!ready){ready=true;$('tourLoading').hidden=true;go(new URLSearchParams(location.search).get('stop')||'camp');return;}
  if(!ready)return;
@@ -69,7 +80,7 @@ $('tourCloser').onclick=()=>{
 function go(name){
  if(!ready||world.resting)return;
  if(!stopping[name])name='camp';
- cooking.close();fieldbook.close();if(world.ajolInterior)world.leaveAjolTent({quiet:true});
+ cooking.close();fieldbook.close();chart.close();wardrobe.close();if(world.ajolInterior)world.leaveAjolTent({quiet:true});
  active=name;
  for(const b of document.querySelectorAll('[data-stop]'))b.setAttribute('aria-pressed',String(b.dataset.stop===name));
  world.clearTarget();

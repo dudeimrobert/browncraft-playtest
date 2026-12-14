@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {AJOL_CRAYON_MAP_URL} from './ajol-crayon-map.js';
 
 const vec=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const up=vec(0,1,0);
@@ -101,11 +102,13 @@ const prompts=[
   ['library','the field library','Read from',-2.91,-2.12,1.12,'onLibrary'],
   ['desk','the writing desk','Sit at',-2.37,-.02,1.09,'onDesk'],
   ['wardrobe','the wardrobe','Open',2.86,-2.15,1.06,'onWardrobe'],
+  ['map','the wall map','Inspect',.02,-2.52,1.10,'onMap'],
 ];
 
 /** Independent, cutaway tent room. Positions and collider coordinates are local to group. */
 export function buildAjolTentInterior(origin=vec()){
   const root=new THREE.Group();root.name='A’jol wayfarer tent';root.position.copy(origin);
+  let disposed=false;
   const stat=group(root,'Batched tent interior');
   const room=group(stat,'Canvas shell, floor and doorway');
   const props=group(stat,'Furnishings');
@@ -215,18 +218,29 @@ export function buildAjolTentInterior(origin=vec()){
     const a=i*2.094;
     beam(stool,m.bark,vec(Math.cos(a)*.12,.43,Math.sin(a)*.12),vec(Math.cos(a)*.185,.035,Math.sin(a)*.185),.034);
   }
-  // Hand-painted wayfarer's chart on stitched canvas, above the runner so
-  // the far wall isn't blank in the overhead camera. Block-color land marks
-  // are intentionally broad enough to read in Retro Fine.
-  const chart=group(props,'Stitched Brownwell trail chart',.03,1.68,-3.36);
-  box(chart,m.linen,1.59,1.03,.020,0,0,0);
-  for(const y of [-.515,.515])beam(chart,m.bark,vec(-.85,y,.015),vec(.85,y,.015),.028);
-  const pin=(x,y,r,col)=>cyl(chart,col,r,r,.007,x,y,.021,8).rotateX(Math.PI/2);
-  const trail=[[-.61,-.29],[-.38,-.21],[-.11,-.21],[.08,-.01],[.37,.09],[.59,.30]];
-  trail.forEach(([x,y],i)=>{pin(x,y,.047,i===3?m.brass:m.rugBorder);if(i>0){const [a,b]=trail[i-1];beam(chart,m.wallTrim,vec(a,b,.021),vec(x,y,.021),.012);}});
-  for(const [x,y] of [[-.55,.23],[-.28,.27],[.42,-.26],[.57,-.18],[.21,.27]])pin(x,y,.055,m.quilt);
-  beam(chart,m.rope,vec(-.71,.51,.005),vec(0,.79,.005),.014);
-  beam(chart,m.rope,vec(.71,.51,.005),vec(0,.79,.005),.014);
+  // A cardboard crayon sketch clipped to the rear canvas. The exact same
+  // art appears in the readable, modal close-up, rather than a different map.
+  const chart=group(props,'Wax crayon map on cardboard',.03,1.65,-3.36);
+  chart.rotation.z=-.027;
+  box(chart,m.bark,2.22,1.53,.030,0,0,0);
+  const chartFace=M(0xc6a276,{emissive:0x63503c,emissiveIntensity:.36});
+  mesh(chart,new THREE.PlaneGeometry(2.22,1.53),chartFace,0,0,.018);
+  if(typeof document!=='undefined'){
+    new THREE.TextureLoader().load(AJOL_CRAYON_MAP_URL,texture=>{
+      if(disposed){texture.dispose();return;}
+      texture.colorSpace=THREE.SRGBColorSpace;
+      texture.anisotropy=4;
+      chartFace.color.setHex(0xffffff);chartFace.emissive.setHex(0xffffff);
+      chartFace.map=texture;chartFace.emissiveMap=texture;chartFace.needsUpdate=true;
+    },undefined,()=>{ /* The cardboard fallback stays in place if art cannot load. */ });
+  }
+  for(const x of [-.90,.90]){
+    const clip=box(chart,m.wood,.14,.19,.06,x,.735,.041);
+    clip.rotation.z=x*.09;
+    box(chart,m.brass,.078,.036,.012,x,.693,.078);
+    beam(chart,m.rope,vec(x,.768,.026),vec(.02,1.0,-.027),.014);
+  }
+  cyl(chart,m.brass,.044,.052,.036,.02,1.0,-.025,8).rotateX(Math.PI/2);
   // Raised cot with patchwork blanket, folded pillow and bed rails.
   const bed=group(props,'Raised sleeping cot',3.23,0,.62);
   for(const x of [-.61,.61])for(const z of [-1.08,1.08])
@@ -289,7 +303,6 @@ export function buildAjolTentInterior(origin=vec()){
     fill.intensity=6.0+.21*Math.sin(time*3.1+.4);
     m.warm.emissiveIntensity=1.05+.072*Math.sin(time*4.1);
   }
-  let disposed=false;
   function dispose(){
     if(disposed)return;disposed=true;
     const materials=new Set(),textures=new Set();

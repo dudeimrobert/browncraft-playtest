@@ -15,3 +15,14 @@
 .ajol-fieldbook .field-close{position:absolute;right:12px;top:12px;width:44px;font-size:22px}
 .ajol-fieldbook textarea{display:block;width:100%;padding:10px;color:#ffebc5;border:1px solid #9a875c;border-radius:7px;background:#171c16;font:16px/1.45 system-ui;resize:vertical}
 .ajol-fieldbook .field-help,.ajol-fieldbook #ajol-notes-help,.ajol-fieldbook .field-status{font-size:.9rem;color:#e2d1aa}
+.ajol-fieldbook .field-journal-switch{display:flex;flex-wrap:wrap;gap:6px;margin:.35rem 0 1rem}
+.ajol-fieldbook .field-desk label{display:block;color:#fff0c7;margin-bottom:.4rem;font-weight:700}
+.ajol-fieldbook .field-entries{display:grid;gap:5px;list-style:none;margin:0;padding:4px;max-height:min(13rem,30dvh);overflow:auto;overscroll-behavior:contain}
+.ajol-fieldbook .field-entries li{min-width:0}
+.ajol-fieldbook .field-entries button{display:grid;gap:2px;width:100%;text-align:left;min-width:0}
+.ajol-fieldbook .field-excerpt{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem;font-weight:500}
+.ajol-fieldbook .field-entry p{white-space:pre-wrap;overflow-wrap:anywhere}
+.ajol-fieldbook .field-status:empty{display:none}
+.ajol-fieldbook .field-library-link{display:inline-flex;align-items:center;min-height:44px;padding:5px 12px;border:1px solid #8b8160;border-radius:7px;background:#e4be80;color:#201c16;font:700 .9rem system-ui;text-decoration:none}
+.ajol-fieldbook .field-library-link:hover{text-decoration:underline}
+.ajol-fieldbook #ajol-library-tab{font-size:.86rem;color:#e2d1aa}

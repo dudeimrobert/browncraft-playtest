@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Anvil remains at the world-space landmark. Workshop dressing is one movable assembly.
 // Positive local Z is the open apron; the roof shades only the working bench and hearth.
-const CUTOUT_URL = new URL('./ajol/blacksmith-cutout.webp', import.meta.url).href;
+const CUTOUT_URL = new URL('./ajol/blacksmith-cutout.webp?v=2.12.8', import.meta.url).href;
 const IRON_SHAPE = [
   [-.69,.05],[-.20,.045],[-.13,.22],[-.20,.33],[-.77,.42],
   [-1.08,.61],[-1.05,.67],[-.43,.62],[.66,.62],[.65,.40],

@@ -1,0 +1,39 @@
+/* The tent's quilt, brass pulls and dark timber, carried into its storage UI. */
+.tent-wardrobe{--ward-ink:#f6e6ce;--ward-light:#e9be84;--ward-trim:#957046;box-sizing:border-box;width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--ward-trim);border-radius:5px;background:repeating-linear-gradient(128deg,transparent 0 3px,#543a2220 3px 4px),radial-gradient(ellipse at 24% 0,#493323,transparent 62%),linear-gradient(136deg,#2e241a,#1d1914 72%);color:var(--ward-ink);color-scheme:dark;box-shadow:0 12px 65px #070503db,inset 0 0 0 4px #231a13,inset 0 0 0 5px #614429;font:17px/1.25 'EB Garamond',Georgia,serif;text-align:left}
+.tent-wardrobe::backdrop{background:#0d0b09ca;backdrop-filter:blur(3px)}
+.tent-wardrobe .wardrobe-inner{position:relative;padding:20px 21px 12px}
+.tent-wardrobe .wardrobe-head{display:flex;align-items:center;gap:11px;padding-right:46px}
+.tent-wardrobe .wardrobe-head svg{width:40px;height:43px;flex:none;stroke:#f5bb70;stroke-width:1.6;filter:drop-shadow(0 1px 6px #f9a45c55)}
+.tent-wardrobe .wardrobe-head p{margin:0 0 4px;color:var(--ward-light);font:700 10px/1.15 'Cinzel',Georgia,serif;letter-spacing:.12em}
+.tent-wardrobe h2{margin:0;font:600 clamp(22px,6vw,32px)/1.12 'Cinzel',Georgia,serif;overflow-wrap:anywhere}
+.tent-wardrobe .wardrobe-guide{margin:10px 0 14px;color:#e0c5a0;font-size:15px}
+.tent-wardrobe button{min-height:44px;padding:5px 10px;border:1px solid #80603b;border-radius:3px;background:#2b2118;color:inherit;font:inherit;cursor:pointer}
+.tent-wardrobe button:not(:disabled):hover{border-color:#d9a26a;background:#443020}
+.tent-wardrobe button:disabled{opacity:.62;cursor:default}
+.tent-wardrobe button:focus-visible{outline:2px solid #fbd799;outline-offset:-3px}
+.tent-wardrobe .wardrobe-close{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:44px;min-height:44px;border-color:transparent;padding:0;background:transparent;color:var(--ward-light);font:29px/1 Georgia,serif}
+.tent-wardrobe .wardrobe-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:7px}
+.tent-wardrobe .wardrobe-sources button{display:flex;flex-direction:column;gap:1px;align-items:flex-start;padding:6px 9px;text-align:left}
+.tent-wardrobe .wardrobe-sources strong{font:700 13px/1.2 'Cinzel',Georgia,serif;overflow-wrap:anywhere}
+.tent-wardrobe .wardrobe-sources small{color:#e4c49d;font-size:13px}
+.tent-wardrobe .wardrobe-sources button[aria-pressed=true]{border-color:#cd9856;background:linear-gradient(#634328,#47301e);box-shadow:inset 0 -2px #ce985c}
+.tent-wardrobe .wardrobe-list{display:grid;align-content:start;gap:4px;min-height:52px;max-height:min(32dvh,280px);margin:0;padding:4px;overflow:auto;overscroll-behavior:contain;list-style:none;border:1px solid #715537;border-radius:3px;background:#15110d99}
+.tent-wardrobe .wardrobe-list button{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left}
+.tent-wardrobe .wardrobe-list button[aria-pressed=true]{border-color:#d5a05f;background:#48301b}
+.tent-wardrobe .wardrobe-list strong{overflow-wrap:anywhere;font-size:16px;line-height:1.12}
+.tent-wardrobe .wardrobe-list small{color:var(--ward-light);font-size:12px;text-align:right}
+.tent-wardrobe .wardrobe-art{display:grid;place-items:center;width:28px;height:28px;color:var(--ward-light);background:#140f0b85;border-radius:3px}
+.tent-wardrobe .wardrobe-art img{display:block;width:100%;height:100%;object-fit:contain}
+.tent-wardrobe .wardrobe-empty{padding:7px 8px;color:#e0c39a;font-size:15px}
+.tent-wardrobe .wardrobe-footer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:8px}
+.tent-wardrobe .wardrobe-selected{font-size:15px;overflow-wrap:anywhere}
+.tent-wardrobe .wardrobe-controls,.tent-wardrobe .wardrobe-stepper{display:flex;align-items:center;gap:5px}
+.tent-wardrobe .wardrobe-stepper button{min-width:44px;padding-inline:2px}
+.tent-wardrobe .wardrobe-amount{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.tent-wardrobe .wardrobe-all,.tent-wardrobe .wardrobe-move{min-width:44px;font-size:15px;white-space:nowrap}
+.tent-wardrobe .wardrobe-move{color:#251707;background:linear-gradient(#fbc781,#df9b56);font-weight:bold;border-color:#efb173}
+.tent-wardrobe .wardrobe-move:not(:disabled):hover{color:#251707;background:#ffd398}
+.tent-wardrobe .wardrobe-status{min-height:1.15em;margin:7px 0 0;color:#f3cb92;font-size:14px}
+.tent-wardrobe [hidden]{display:none!important}
+@media(max-width:440px){.tent-wardrobe .wardrobe-inner{padding:16px 13px 10px}.tent-wardrobe .wardrobe-footer{grid-template-columns:minmax(0,1fr);gap:4px}.tent-wardrobe .wardrobe-controls{justify-content:flex-end}.tent-wardrobe .wardrobe-head svg{width:34px;height:38px}}
+@media(max-height:450px){.tent-wardrobe .wardrobe-list{max-height:28dvh}.tent-wardrobe .wardrobe-inner{padding-top:10px}.tent-wardrobe .wardrobe-guide{margin:4px 0 6px}}

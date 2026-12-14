@@ -1,8 +1,11 @@
-import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js';
+import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js?v=2.12.8';
 import {createBayouMarketUI} from './assets/bayou-market-ui.js';
 import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
-import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js';
+import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js?v=2.12.8';
+import {FLUSHED_LIBRARY_URL} from './assets/ajol-library-link.js';
+import {createAjolCrayonMap} from './assets/ajol-crayon-map.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
+import {createTentWardrobe,createTentWardrobeAdapter} from './assets/tent-wardrobe.js';
 import {normalizeRetro} from './assets/retro-world.js';
 import {renderMageTray} from './assets/mage-hotbar.js?v=2.12.7';
 import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
@@ -145,8 +148,17 @@ const walletParts=amount=>({gold:Math.floor(amount/100),silver:Math.floor(amount
 // 2.9.1 · Old starter and keepsake IDs in saved data are renamed to their standard IDs on load.
 const LEGACY_ID_MAP={"rusty_sword": "BC-STR-0001", "dull_dagger": "BC-STR-0002", "warped_wand": "BC-STR-0003", "branch_staff": "BC-STR-0004", "wooden_guard": "BC-STR-0005", "worn_tunic": "BC-STR-0006", "faded_robe": "BC-STR-0007", "patched_vest": "BC-STR-0008", "moss_wrap": "BC-STR-0009", "cracked_helm": "BC-STR-0010", "mossy_boots": "BC-STR-0011", "trophy-amber-resin": "BC-RSN-0001", "trophy-brownstone": "BC-RSN-0002", "trophy-spore-cinder": "BC-RSN-0003"};
 const migrateId=id=>LEGACY_ID_MAP[id]||id;
-const getCollectedLoot=()=>{try{const v=JSON.parse(localStorage.getItem(lootBagKey(selectedProfile()))||'[]');return Array.isArray(v)?v.map(r=>r&&LEGACY_ID_MAP[r.id]?{...r,id:LEGACY_ID_MAP[r.id],iconUrl:null}:r):[]}catch{return[]}};
-const saveCollectedLoot=items=>localStorage.setItem(lootBagKey(selectedProfile()),JSON.stringify(items));
+const normalizeCollectedLoot=rows=>rows.map(r=>r&&LEGACY_ID_MAP[r.id]?{...r,id:LEGACY_ID_MAP[r.id],iconUrl:null}:r);
+const legacyCollectedLoot=profile=>JSON.parse(localStorage.getItem(lootBagKey(profile))||'[]');
+const getCollectedLoot=(profile=selectedProfile())=>{try{
+  const stored=readBayouPurse(localStorage,profile?.id);
+  return normalizeCollectedLoot(stored?.loot===undefined?legacyCollectedLoot(profile):stored.loot);
+}catch{return[]}};
+const saveCollectedLoot=(items,profile=selectedProfile())=>{
+  const current=readBayouPurse(localStorage,profile?.id);
+  if(current)writeBayouPurse(localStorage,profile.id,{...current,loot:items});
+  else localStorage.setItem(lootBagKey(profile),JSON.stringify(items));
+};
 function renderWallet(){const el=q('#croaksWallet');if(!el)return;const c=walletParts(getCroaks());el.innerHTML=[['gold',c.gold],['silver',c.silver],['copper',c.copper]].map(([k,n])=>`<div class="croak-unit" title="${k} Croaks"><i class="croak-dot ${k}"></i><strong>${n.toLocaleString()}</strong><small>${k}</small></div>`).join('');}
 // Picture when the item has art, otherwise its symbol.
 const itemArt=(item,fallback='◈')=>item?.iconUrl?`<img class="item-art" src="${esc(item.iconUrl)}" alt="" loading="lazy" decoding="async" draggable="false">`:esc(item?.icon||fallback);
@@ -332,6 +344,11 @@ function getGear(profile){if(!profile)return null;let data;try{data=readBayouPur
 function saveGear(profile,data){
  const current=readBayouPurse(localStorage,profile.id);
  if(current)writeBayouPurse(localStorage,profile.id,{...current,gear:data});else localStorage.setItem(gearKeyFor(profile.id),JSON.stringify(data));
+}
+function readWardrobeRecord(profile){
+  const record=readBayouPurse(localStorage,profile.id);
+  const loot=normalizeCollectedLoot(record?.loot===undefined?legacyCollectedLoot(profile):record.loot);
+  return {...record,gear:getGear(profile),croaks:record?.croaks??getCroaks(profile),loot};
 }
 function transferGear(profile,itemId,source,slot){
  const data=getGear(profile),item=GEAR[itemId];if(!data||!item)return false;
@@ -739,7 +756,8 @@ q('#deleteCharacterBtn').addEventListener('click',()=>{
 });
 q('#enterRealmBtn').addEventListener('click',()=>{ const p=selectedProfile(); if(p) startGame(p); });
 
-let cookSession=null,fieldbook=null,bayouMarketUI=null;
+let ajolChart=null;
+let cookSession=null,fieldbook=null,bayouMarketUI=null,tentWardrobe=null;
 const campCooking=createAjolCooking({
   readInventory:()=>cookSession?getGear(cookSession.profile)?.inventory:null,
   slotsUsed:ids=>bagSlotsUsed({...getGear(cookSession.profile),inventory:ids}),
@@ -773,14 +791,31 @@ function startGame(profile){
     if(!menu.hidden||!bag.hidden||campCooking.openNow)return;
     cookSession={profile,world};if(!campCooking.open())cookSession=null;
   });
-  world.addEventListener('tent-wardrobe',()=>openBag());
   const ownerWorld=world;
+  const wardrobeAvailable=()=>world===ownerWorld&&selectedProfile()?.id===profile.id&&ownerWorld.zone?.id==='hearth'&&ownerWorld.ajolInterior&&ownerWorld.state.mode==='roam'&&ownerWorld.state.interact?.id==='wardrobe';
+  tentWardrobe=createTentWardrobe({
+    ...createTentWardrobeAdapter({
+      readRecord:()=>readWardrobeRecord(profile),slotsUsed:bagSlotsUsed,capacity:()=>bagCapacity(profile),lookup:id=>GEAR[id],
+      commit:(next,expected)=>{
+        if(!wardrobeAvailable()||JSON.stringify(readWardrobeRecord(profile))!==JSON.stringify(expected))return false;
+        writeBayouPurse(localStorage,profile.id,next);
+        // Only carried inventory changed; the world keeps the same equipped slots.
+        ownerWorld.characterGear=next.gear;bagSignature='';
+        return true;
+      },
+    }),
+    onOpen:()=>ownerWorld.setPaused(true),
+    onClose:()=>{if(world===ownerWorld)ownerWorld.setPaused(false);},
+  });
+  world.addEventListener('tent-wardrobe',()=>{if(wardrobeAvailable()&&!ownerWorld.paused)tentWardrobe?.open();});
   fieldbook=createAjolFieldbook({
-    notes:createFieldNotes(profile.id,localStorage),
+    notes:createFieldNotes(profile.id,localStorage),libraryUrl:FLUSHED_LIBRARY_URL,
     onOpen:()=>ownerWorld.setPaused(true),
     onClose:()=>ownerWorld.setPaused(false),
   });
   world.addEventListener('tent-fieldbook',e=>fieldbook?.open(e.detail));
+  ajolChart=createAjolCrayonMap({onOpen:()=>ownerWorld.setPaused(true),onClose:()=>ownerWorld.setPaused(false)});
+  world.addEventListener('tent-map',()=>ajolChart?.open());
   const marketSession=()=>({
     level:ownerWorld.state.level,fragments:fragmentsHeld(),croaks:getCroaks(profile),
     inventory:getGear(profile).inventory, capacity:bagCapacity(profile),
@@ -815,6 +850,8 @@ function startGame(profile){
   requestAnimationFrame(()=>world.resize?.());
 }
 function destroyWorld(){
+  tentWardrobe?.destroy();tentWardrobe=null;
+  ajolChart?.destroy();ajolChart=null;
   campCooking.close();fieldbook?.destroy();fieldbook=null;bayouMarketUI?.destroy();bayouMarketUI=null;
   hideDeathScreen();
   closeLoot();corpseRewards.clear();

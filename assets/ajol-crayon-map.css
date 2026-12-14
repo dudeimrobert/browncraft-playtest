@@ -1,0 +1,51 @@
+.ajol-crayon-map {
+  box-sizing: border-box;
+  width: min(800px, calc(100% - 24px));
+  max-height: min(91vh, 91dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: clamp(12px, 2.5vw, 22px);
+  color: #f4e0b9;
+  background: linear-gradient(145deg,#3c2a1c,#281b16 72%);
+  border: 1px solid #a47546;
+  border-radius: 12px;
+  box-shadow: 0 16px 60px #100b08c9, inset 0 0 0 3px #22190f82;
+  font: 16px/1.45 Georgia, serif;
+  scrollbar-color: #9d734b #322319;
+}
+.ajol-crayon-map::backdrop { background: #130e0bd9; }
+.ajol-crayon-map .ajol-map-header {
+  display: flex; align-items: end; justify-content: space-between; gap: 8px;
+  margin-bottom: 11px;
+}
+.ajol-crayon-map .ajol-map-header p {
+  margin: 0; color: #edba78; font: bold 10px/1.2 system-ui, sans-serif; letter-spacing: .11em;
+}
+.ajol-crayon-map h2 { margin: 2px 0 0; font: bold clamp(21px,5vw,34px)/1.17 Georgia, serif; }
+.ajol-crayon-map button {
+  min-height: 44px; padding: 4px 12px; flex: 0 0 auto;
+  font: bold .85rem/1.2 Georgia, serif; color: #ffe1ab;
+  border: 1px solid #af8050; background: #614129; border-radius: 6px;
+  cursor: pointer;
+}
+.ajol-crayon-map button:hover { background: #775035; }
+.ajol-crayon-map button:focus-visible { outline: 2px solid #f7dba6; outline-offset: 2px; }
+.ajol-crayon-map figure { margin: 0; }
+.ajol-crayon-map img {
+  display: block; width: 100%; height: auto;
+  box-shadow: 0 3px 12px #130a04b3; background: #dc9978;
+}
+.ajol-crayon-map figcaption { margin: 10px 1px 0; color: #e6c597; font-size: .93rem; }
+.ajol-crayon-map figcaption strong { color: #ffdda0; }
+.ajol-crayon-map .ajol-map-art {
+  box-shadow: 0 3px 12px #130a04b3;
+}
+.ajol-crayon-map .ajol-map-art.is-zoomed {
+  max-height: min(51vh, 51dvh); overflow: auto; overscroll-behavior: contain;
+}
+.ajol-crayon-map .ajol-map-art.is-zoomed img {
+  width: max(145%, 655px); max-width: none;
+}
+.ajol-crayon-map .ajol-map-art:focus-visible { outline: 2px solid #f7dba6; outline-offset: 2px; }
+.ajol-crayon-map .ajol-map-zoom { margin-top: 8px; }
