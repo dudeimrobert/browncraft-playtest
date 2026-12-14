@@ -31,88 +31,102 @@
 .game-shell.mage-active #hotbar,.game-shell.mage-active #mobileHotbar{display:none!important}
 
 
-/* Live game only: a narrow vertical toy-book spine and three slim school rows.
-   The A’jol lab keeps the wider tabletop arrangement for demonstrations. */
+/* Live Mage book: centered on the Knight's action-bar axis. Leave the
+   shared tabletop demo and non-Mage controls on their existing layouts. */
+.game-shell.mage-active{
+ --mage-floor:max(14px,env(safe-area-inset-bottom));
+ --mage-hud-top:calc(var(--mage-floor) + 140px);
+}
+.game-shell.mage-active:has(#mobileControls:not([hidden])){
+ --mage-floor:max(12px,env(safe-area-inset-bottom));
+ --mage-hud-top:calc(var(--mage-floor) + 216px);
+}
 .game-shell.mage-active .spell-hud{display:none}
 .game-shell.mage-active .desktop-controls.hotbar-dock{
- left:auto;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));
- width:auto;transform:none;padding:0;border:0;background:none;box-shadow:none;
- flex-direction:column;align-items:flex-end;gap:7px;pointer-events:none;
+ left:50%;right:auto;bottom:var(--mage-floor);transform:translateX(-50%);
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px) minmax(0,1fr);
+ width:min(760px,calc(100% - 32px));align-items:end;gap:10px;
+ padding:0;border:0;background:none;box-shadow:none;pointer-events:none;
 }
-.game-shell.mage-active .desktop-controls .kit-utility{flex-direction:row;pointer-events:auto}
-.game-shell.mage-active .mage-focus{position:static;pointer-events:auto}
+.game-shell.mage-active #mageDesktop{grid-column:2;grid-row:1}
+.game-shell.mage-active .desktop-controls .mage-focus{
+ grid-column:1;grid-row:1;justify-self:end;pointer-events:auto;
+}
+.game-shell.mage-active .desktop-controls .kit-utility{
+ grid-column:3;grid-row:1;justify-self:start;flex-direction:column;pointer-events:auto;
+}
 .game-shell.mage-active .mage-rail{
- --rail-word:24px;position:relative;width:181px;display:block;
+ --mage-key:40px;position:relative;width:100%;display:block;
 }
 .game-shell .mage-rail .mage-shell{
- display:block;border-radius:10px 15px 14px 9px;padding:3px 4px 4px 6px;
+ display:block;border-radius:12px 16px 16px 11px;padding:3px 4px 4px 6px;
  background:linear-gradient(155deg,#eee3f6,#baabd2);
  box-shadow:0 2px #8976a5,0 6px 15px #0008;
 }
 .game-shell .mage-rail .mage-handle{
- left:34%;width:32%;height:8px;border-width:3px;border-radius:8px 8px 0 0;
+ left:37%;width:26%;height:8px;border-width:3px;border-radius:8px 8px 0 0;
 }
 .game-shell .mage-rail .mage-spine{left:-6px;width:9px;top:12%;bottom:12%}
-.game-shell .mage-rail .mage-deck{padding:2px 3px 2px;border-radius:7px}
-.game-shell .mage-rail .mage-caption{padding:0 1px 2px;gap:3px;font-size:8.5px;min-height:13px}
-.game-shell .mage-rail .mage-caption b{padding:2px 3px}
-.game-shell .mage-rail .mage-pressure{font-size:9px;line-height:1.05;text-align:right;white-space:normal}
-.game-shell .mage-rail .mage-schools{grid-template-columns:1fr;gap:1px}
-.game-shell .mage-rail .mage-school{
- display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;
- border-radius:5px;padding:0 2px;gap:3px;
-}
-.game-shell .mage-rail .mage-tab{font-size:8px;padding:0;text-align:center;letter-spacing:0}
-.game-shell .mage-rail .mage-words{gap:2px}
+.game-shell .mage-rail .mage-deck{padding:2px 3px;border-radius:8px}
+.game-shell .mage-rail .mage-caption{padding:0 1px 3px;gap:4px;font-size:10px}
+.game-shell .mage-rail .mage-caption b{padding:2px 4px}
+.game-shell .mage-rail .mage-pressure{font-size:10px;text-align:right}
+.game-shell .mage-rail .mage-schools{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.game-shell .mage-rail .mage-school{border-radius:6px;padding:1px 2px 2px}
+.game-shell .mage-rail .mage-tab{font-size:9px;padding:0 0 2px;letter-spacing:.03em}
+.game-shell .mage-rail .mage-words{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 .game-shell .mage-rail .mage-words button{
- min-width:0;min-height:var(--rail-word);display:flex;justify-content:center;
- align-items:center;gap:2px;padding:1px 2px;font-size:11px;border-radius:4px;
- font-weight:800;box-shadow:0 1px #232c51;
+ min-width:0;min-height:var(--mage-key);gap:1px;padding:1px 2px;font-size:12px;
+ border-radius:5px;font-weight:800;box-shadow:0 1px #232c51;
 }
-.game-shell .mage-rail .mage-icon svg{width:13px;height:13px;flex:none}
-.game-shell .mage-rail .mage-words kbd{right:2px;top:0;font-size:6px;line-height:1}
+.game-shell .mage-rail .mage-icon svg{width:19px;height:17px}
+.game-shell .mage-rail .mage-words kbd{right:3px;top:1px;font-size:7px;line-height:1}
 .game-shell .mage-rail .mage-footer{
- display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px;margin-top:2px;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;margin-top:3px;
 }
-.game-shell .mage-rail .mage-note{
- padding:1px 1px 0;min-height:0;font-size:9px;line-height:1.15;
-}
+.game-shell .mage-rail .mage-note{padding:0 1px;min-height:0;font-size:10px;line-height:1.15}
 .game-shell .mage-rail .mage-grille{display:none}
 .game-shell .mage-rail .mage-flask{
- min-height:19px;border-radius:4px;display:flex;align-items:center;gap:.23em;
- padding:1px 4px;font-size:9px;
+ min-height:22px;display:flex;align-items:center;gap:.3em;padding:1px 6px;font-size:10px;
 }
 .game-shell .mage-rail button:focus-visible{outline:2px solid #fff78b;outline-offset:1px;z-index:1}
-.game-shell.mage-active .objective-wrap{bottom:max(14px,env(safe-area-inset-bottom));max-width:min(630px,62vw)}
-.game-shell.mage-active .boss-hud{bottom:11px}
-.game-shell.mage-active.boss-active .objective-wrap{bottom:70px}
-.game-shell.mage-active .mobile-controls{bottom:max(12px,env(safe-area-inset-bottom))}
-.game-shell.mage-active .mobile-tray{
- position:absolute;width:177px;right:0;left:auto;bottom:calc(100% + 12px);transform:none;
+.game-shell.mage-active .objective-wrap{bottom:var(--mage-hud-top);max-width:min(630px,calc(100vw - 28px))}
+.game-shell.mage-active .boss-hud{
+ bottom:var(--mage-hud-top);min-width:0;width:min(620px,calc(100% - 28px));
 }
-.game-shell.mage-active .mobile-tray .mage-flask{min-height:38px}
-.game-shell.mage-active .mobile-tray .mage-words button{min-height:42px}
+.game-shell.mage-active.boss-active .objective-wrap{bottom:calc(var(--mage-hud-top) + 54px)}
+.game-shell.mage-active .mobile-controls{bottom:var(--mage-floor)}
+.game-shell.mage-active .mobile-tray{
+ --mage-key:44px;position:absolute;width:min(420px,calc(100% + 2px));
+ left:50%;right:auto;bottom:calc(100% + 7px);transform:translateX(-50%);
+}
 .game-shell.mage-active .mobile-tray .mage-words kbd{display:none}
+.game-shell.mage-active .mobile-tray .mage-shell{padding-inline:4px 3px}
+.game-shell.mage-active .mobile-tray .mage-deck{padding-inline:2px}
+.game-shell.mage-active .mobile-tray .mage-schools{gap:3px}
+.game-shell.mage-active .mobile-tray .mage-school{padding-inline:1px}
+.game-shell.mage-active .mobile-tray .mage-words{gap:2px}
+.game-shell.mage-active .mobile-tray .mage-flask{min-height:30px}
 .game-shell.mage-active .mobile-controls .move-pad{width:68px;height:68px}
 .game-shell.mage-active .mobile-controls .move-knob{width:36px;height:36px;margin:-18px}
-.game-shell.mage-active:has(#mobileControls:not([hidden])) .objective-wrap{bottom:15px;max-width:calc(100vw - 170px)}
-.game-shell.mage-active:has(#mobileControls:not([hidden])).boss-active .objective-wrap{bottom:66px}
-.game-shell.mage-active .mobile-controls .mage-focus{max-width:105px;flex-direction:column;align-items:flex-start}
+.game-shell.mage-active .mobile-utils{flex-direction:row}
+.game-shell.mage-active .mobile-controls .mage-focus{
+ position:fixed;top:max(86px,calc(env(safe-area-inset-top) + 72px));right:max(10px,env(safe-area-inset-right));
+ bottom:auto;max-width:112px;flex-direction:column;align-items:flex-start;gap:2px;
+}
+@media(max-width:760px){
+ .game-shell.mage-active .objective-wrap .context-btn{max-width:100%;padding-inline:12px}
+ .game-shell.mage-active .objective-wrap .pootal-cta{padding-block:8px}
+}
+@media(max-height:480px){
+ .game-shell.mage-active:has(#mobileControls:not([hidden])){--mage-hud-top:calc(var(--mage-floor) + 188px)}
+ .game-shell.mage-active .mobile-tray{--mage-key:36px}
+ .game-shell.mage-active .mobile-tray .mage-flask{min-height:24px}
+ .game-shell.mage-active .mobile-controls .move-pad{width:54px;height:54px}
+}
 .game-shell.mage-hud-suspended :is(.mage-rail,.mage-focus),
 body:has(dialog[open]) .game-shell .mage-rail,
 .game-shell:has(:is(#menu,#bag,#talents,#trader,#corpseLoot,#hotbarPicker,#deathScreen,#traverseVeil):not([hidden])) :is(.mage-rail,.mage-focus){visibility:hidden;pointer-events:none}
-@media(max-width:760px){
- .game-shell.mage-active .objective-wrap{bottom:15px;max-width:calc(100vw - 170px)}
- .game-shell.mage-active .objective-wrap .context-btn{max-width:100%;padding-inline:8px;letter-spacing:.07em}
- .game-shell.mage-active .objective-wrap .pootal-cta{padding-block:8px}
- .game-shell.mage-active .boss-hud{bottom:95px;min-width:0;width:calc(100% - 28px);pointer-events:none}
- .game-shell.mage-active.boss-active .objective-wrap,.game-shell.mage-active:has(#mobileControls:not([hidden])).boss-active .objective-wrap{bottom:15px}
-}
-@media(max-height:480px){
- .game-shell.mage-active .mobile-tray .mage-words button{min-height:33px}
- .game-shell.mage-active .mobile-tray .mage-flask{min-height:28px}
- .game-shell.mage-active .mobile-tray{bottom:calc(100% + 7px)}
-}
 
 
 /* Molded utility keys share the book’s bevel without looking like castable words.
@@ -158,17 +172,3 @@ body:has(dialog[open]) .game-shell .mage-rail,
 .game-shell.mage-hud-suspended :is(.kit-utility,.mobile-utils),
 body:has(dialog[open]) .game-shell.mage-active :is(.kit-utility,.mobile-utils),
 .game-shell.mage-active:has(:is(#menu,#bag,#talents,#trader,#corpseLoot,#hotbarPicker,#deathScreen,#traverseVeil):not([hidden])) :is(.kit-utility,.mobile-utils){visibility:hidden;pointer-events:none}
-
-/* Two word rows on touch layouts keep the portrait rail short without shrinking
-   targets. Focus is out of the bottom interaction band, below the realm label. */
-.game-shell.mage-active .mobile-tray .mage-schools{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
-.game-shell.mage-active .mobile-tray .mage-school{grid-template-columns:1fr;gap:2px;padding:2px}
-.game-shell.mage-active .mobile-tray .mage-words{grid-template-columns:1fr}
-.game-shell.mage-active .mobile-tray .mage-flask{min-height:32px}
-.game-shell.mage-active .mobile-controls .mage-focus{
- position:fixed;top:max(86px,calc(env(safe-area-inset-top) + 72px));right:max(10px,env(safe-area-inset-right));
- bottom:auto;max-width:112px;flex-direction:column;align-items:flex-start;gap:2px;
-}
-@media(max-height:480px){
- .game-shell.mage-active .mobile-tray .mage-flask{min-height:26px}
-}
