@@ -575,7 +575,20 @@ class World3D extends HTMLElement {
   }
   gridOf(vx, vz) { return { x: (vx + this.w / 2) / TILE - 0.5, y: (vz + this.h / 2) / TILE - 0.5 }; }
   tileAt(v) { return { x: Math.floor((v.x + this.w / 2) / TILE), y: Math.floor((v.z + this.h / 2) / TILE) }; }
-  freeAt(vx, vz) { if(this.ajolInterior||this.bayouBelow)return (this.ajolInterior||this.bayouBelow).canOccupy(vx,vz); const t=this.tileAt({x:vx,z:vz});if(this.zone?.id==='stillwater'){const g=this.gridOf(vx,vz);if(this.bayouDeckAt(g.x,g.y))return true;return t.x>=1&&t.y>=1&&t.x<this.cols-1&&t.y<this.rows-1&&this.type[t.y*this.cols+t.x]!==WATER;}return this.walkable(t.x,t.y); }
+  freeAt(vx, vz) {
+    if(this.ajolInterior||this.bayouBelow)return (this.ajolInterior||this.bayouBelow).canOccupy(vx,vz);
+    const t=this.tileAt({x:vx,z:vz});
+    if(this.zone?.id==='stillwater'){
+      // Boarding is evaluated at the exact point so the diagonal edge is
+      // accurate. Authored land edits use integer tile coordinates.
+      const g=this.gridOf(vx,vz);
+      if(this.bayouDeckAt(g.x,g.y))return true;
+      if(t.x<1||t.y<1||t.x>=this.cols-1||t.y>=this.rows-1)return false;
+      const blocked=this.levelCollision?.get(`${t.x},${t.y}`);
+      return blocked===undefined?this.type[t.y*this.cols+t.x]!==WATER:!blocked;
+    }
+    return this.walkable(t.x,t.y);
+  }
   groundY(v) { if(this.ajolInterior||this.bayouBelow)return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
 
   hubClearStep(obj,x,z) {

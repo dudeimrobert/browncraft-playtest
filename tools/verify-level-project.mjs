@@ -8,3 +8,35 @@ const p=emptyProject();p.realms.hearth={objects:w.levelEntries.map(serializeEntr
 assert.throws(()=>validateProject({...p,baseVersion:'wrong'}));const invalid=structuredClone(p);invalid.realms.hearth.objects[0].position=[NaN,0,0];assert.throws(()=>validateProject(invalid));
 for(const name of ['mournwillow-guardian','vuldross-guardian','cindergut-guardian']){const data=fs.readFileSync(new URL(`../assets/models/${name}.glb`,import.meta.url));assert.equal(data.readUInt32LE(8),data.length,`${name} must be a complete GLB`);}
 console.log('PASS: stable map IDs, landmark assemblies, individual instanced tree transforms and tint, export/import, collision overrides, invalid input rejection, complete Guardian assets.');
+
+const {withShippedRealmRefinements,loadProject}=await import('../assets/level-project.js');
+const stock=JSON.parse(fs.readFileSync(new URL('../assets/level-layout.json',import.meta.url),'utf8'));
+const shipped=withShippedRealmRefinements(stock);
+assert.equal(shipped.assets,stock.assets,'Do not duplicate bundled model assets');
+assert.equal(shipped.realms.fords,stock.realms.fords,'Untouched procedural realm remains intact');
+assert.deepEqual(shipped.realms.hearth.collision,stock.realms.hearth.collision);
+assert.equal(shipped.realms.hearth.objects.find(o=>o.id==='landmark:anvil').position[0],15);
+assert.equal(shipped.realms.hearth.objects.find(o=>o.id==='landmark:anvil').rotation[1],-Math.PI/6);
+assert.deepEqual(shipped.realms.hearth.objects.find(o=>o.id==='instance:ajol-reeds:3').position.map(Math.round),[-9,0,-14]);
+assert.deepEqual(shipped.realms.hearth.objects.find(o=>o.id==='tree:24').position.map(Math.round),[-18,3,15]);
+assert.deepEqual(shipped.realms.stillwater.collision,[[24,8,true],[24,9,true],[25,8,true],[25,9,true]]);
+assert.equal(shipped.realms.stillwater.objects.length,1,'Do not overwrite the Gullet or that biome’s generated scenery');
+const refined=fixture();
+const bridge=new THREE.Group();bridge.name='A’jol plank bridge 1';
+bridge.position.set(-18.60,.300,-18.80);bridge.add(new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial()));
+refined.zoneGroup.add(bridge);captureLevel(refined);
+await applyProject(refined,{realms:{hearth:{objects:shipped.realms.hearth.objects.filter(o=>o.name===bridge.name)}}});
+assert.deepEqual(bridge.position.toArray(),[-18,0,-18],'Resolve the Workshop edit despite a rasterized ground-height difference');
+const custom=emptyProject();custom.realms.stillwater={objects:[],collision:[[24,8,false]]};
+const priorFetch=globalThis.fetch,priorLocation=globalThis.location,priorSession=globalThis.sessionStorage;
+try{
+  globalThis.fetch=async()=>({ok:true,json:async()=>stock});
+  globalThis.location={search:''};
+  assert.deepEqual((await loadProject()).realms.stillwater.collision,shipped.realms.stillwater.collision);
+  globalThis.sessionStorage={getItem:()=>JSON.stringify(custom)};
+  globalThis.location={search:'?levelPreview=1'};
+  assert.deepEqual((await loadProject()).realms.stillwater.collision,[[24,8,false]],'User drafts are not overwritten by the shipped edit');
+}finally{
+ globalThis.fetch=priorFetch;globalThis.location=priorLocation;globalThis.sessionStorage=priorSession;
+}
+console.log('PASS: scoped Workshop edits, cross-raster placement, and preserved custom previews.');

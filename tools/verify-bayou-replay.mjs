@@ -6,6 +6,7 @@ import {bayouSnapshot,bayouTrade} from '../assets/bayou-market-adapter.js';
 import {bayouPurseKey,readBayouPurse,writeBayouPurse} from '../assets/bayou-purse.js';
 import {BAYOU_TIDE_MS} from '../assets/bayou-market.js';
 import {ITEM_BY_ID,equip,stackRows} from '../assets/items.js';
+import {withShippedRealmRefinements} from '../assets/level-project.js';
 import {GULLET_STAIR_ID,GULLET_HATCH} from '../assets/bayou-stairwell.js';
 import {GULLET_CENTER,STILLWATER_PIER} from '../assets/bayou-boardwalk.js';
 
@@ -58,7 +59,7 @@ const w=new W();
 Object.assign(w,{
  scene:new THREE.Scene(),camera:new THREE.PerspectiveCamera(50,1.6,.1,100),controls:{target:new THREE.Vector3(),update(){}},renderer:{shadowMap:{},capabilities:{getMaxAnisotropy:()=>1}},
  state:{mode:'roam',discipline:'knight',level:10,hpMax:100,focusMax:60,stamMax:95,flasksMax:5,pootalKeys:{fords:true},bossKills:{}},
- levelProject:JSON.parse(readFileSync(new URL('../assets/level-layout.json',import.meta.url),'utf8')),
+ levelProject:withShippedRealmRefinements(JSON.parse(readFileSync(new URL('../assets/level-layout.json',import.meta.url),'utf8'))),
  lockRing:{},tellRing:{material:{}},
  buildGrid(image){
    const doc=globalThis.document;
@@ -90,6 +91,14 @@ try{
  assert.ok(bank.distanceTo(pierStart)<13&&deck.distanceTo(pierStart)>15);
  const deepWater=w.worldPos(20,10);
  assert.ok(!w.freeAt(deepWater.x,deepWater.z),'Mask still blocks deep water outside the boardwalk');
+ assert.ok(w.hearthPortal.rotation.toArray().slice(0,3).every((v,i)=>Math.abs(v-[-Math.PI,Math.PI/6,-Math.PI][i])<1e-12),'Stillwater portal has the Workshop facing');
+ for(const [x,z] of [[24,8],[24,9],[25,8],[25,9]]){
+   const spot=w.worldPos(x,z);
+   assert.equal(w.levelCollision.get(`${x},${z}`),true);
+   assert.equal(w.walkable(x,z),false,'Workshop painting and preview agree');
+   assert.equal(w.freeAt(spot.x,spot.z),false,'Actual Stillwater player respects authored land blockers');
+ }
+
 
  const observed=[];
  w.addEventListener('bayou-market-open',e=>observed.push(e.detail));

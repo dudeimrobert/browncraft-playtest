@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { SHIPPED_REALM_REFINEMENTS } from './level-refinements.js';
 export const REALM_IDS=['hearth','fords','stillwater','steppe','ember'];
 export const emptyProject=()=>({format:'browncraft-level-project',schema:1,baseVersion:'2.5.7',title:'My Browncraft world',notes:'',realms:{},assets:{}});
 export function validateProject(p){
@@ -72,12 +73,46 @@ export async function createAssetObject(w,asset,project){
  const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3());const factor=4/Math.max(size.y,size.x,size.z,.001);root.scale.setScalar(factor);box.setFromObject(root);root.position.y-=box.min.y;
  const group=new THREE.Group();group.add(root);group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});return group;
 }
+// Coordinates in scenery IDs contain a sampled terrain height. A small
+// rasterization difference should not stop an explicitly shipped edit from
+// applying, but use the fallback only if the horizontal identity is unique.
+const flattenedSceneryId=id=>id.replace(/^(scenery:.+:[-\d.]+),[-\d.]+(,[-\d.]+:\d+)$/,'$1$2');
+function sceneryAliases(entries){
+ const aliases=new Map();
+ for(const entry of entries){
+  const flat=flattenedSceneryId(entry.id);
+  if(flat!==entry.id)aliases.set(flat,aliases.has(flat)?null:entry);
+ }
+ return aliases;
+}
 export async function applyProject(w,p){
  const realm=p.realms[w.zone.id];w.levelCollision=new Map((realm?.collision||[]).map(([x,y,blocked])=>[`${x},${y}`,blocked]));if(!realm)return;
  const map=new Map(w.levelEntries.map(e=>[e.id,e]));
- for(const data of realm.objects){let e=map.get(data.id);if(!e&&data.asset){const obj=await createAssetObject(w,data.asset,p);obj.name=data.name;w.zoneGroup.add(obj);e={id:data.id,name:data.name,obj,asset:data.asset,kind:'Added model',visible:true};w.levelEntries.push(e);}if(e){setEntry(w,e,data);if(!e.initial)e.initial=serializeEntry(e);}}
+ const explicit=new Set((SHIPPED_REALM_REFINEMENTS[w.zone.id]?.objects||[]).map(o=>o.id));
+ let aliases;
+ for(const data of realm.objects){
+  let e=map.get(data.id);
+  if(!e&&explicit.has(data.id)&&data.id.startsWith('scenery:'))e=(aliases??=sceneryAliases(w.levelEntries)).get(flattenedSceneryId(data.id));
+  if(!e&&data.asset){const obj=await createAssetObject(w,data.asset,p);obj.name=data.name;w.zoneGroup.add(obj);e={id:data.id,name:data.name,obj,asset:data.asset,kind:'Added model',visible:true};w.levelEntries.push(e);}
+  if(e){setEntry(w,e,data);if(!e.initial)e.initial=serializeEntry(e);}
+ }
+}
+export function withShippedRealmRefinements(project){
+ const realms={...project.realms};
+ for(const [id,change] of Object.entries(SHIPPED_REALM_REFINEMENTS)){
+  const prior=realms[id]||{objects:[],collision:[]};
+  const authored=new Map(change.objects.map(o=>[o.id,o]));
+  const objects=prior.objects.map(o=>{
+   const edit=authored.get(o.id);authored.delete(o.id);return edit?{...o,...structuredClone(edit)}:o;
+  });
+  objects.push(...structuredClone([...authored.values()]));
+  const tiles=new Map((prior.collision||[]).map(c=>[`${c[0]},${c[1]}`,c]));
+  for(const c of change.collision||[])tiles.set(`${c[0]},${c[1]}`,[...c]);
+  realms[id]={...prior,objects,collision:[...tiles.values()]};
+ }
+ return validateProject({...project,realms});
 }
 export async function loadProject(){
  try{if(new URLSearchParams(location.search).has('levelPreview')){const raw=sessionStorage.getItem('browncraft-preview-project');if(raw)return validateProject(JSON.parse(raw));}
- const response=await fetch('./assets/level-layout.json');if(response.ok)return validateProject(await response.json());}catch(e){console.warn('Map project could not load',e);}return emptyProject();
+ const response=await fetch('./assets/level-layout.json');if(response.ok)return withShippedRealmRefinements(validateProject(await response.json()));}catch(e){console.warn('Map project could not load',e);}return emptyProject();
 }
