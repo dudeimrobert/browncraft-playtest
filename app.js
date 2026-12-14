@@ -4,7 +4,7 @@ import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
 import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
 import {normalizeRetro} from './assets/retro-world.js';
-import {renderMageTray} from './assets/mage-hotbar.js';
+import {renderMageTray} from './assets/mage-hotbar.js?v=2.12.7';
 import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
 import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';
 import { rewardProfile } from './assets/realm-gen.js?v=2.11.2';
@@ -1159,6 +1159,7 @@ function renderHotbar(s){
   if(!s)return;
   const mage=s.discipline==='mage';
   game.classList.toggle('mage-active',mage);
+  game.classList.toggle('mage-hud-suspended',mage&&!!(s.paused||s.loading||s.inTent||s.inGulletHold||s.mode==='dead'));
   for(const id of ['#mageDesktop','#mageMobile']){
     const host=q(id);host.hidden=!mage;if(mage)renderMageTray(host,s);
   }
