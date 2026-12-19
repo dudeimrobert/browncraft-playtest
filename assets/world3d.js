@@ -1530,7 +1530,7 @@ class World3D extends HTMLElement {
       const desk=this.interactables.find(f=>f.id==='desk');
       const box=new THREE.Mesh(new THREE.BoxGeometry(.44,.27,.22),new THREE.MeshStandardMaterial({color:0x624632,emissive:0x352105}));
       box.position.set(-3.53,1.06,.53);room.group.add(box);
-      if(desk){desk.name='the old radio';desk.verb='Tune';desk.action=()=>{this.introAdvance('radio');this.say('Radio: “You’re awake. The people who built this place left. We camp here because the well still runs. Listen to that ring.”');};}
+      if(desk){const ordinary={name:desk.name,verb:desk.verb,action:desk.action};desk.name='the old radio';desk.verb='Tune';desk.action=()=>{Object.assign(desk,ordinary);this.state.interact=null;this.updateInteract();this.introAdvance('radio');this.say('Radio: “You’re awake. The people who built this place left. We camp here because the well still runs. Listen to that ring.”');};}
     }
     Object.assign(this.state,{inTent:true,zoneName:'A’jol · Wayfarer’s Tent',objective:'Rest at the bed, check the chart, or put away your gear.',interact:null});
     this.controls.minDistance=6;this.controls.maxDistance=13;
@@ -2333,7 +2333,7 @@ class World3D extends HTMLElement {
     if(Math.random()<Math.max(0,Math.min(1,(this.characterItemStats?.CRIT||0)/100)))dmg=Math.round(dmg*1.5);
     if(foe.training){
       hitAjolTrainingDummy(foe,dmg);
-      if(this.introStep==='practice' && lessonHit(this.state.discipline,magic,label)) this.introAdvance('practice');
+      if(this.introStep==='practice' && lessonHit(this.state.discipline,magic,label)){this.introAdvance('practice');this.clearTarget();this.say('Radio: “That will do. Come back to the well.”');}
       if(this.hubTour)this.dispatchEvent(new CustomEvent('ajol-practice-hit',{detail:{name:foe.name,damage:dmg}}));
       this.popup(String(dmg),label||'#e7ce88',foe.obj.position);
       this.hitStop=Math.max(this.hitStop||0,.021);
