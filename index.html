@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Browncraft — Alpha 2.12.9 · Bayou Bazaar</title>
+  <title>Browncraft — Alpha 2.13.0 · Drowned Sluice</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
@@ -19,6 +19,8 @@
     }
   }
   </script>
+  <link rel="stylesheet" href="./assets/pootal-atlas.css">
+  <link rel="stylesheet" href="./assets/drowned-sluice-hud.css">
 </head>
 <body>
   <main id="app">
@@ -53,7 +55,7 @@
         </div>
       </div>
       <div class="original-login-footer">
-        <span>Alpha 2.12.9 · BAYOU BAZAAR</span>
+        <span>ALPHA 2.13.0 · DROWNED SLUICE</span>
         <button id="soundBtn" type="button">Sound · On</button>
       </div>
     </section>
@@ -166,6 +168,7 @@
           <div class="essence-row"><span>Brown Essence</span><strong id="xpText">0 / 100</strong></div>
         </div>
         <div class="realm-status">
+          <button id="fieldAtlasBtn" class="menu-button" aria-label="Open ancestral atlas (M)">Atlas <kbd>M</kbd></button>
           <button id="menuBtn" class="menu-button" aria-label="Open menu">◇ Menu</button>
           <div id="regionName">A’jol</div>
           <small id="passageLabel" class="passage-label"></small>
@@ -294,7 +297,7 @@
     </section>
   </main>
 
-  <script type="module" src="./assets/world3d.js?v=2.12.8"></script>
-  <script type="module" src="./app.js?v=2.12.8"></script>
+  <script type="module" src="./assets/world3d.js?v=2.13.0"></script>
+  <script type="module" src="./app.js?v=2.13.0"></script>
 </body>
 </html>

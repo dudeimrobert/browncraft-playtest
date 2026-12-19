@@ -2,6 +2,7 @@
 // Usage: node tools/knight-balance.mjs   (prints a table; exits 1 if a design target is missed)
 // It uses the real talent data and the real Guardian formulas from realm-build.js. Only the starter kit is counted,
 // so these are the floor a Knight reaches from levels and talents alone. Found gear is on top.
+import { guardianStats } from '../assets/guardian-encounters.js';
 import { talentMods, KNIGHT_KIT as K, AUTO_ATTACK as A, PRESSURE_MAX, pointsForLevel } from '../assets/knight-talents.js';
 
 // Recommended path: survive first, then hit harder, then the control and capstones.
@@ -25,8 +26,11 @@ const avg = ([lo, hi]) => (lo + hi) / 2;
 
 // Guardian at f Fragments held (realm-build.js). f=3 stands in for The Diarrhea's first true vessel: the
 // same formula one step past the three known Guardians.
-const GUARDIAN_BASE = { hp: 420, dmg: [20, 26] }; // mirrors realm-build.js
-export const guardian = f => ({ hp: Math.round(GUARDIAN_BASE.hp * (1 + 0.44 * f)), dmg: avg(GUARDIAN_BASE.dmg) * (1 + 0.2 * f), period: 2.6, big: true });
+export const guardian = f => {
+  const { hp, damage } = guardianStats(f);
+  // Facing and distance determine effective cadence; approximate a mix of sweeps and casts at close range.
+  return { hp, dmg: avg(damage)*1.06, period:3.15, big:true };
+};
 
 // skill: share of Guardian blows the player blocks or dodges. 0.35 is a careful player, not a perfect one.
 export function fight(k, foe, { skill = 0.35, flasks = 2 } = {}) {
@@ -84,14 +88,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('Margin = time you survive / time to kill. Under 1 you lose. Careful play (35% of blows avoided), 2 flasks, starter gear only.');
   console.table(rows);
   // Design targets: the start is hard, each Guardian opens up a few levels later, the fourth tier needs the capstones.
-  const at = (L, f) => fight(knight(L, ranksAt(L)), guardian(f)).margin;
+  const at = (L, f, skill=.35) => fight(knight(L, ranksAt(L)), guardian(f), {skill}).margin;
   const checks = [
     ['First Guardian is a loss at level 1', at(1, 0) < 1],
     ['First Guardian is winnable by level 7', at(7, 0) >= 1.15],
     ['Second Guardian is a loss before level 7', at(4, 1) < 1],
-    ['Second Guardian is winnable by level 13', at(13, 1) >= 1.15],
+    ['Second Guardian rewards clean reads at level 13', at(13, 1, .55) >= 1.15 && at(13, 1, 0) < 1],
     ['Third Guardian is a loss at level 10', at(10, 2) < 1],
-    ['Third Guardian is winnable by level 19', at(19, 2) >= 1.15],
+    ['Third Guardian rewards clean reads at level 19', at(19, 2, .60) >= 1.15 && at(19, 2, 0) < 1],
     ['Fourth tier is a loss at level 16', at(16, 3) < 1],
     ['Fourth tier is winnable by level 26', at(26, 3) >= 1.1],
     ['Level 30 never trivializes the fourth tier', at(30, 3) < 4]

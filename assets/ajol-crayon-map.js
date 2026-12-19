@@ -1,4 +1,4 @@
-export const AJOL_CRAYON_MAP_URL = new URL('./ajol/wayfarer-map.webp', import.meta.url).href;
+export const AJOL_CRAYON_MAP_URL = new URL('./ajol/wayfarer-map-crayon.webp', import.meta.url).href;
 const STYLE_URL = new URL('./ajol-crayon-map.css', import.meta.url).href;
 const ALT = 'A cardboard map drawn in crayon. A’jol and the Brownwell are marked home. A side route leads to Bayou Bazaar in Stillwater Basin. The sketch traces Weeping Fjarts, Assfall Steppes, and Emberpood beyond A’jol.';
 

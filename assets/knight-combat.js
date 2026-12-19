@@ -1,3 +1,4 @@
+import {mageFree,mageBlock,sanitizeMageRanks} from './mage-talents.js';
 // Browncraft 2.10.0 · Combat kit, auto-attack, Pressure, automatic leveling and talents.
 // Mixed into World3D (end of world3d.js). World3D calls the hooks named in the comments below.
 import * as THREE from 'three';
@@ -72,7 +73,7 @@ export const knightMethods = {
         this.cameraKick = Math.max(this.cameraKick || 0, 0.12);
         this.levelFlash = 1.2;
       }
-      s.talentPoints = this.isKnight() ? pointsFree(s.talentRanks, s.level) : pointsForLevel(s.level);
+      s.talentPoints = this.isKnight() ? pointsFree(s.talentRanks, s.level) : s.discipline==='mage' ? mageFree(s.talentRanks,s.level) : pointsForLevel(s.level);
     }
     return gained;
   },
@@ -84,15 +85,16 @@ export const knightMethods = {
   },
   talentInfo() {
     const s = this.state;
-    return { level: s.level, knight: this.isKnight(), ranks: { ...s.talentRanks }, free: this.isKnight() ? pointsFree(s.talentRanks, s.level) : pointsForLevel(s.level), atWell: !!this.atWell };
+    return { level: s.level, knight: this.isKnight(), mage: s.discipline==='mage', ranks: { ...s.talentRanks }, free: this.isKnight() ? pointsFree(s.talentRanks, s.level) : s.discipline==='mage' ? mageFree(s.talentRanks,s.level) : pointsForLevel(s.level), atWell: !!this.atWell };
   },
   learnTalent(id) {
     const s = this.state;
     if (!this.atWell) return 'Talents are learned at the Brownwell in A’jol.';
-    if (!this.isKnight()) return 'This discipline’s tree is not written yet.';
-    const why = blockReason(s.talentRanks, s.level, id); if (why) return why;
+    const mage=s.discipline==='mage';
+    if (!this.isKnight()&&!mage) return 'This discipline’s tree is not written yet.';
+    const why = (mage?mageBlock:blockReason)(s.talentRanks, s.level, id); if (why) return why;
     s.talentRanks = { ...s.talentRanks, [id]: (s.talentRanks[id] || 0) + 1 };
-    s.talentPoints = pointsFree(s.talentRanks, s.level);
+    s.talentPoints = (mage?mageFree:pointsFree)(s.talentRanks, s.level);
     this.refreshTalents();
     this.saveProgress();
     this.emit();
@@ -107,11 +109,12 @@ export const knightMethods = {
   // Hook: loadProgress. Drops impossible ranks and lands any level the old Brownwell was holding back.
   loadTalents(d) {
     const s = this.state;
-    s.talentRanks = sanitizeRanks(d?.talentRanks || {}, s.level);
+    const sanitize=s.discipline==='mage'?sanitizeMageRanks:sanitizeRanks;
+    s.talentRanks = sanitize(d?.talentRanks || {}, s.level);
     this._tm = null;
     this.catchUpLevels(false);
-    s.talentRanks = sanitizeRanks(s.talentRanks, s.level);
-    s.talentPoints = this.isKnight() ? pointsFree(s.talentRanks, s.level) : pointsForLevel(s.level);
+    s.talentRanks = sanitize(s.talentRanks, s.level);
+    s.talentPoints = this.isKnight() ? pointsFree(s.talentRanks, s.level) : s.discipline==='mage' ? mageFree(s.talentRanks,s.level) : pointsForLevel(s.level);
   },
 
   // ---- abilities -----------------------------------------------------------

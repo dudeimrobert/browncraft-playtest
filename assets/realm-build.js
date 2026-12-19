@@ -1,5 +1,6 @@
 // Browncraft Alpha 2.7.0 — scene construction for procedural realms, the rune Pootal, and A'jol set dressing.
-export const GUARDIAN_BASE = { hp: 420, dmg: [20, 26] };
+export { GUARDIAN_BASE } from './guardian-encounters.js';
+import { guardianStats, GUARDIAN_PATTERNS } from './guardian-encounters.js';
 // These methods are mixed into World3D (see the end of world3d.js). They read the plan made by realm-gen.js
 // and build it with instanced scenery so a passage twice the size of the old realms costs fewer draw calls.
 import * as THREE from 'three';
@@ -238,14 +239,11 @@ export const realmMethods = {
       obj.userData.ring.material.color.setHex(0xd9752b);
       const bossLight = new THREE.PointLight(0x8b3a22, 1.6, 9); bossLight.position.y = 3.1; obj.add(bossLight);
       this.zoneGroup.add(obj);
-      // 2.9.0: any Guardian can be the first. Its strength follows Fragments held, not its place in an old order.
-      const f = Number.isFinite(r.fragments) ? r.fragments : null;
-      // 2.10.0: base raised (360 HP, 18-24) so a fresh level 1 Knight can't win; see tools/knight-balance.mjs.
-      const bossHp = f === null ? bossInfo.hp : Math.round(GUARDIAN_BASE.hp * (1 + 0.44 * f));
-      const bossDmg = f === null ? bossInfo.damage : GUARDIAN_BASE.dmg.map(v => Math.round(v * (1 + 0.2 * f)));
+      const f = r.fragments ?? 0;
+      const {hp:bossHp, damage:bossDmg}=guardianStats(f);
       const enemy = {
         name: bossInfo.boss, obj, hp: bossHp, hpMax: bossHp, home: this.worldPos(r.boss.x, r.boss.y), xp: 175 + 75 * (f || 0), boss: true,
-        damage: bossDmg, bossMove: this.zone.id === 'fords' ? 'boughSweep' : null,
+        damage: bossDmg, bossMove: 'boughSweep', guardianPattern:GUARDIAN_PATTERNS[this.zone.id], speed:4.15,
         engaged: false, cool: 0, wander: rnd(0, 3), dest: null, ai: 'idle', at: 0, flash: 0, hitDone: false, introduced: false, depth: 1
       };
       if (enemy.bossMove === 'boughSweep') { enemy.telegraph = this.buildBoughSweepTelegraph(); this.zoneGroup.add(enemy.telegraph); }

@@ -5,11 +5,11 @@ export const books = {
 };
 export const recipes=[
  {name:'Hold In',words:['Hold','In'],schools:['pressure'],charge:1,ward:15,cooldown:3000,description:'Store 1 Pressure (up to 3) and absorb the next 15 damage.'},
- {name:'Push Out',words:['Push','Out'],schools:['release'],damage:32,spend:true,cooldown:1700,description:'Blast the dummy. Spend stored Pressure for extra damage and knockback.'},
- {name:'Pull Back',words:['Pull','Back'],schools:['return'],dodge:1150,cooldown:4000,description:'Hop back. Time it just before a slam to dodge it.'},
+ {name:'Push Out',words:['Push','Out'],schools:['release'],damage:32,spend:true,cooldown:1700,description:'Blast your target. Spend stored Pressure for extra damage and knockback.'},
+ {name:'Pull Back',words:['Pull','Back'],schools:['return'],dodge:1150,cooldown:4000,description:'Blink back and slow nearby mobs by 40% for 2.8 s. Does not slow Guardians.'},
  {name:'Push In',words:['Push','In'],schools:['release','pressure'],damage:18,charge:1,cooldown:3300,description:'Fire a smaller shot and store 1 Pressure, but gain no ward.'},
- {name:'Pull Out',words:['Pull','Out'],schools:['return','release'],damage:12,interrupt:true,cooldown:4400,description:'Clip the dummy and cancel a slam that is winding up.'},
- {name:'Hold Back',words:['Hold','Back'],schools:['pressure','return'],snare:2500,cooldown:4300,description:'Snare the dummy while it is still far away. Does not stop a slam.'}
+ {name:'Pull Out',words:['Pull','Out'],schools:['return','release'],damage:12,interrupt:true,cooldown:4400,description:'Clip your target and interrupt a regular mob’s windup.'},
+ {name:'Hold Back',words:['Hold','Back'],schools:['pressure','return'],snare:4000,cooldown:5500,description:'Snare a distant, chasing mob for 4 s. Does not stop a slam or affect Guardians.'}
 ];
 const key=words=>[...words].sort().join(':');
 const byWords=new Map(recipes.map(r=>[key(r.words),r]));

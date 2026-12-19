@@ -43,7 +43,10 @@ export function fireMageFX(w,r,p,target,flags={}){
       for(let i=0;i<(r.spent||0);i++)ring(w,target,1.5+i*.27,amber,.26+i*.065,1.5);
       break;
     case 'Push In':shot(w,a,b,orange,.2);motes(w,b,orange,9,false,.18);shot(w,b,a,amber,.12,.26,.37,.7);ring(w,p,.66,amber,.56);break;
-    case 'Pull Back':ring(w,p,1.1,mint);ring(w,p,.93,mint,.14);motes(w,a,mint,12);break;
+    case 'Pull Back':
+      ring(w,p,(r.slowRadius||4)*.65,mint);motes(w,a,mint,12);
+      if(flags.landing){ring(w,flags.landing,r.landingSlow?(r.slowRadius||4)*.65:.93,mint,.14);motes(w,up(flags.landing,.8),mint,6,false,.1);}
+      break;
     case 'Pull Out':tether(w,a,b,mint);if(flags.interrupted){ring(w,target,1.34,mint,.12,1.75,1.25);motes(w,b,amber,15,false,.13);}break;
     case 'Hold Back':tether(w,a,up(target,.25),amber);if(flags.snared){ring(w,target,1.22,root,.09,.84);motes(w,up(target,.25),root,14,true,.12);ring(w,target,1.15,root,.43,.94);}break;
   }

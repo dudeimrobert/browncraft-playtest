@@ -1,3 +1,6 @@
+import {MAGE_TREE,MAGE_BY_ID,MAGE_TIER_REQ,mageSpent,mageBlock} from './assets/mage-talents.js';
+import {atlasMarkup} from './assets/pootal-atlas.js';
+import {createAncestralAtlas} from './assets/ancestral-atlas.js';
 import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js?v=2.12.8';
 import {createBayouMarketUI} from './assets/bayou-market-ui.js';
 import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
@@ -531,6 +534,7 @@ function syncRealmMusic(s){
   if(!changed) return;
   const enteringBoss = boss && !lastMusicState.boss;
   lastMusicState = { zone, boss };
+  if(zone==='sluice'){stopRealmMusic();lastMusicState={zone,boss};return;}
   if(boss) switchRealmMusic('boss1', { restart: enteringBoss });
   else switchRealmMusic(zone);
 }
@@ -582,7 +586,7 @@ function toggleSound(){
   updateSoundButton();
   if(soundEnabled) {
     if(!entry.hidden || !characterSelect.hidden) startTitleMusic();
-    else if(!game.hidden && state) { lastMusicState = { zone: null, boss: false }; if(realmMusic.paused) primeRealmMusic(state.bossBattle ? 'boss1' : (state.zone || 'hearth')).then(()=>syncRealmMusic(state)); else syncRealmMusic(state); }
+    else if(!game.hidden && state) { lastMusicState = { zone: null, boss: false }; if(realmMusic.paused) Promise.resolve(state.zone==='sluice'?null:primeRealmMusic(state.bossBattle?'boss1':(state.zone||'hearth'))).then(()=>syncRealmMusic(state)); else syncRealmMusic(state); }
   } else {
     stopTitleMusic();
     stopRealmMusic();
@@ -887,6 +891,7 @@ function renderHud(s){
   if(s.target?.hpMax&&!s.bossHud){ th.hidden=false; q('#targetName').textContent=s.target.name||'Enemy'; q('#targetText').textContent=`${Math.ceil(s.target.hp)} / ${s.target.hpMax}`; q('#targetBar').style.width=pct(s.target.hp,s.target.hpMax); } else th.hidden=true;
   const bh=q('#bossHud');bh.hidden=!s.bossHud;game.classList.toggle('boss-active',!!s.bossHud);
   if(s.bossHud){q('#bossHudName').textContent=s.bossHud.name;q('#bossHudStatus').textContent=s.bossHud.status||'';q('#bossHudBar').style.width=pct(s.bossHud.hp,s.bossHud.hpMax);q('#bossHudText').textContent=`${Math.ceil(s.bossHud.hp)} / ${s.bossHud.hpMax}`;}
+  game.classList.toggle('sluice-quiet',s.zone==='sluice'&&s.mode==='roam'&&!s.target&&!s.bossHud&&!s.loading);
   renderKit(s);
   const ib=q('#interactBtn');
   ib.hidden=!s.interact;
@@ -1026,10 +1031,27 @@ function buildPreviewFrog(){
 renderRoster();
 
 // Native modal dialogue: traps focus and keeps all game controls inert while open.
+let atlasOwner=null;
+const fieldAtlas=createAncestralAtlas({onClose:()=>{
+ if(atlasOwner===world&&!state?.pootalDialog)world?.setPaused(false);
+ atlasOwner=null;
+}});
+function openFieldAtlas(){
+ if(!world||game.hidden||state?.loading||state?.mode==='dead'||fieldAtlas.opened)return;
+ if(!state?.pootalDialog&&(world.paused||!menu.hidden||!bag.hidden||document.querySelector('dialog[open]')))return;
+ atlasOwner=world;world.setPaused(true);
+ fieldAtlas.open({from:state?.zone,atlas:state?.atlas,sluice:state?.sluice,live:world.realm});
+}
+q('#fieldAtlasBtn').addEventListener('click',openFieldAtlas);
+addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey||e.ctrlKey||e.repeat||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
+ if(e.key.toLowerCase()==='m'&&!game.hidden){e.preventDefault();fieldAtlas.opened?fieldAtlas.close():openFieldAtlas();}
+});
 const pootalDialog=document.createElement('dialog');pootalDialog.className='pootal-dialog';
 pootalDialog.setAttribute('aria-labelledby','pootalTitle');pootalDialog.setAttribute('aria-describedby','pootalMessage');
-pootalDialog.innerHTML='<button class="pootal-close" aria-label="Close realm selection">×</button><p class="pootal-eyebrow">THE ANCIENT WAYPOINTS</p><h2 id="pootalTitle">Traverse the Brown</h2><p id="pootalMessage"></p><div class="pootal-realms"></div><div class="pootal-attune" hidden></div><p class="pootal-footnote">No passage opens the same way twice. Fragments make every passage run deeper.</p>';
+pootalDialog.innerHTML='<button class="pootal-close" aria-label="Close realm selection">×</button><p class="pootal-eyebrow">THE ANCIENT WAYPOINTS</p><h2 id="pootalTitle">Traverse the Brown</h2><p id="pootalMessage"></p><button type="button" class="folio-launch">Open ancestral atlas <kbd>M</kbd></button><div class="pootal-atlas"></div><div class="pootal-realms"></div><div class="pootal-attune" hidden></div><p class="pootal-footnote">No passage opens the same way twice. Fragments make every passage run deeper.</p>';
 document.body.appendChild(pootalDialog);
+pootalDialog.querySelector('.folio-launch').addEventListener('click',openFieldAtlas);
 const realmIcon=kind=>{
  const paths={portal:'<circle cx="48" cy="43" r="27"/><circle cx="48" cy="43" r="19"/><path d="M20 75h56M27 67v8m42-8v8M48 16v8M21 43h8m38 0h8M48 62v8"/>',willow:'<path d="M48 78V30m0 14L31 29m17 12 18-14M19 61V38Q19 13 48 13t29 25v23M28 66V38q0-16 20-16t20 16v28M38 61V34m20 0v27M36 79h25"/>',terraces:'<path d="M12 76h72V64H69V52H54V40H39V28H24v12H12zM12 64h57M12 52h42M24 40h15M61 32q-8-7 0-14m13 24q-8-8 0-15"/>',bazaar:'<path d="M10 71h76M18 66V34h60v32M18 34l9-14h42l9 14M30 66V45h16v21M57 46h12v11H57zM25 77h46"/>',mushroom:'<path d="M14 48q3-26 34-26t34 26zM38 49l-5 29h30l-5-29M29 36l6-4m25 1 6 5M45 33h7M43 18q-7-7 1-14m12 14q-5-5 1-10"/>'};
  return `<svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${paths[kind]||paths.portal}</svg>`;
@@ -1041,6 +1063,8 @@ function renderPootalDialog(s){
  const signature=JSON.stringify(data);
  if(signature!==pootalSignature){
   pootalSignature=signature;pootalDialog.querySelector('#pootalMessage').textContent=data.message;renderPootalAttune(data);
+  pootalDialog.querySelector('.pootal-footnote').textContent=data.from==='sluice'?'The keeper’s station stays where you left it.':'No wild passage opens the same way twice. Fragments make every wild passage run deeper.';
+  pootalDialog.querySelector('.pootal-atlas').innerHTML=atlasMarkup(data);
   pootalDialog.querySelector('.pootal-realms').innerHTML=data.choices.map(r=>`<button class="realm-card ${r.available?'awakened':'sealed'}" data-realm="${r.id}" ${r.available?'':'disabled'}>${realmIcon(r.icon)}<strong>${esc(r.name)}</strong><small>${esc(r.subtitle)}</small><span>${esc(r.reason)}</span></button>`).join('');
  }
  if(!pootalDialog.open)pootalDialog.showModal();
@@ -1272,33 +1296,35 @@ function closeTalents(){if(talentsEl.hidden)return;talentsEl.hidden=true;if(worl
 function talentLine(t,r){return t.text(Math.max(1,r));}
 function renderTalents(){
   const info=world?.talentInfo?.();if(!info)return;
-  const knight=info.knight,d=DISCIPLINES[state?.discipline]||DISCIPLINES.knight;
+  const {knight,mage}=info,d=DISCIPLINES[state?.discipline]||DISCIPLINES.knight;
+  const model=mage?MAGE_TREE:KNIGHT_TREE,byId=mage?MAGE_BY_ID:TALENT_BY_ID,req=mage?MAGE_TIER_REQ:TIER_REQ,spentFor=mage?mageSpent:spentIn,whyFor=mage?mageBlock:blockReason;
+  if(!byId[talentPick])talentPick=null;
   q('#talentsWhere').textContent=info.atWell?'A’JOL · THE BROWNWELL':'TALENTS · VIEW ONLY';
-  q('#talentsTitle').textContent=knight?KNIGHT_TREE.name:`${d.label} talents`;
-  q('#talentsBlurb').textContent=knight?(info.atWell?KNIGHT_TREE.blurb:'Visit the Brownwell in A’jol to spend Talent Points.'):`The ${d.label} tree is still being written. Your points are banked and will be waiting.`;
+  q('#talentsTitle').textContent=(knight||mage)?model.name:`${d.label} talents`;
+  q('#talentsBlurb').textContent=(knight||mage)?(info.atWell?model.blurb:'Visit the Brownwell in A’jol to spend Talent Points.'):`The ${d.label} tree is still being written. Your points are banked and will be waiting.`;
   q('#talentsFree').textContent=info.free;q('#talentsLevel').textContent=`Level ${info.level}`;
   talentsEl.classList.toggle('view-only',!info.atWell);
   const tabs=q('#talentsTabs'),tree=q('#talentsTree');
-  if(!knight){tabs.innerHTML='';tree.innerHTML='<p class="talents-empty">Only the Knight’s tree is written so far.</p>';q('#talentsDetail').innerHTML='';q('#talentsReset').hidden=true;return;}
+  if(!knight&&!mage){tabs.innerHTML='';tree.innerHTML='<p class="talents-empty">This discipline’s tree is still being written.</p>';q('#talentsDetail').innerHTML='';q('#talentsReset').hidden=true;return;}
   q('#talentsReset').hidden=!info.atWell;q('#talentsReset').disabled=!Object.keys(info.ranks).length;
-  tabs.innerHTML=KNIGHT_TREE.branches.map(b=>`<button role="tab" data-branch="${b.id}" aria-selected="${b.id===talentBranch}">${esc(b.name)} <small>${spentIn(info.ranks,b.id)}</small></button>`).join('');
-  tree.innerHTML=KNIGHT_TREE.branches.map(b=>{
-    const spent=spentIn(info.ranks,b.id);
+  tabs.innerHTML=model.branches.map(b=>`<button role="tab" data-branch="${b.id}" aria-selected="${b.id===talentBranch}">${esc(b.name)} <small>${spentFor(info.ranks,b.id)}</small></button>`).join('');
+  tree.innerHTML=model.branches.map(b=>{
+    const spent=spentFor(info.ranks,b.id);
     const tiers=[1,2,3,4,5].map(tier=>{
-      const open=spent>=TIER_REQ[tier-1];
-      const nodes=b.talents.filter(t=>t.tier===tier).map(t=>{const r=info.ranks[t.id]||0,why=blockReason(info.ranks,info.level,t.id),can=info.atWell&&!why;
-        return `<button class="talent-node${r?' learned':''}${r>=t.max?' maxed':''}${can?' can':''}${open?'':' locked'}${t.active?' active-skill':''}${talentPick===t.id?' picked':''}" data-talent="${t.id}" aria-label="${esc(t.name)}, rank ${r} of ${t.max}"><img class="tn-art" src="${TALENT_ART(t.id)}" alt="" draggable="false"><span class="tn-name">${esc(t.name)}</span><span class="tn-rank">${r}/${t.max}</span>${t.active?`<span class="tn-key">${t.active==='quake'?4:5}</span>`:''}</button>`;}).join('');
-      return `<div class="talent-tier${open?'':' locked'}"><span class="tier-req">${tier===1?'':open?'':`${TIER_REQ[tier-1]} pts`}</span><div class="tier-nodes">${nodes}</div></div>`;}).join('');
+      const open=spent>=req[tier-1];
+      const nodes=b.talents.filter(t=>t.tier===tier).map(t=>{const r=info.ranks[t.id]||0,why=whyFor(info.ranks,info.level,t.id),can=info.atWell&&!why;
+        return `<button class="talent-node${r?' learned':''}${r>=t.max?' maxed':''}${can?' can':''}${open?'':' locked'}${t.active?' active-skill':''}${talentPick===t.id?' picked':''}" data-talent="${t.id}" aria-label="${esc(t.name)}, rank ${r} of ${t.max}"><img class="tn-art" src="${TALENT_ART(t.art||t.id)}" alt="" draggable="false"><span class="tn-name">${esc(t.name)}</span><span class="tn-rank">${r}/${t.max}</span>${t.active?`<span class="tn-key">${t.active==='quake'?4:5}</span>`:''}</button>`;}).join('');
+      return `<div class="talent-tier${open?'':' locked'}"><span class="tier-req">${tier===1?'':open?'':`${req[tier-1]} pts`}</span><div class="tier-nodes">${nodes}</div></div>`;}).join('');
     return `<section class="talent-branch${b.id===talentBranch?' current':''}" data-branch-col="${b.id}"><header><small>${esc(b.role)}</small><h3>${esc(b.name)}</h3><em>${esc(b.title)}</em><p>${esc(b.lore)}</p><span class="branch-spent">${spent} spent</span></header>${tiers}</section>`;}).join('');
   tabs.querySelectorAll('[data-branch]').forEach(b=>b.addEventListener('click',()=>{talentBranch=b.dataset.branch;renderTalents();}));
-  tree.querySelectorAll('[data-talent]').forEach(b=>b.addEventListener('click',()=>{talentPick=b.dataset.talent;talentBranch=TALENT_BY_ID[talentPick].branch;renderTalents();}));
-  renderTalentDetail(info);
+  tree.querySelectorAll('[data-talent]').forEach(b=>b.addEventListener('click',()=>{talentPick=b.dataset.talent;talentBranch=byId[talentPick].branch;renderTalents();}));
+  renderTalentDetail(info,model,byId,whyFor);
 }
-function renderTalentDetail(info){
-  const box=q('#talentsDetail'),t=TALENT_BY_ID[talentPick];
+function renderTalentDetail(info,model,byId,whyFor){
+  const box=q('#talentsDetail'),t=byId[talentPick];
   if(!t){box.innerHTML=`<p class="talents-hint">${info.atWell?(info.free?`Pick a talent to learn. You have ${info.free} point${info.free>1?'s':''} to spend.`:'No points to spend. You earn one every level.'):'Pick a talent to read it. Learning happens at the Brownwell.'}</p>`;return;}
-  const r=info.ranks[t.id]||0,why=blockReason(info.ranks,info.level,t.id),can=info.atWell&&!why;
-  box.innerHTML=`<img class="td-art" src="${TALENT_ART(t.id)}" alt=""><div class="td-text"><small>${esc(KNIGHT_TREE.branches.find(b=>b.id===t.branch).name)} · Tier ${t.tier}${t.active?' · Ability':''}</small><strong>${esc(t.name)} <span>${r} / ${t.max}</span></strong>
+  const r=info.ranks[t.id]||0,why=whyFor(info.ranks,info.level,t.id),can=info.atWell&&!why;
+  box.innerHTML=`<img class="td-art" src="${TALENT_ART(t.art||t.id)}" alt=""><div class="td-text"><small>${esc(model.branches.find(b=>b.id===t.branch).name)} · Tier ${t.tier}${t.active?' · Ability':''}</small><strong>${esc(t.name)} <span>${r} / ${t.max}</span></strong>
     ${r?`<p><b>Now:</b> ${esc(talentLine(t,r))}</p>`:''}${r<t.max?`<p><b>${r?'Next rank':'Learn'}:</b> ${esc(talentLine(t,r+1))}</p>`:''}
     ${!can&&r<t.max?`<p class="td-why">${esc(info.atWell?why:'Learned at the Brownwell in A’jol.')}</p>`:''}</div>
     ${info.atWell&&r<t.max?`<button class="td-learn" data-learn="${t.id}" ${can?'':'disabled'}>Learn · 1 point</button>`:''}`;

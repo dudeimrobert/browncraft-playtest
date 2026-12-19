@@ -1,3 +1,4 @@
+import {enemyChallenge} from './guardian-encounters.js';
 // Browncraft Alpha 2.7.0 — procedural realms.
 // Every traverse through a Pootal lays the realm out again from a new seed.
 // This module is pure data: no THREE, no DOM. world3d.js turns the result into a scene.
@@ -527,7 +528,7 @@ export function generateRealm(id, seed, opts = {}) {
   // ---- enemies -------------------------------------------------------------
   const packs = [];
   const safe = (x, y) => Math.hypot(x - spawn.x, y - spawn.y) > 12 && Math.hypot(x - arena.x, y - arena.y) > arena.r + 9.5;
-  const makeMember = (depth, forceElite, forceArche) => {
+  const makeMember = (depth, forceElite, forceArche, kind) => {
     // A blended passage draws about a third of its creatures from the second realm. They keep their own strength and resin.
     const home = blendTheme && !forceArche && rng() < 0.35 ? blendTheme : theme;
     const pool = home.roster.filter(r => !r.deep || depth >= r.deep);
@@ -536,8 +537,9 @@ export function generateRealm(id, seed, opts = {}) {
     const elite = !!forceElite;
     let affix = elite ? home.elite.affix : null;
     if (!elite && movement.returned && pick.arche !== 'bruiser' && rng() < movement.returned) affix = 'returned';
-    const hp = Math.round(home.hp * arche.hp * (1 + 0.35 * depth) * movement.hp * scaleFor(home) * (elite ? 1.8 : 1));
-    const dm = arche.dmg * (1 + 0.25 * depth) * movement.dmg * scaleFor(home) * (elite ? 1.22 : 1);
+    const challenge=enemyChallenge(depth,elite,kind);
+    const hp = Math.round(home.hp * arche.hp * (1 + 0.35 * depth) * movement.hp * scaleFor(home) * challenge.hp);
+    const dm = arche.dmg * (1 + 0.25 * depth) * movement.dmg * scaleFor(home) * challenge.damage;
     return {
       home: home.id,
       name: elite ? `${home.elite.prefix} ${pick.name}` : affix === 'returned' ? `Returning ${pick.name}` : pick.name,
@@ -554,7 +556,7 @@ export function generateRealm(id, seed, opts = {}) {
     if (movement.pack > 0 && rng() < 0.55) size += 1;
     if (movement.pack < 0 && size > 1) size -= 1;
     size = clamp(size, 1, 3);
-    for (let m = 0; m < size; m++) members.push(makeMember(depth, elite && m === 0));
+    for (let m = 0; m < size; m++) members.push(makeMember(depth, elite && m === 0, null, kind));
     // Suppliants never kneel alone.
     if (members.length === 1 && members[0].pair && !members[0].elite) members.push(makeMember(depth, false, 'suppliant'));
     const placed = [];
