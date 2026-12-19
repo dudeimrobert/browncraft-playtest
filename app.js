@@ -747,7 +747,7 @@ q('#newCharacterForm').addEventListener('submit',e=>{
   e.preventDefault();
   const name=q('#newCharacterName').value.trim(); if(!name){q('#creatorError').textContent='Your wanderer needs a name. Type one or roll the die.';q('#newCharacterName').focus();return;}
   const id=`char-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
-  const profile={id,name,discipline:selectedDiscipline,appearance:{frog:selectedFrog,head:Number(q('#frogHead').value),build:Number(q('#frogBuild').value),color:q('#frogColor').value},createdAt:Date.now()};
+  const profile={id,name,radioIntro:true,discipline:selectedDiscipline,appearance:{frog:selectedFrog,head:Number(q('#frogHead').value),build:Number(q('#frogBuild').value),color:q('#frogColor').value},createdAt:Date.now()};
   saveGear(profile,getGear(profile));
   characters.push(profile); persistCharacters(); selectedCharacterId=id;
   closeCreator(); renderRoster();
@@ -796,6 +796,15 @@ function startGame(profile){
     cookSession={profile,world};if(!campCooking.open())cookSession=null;
   });
   const ownerWorld=world;
+  if(profile.radioIntro){
+    let hum=null;
+    try{if(soundEnabled && !localStorage.getItem(saveKeyFor(profile.id)) && window.AudioContext)hum=new AudioContext();}catch{}
+    world.addEventListener('radio-wake',()=>{
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)world.animate([{filter:'brightness(1)'},{filter:'brightness(1.35)'},{filter:'brightness(1)'}],{duration:850});
+      if(hum && soundEnabled && hum.state==='running'){const osc=hum.createOscillator(),g=hum.createGain(),t=hum.currentTime;osc.frequency.value=88;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.045,t+.18);g.gain.exponentialRampToValueAtTime(.001,t+1.5);osc.connect(g);g.connect(hum.destination);osc.start(t);osc.stop(t+1.5);osc.onended=()=>hum.close().catch(()=>{});}
+    },{once:true});
+    world.addEventListener('worldstate',()=>{if(hum && !['radio',undefined].includes(world?.introStep) && hum.state!=='closed')hum.close().catch(()=>{});},{once:true});
+  }
   const wardrobeAvailable=()=>world===ownerWorld&&selectedProfile()?.id===profile.id&&ownerWorld.zone?.id==='hearth'&&ownerWorld.ajolInterior&&ownerWorld.state.mode==='roam'&&ownerWorld.state.interact?.id==='wardrobe';
   tentWardrobe=createTentWardrobe({
     ...createTentWardrobeAdapter({
@@ -886,7 +895,7 @@ function renderHud(s){
   q('#brownBar').style.width = pct(s.focus,s.focusMax); q('#brownText').textContent = `${Math.ceil(s.focus)} / ${s.focusMax}`;
   q('#xpText').textContent = `${s.xp} / ${s.xpNext}`;
   renderFlaskButtons(s); renderBuffs(s); q('#regionName').textContent = s.zoneName || 'A’jol'; q('#passageLabel').textContent = s.passage ? `Passage ${s.passage.id} · ${s.passage.movement}` : ''; renderTraverseVeil(s); q('#modeLabel').textContent = String(s.mode || 'roam').toUpperCase();
-  q('#objectiveText').textContent = s.objective || ''; q('#logText').textContent = s.log || '';
+  q('#objectiveText').textContent = world?.introHint?.() || s.objective || ''; q('#logText').textContent = s.log || '';
   const th=q('#targetHud');
   if(s.target?.hpMax&&!s.bossHud){ th.hidden=false; q('#targetName').textContent=s.target.name||'Enemy'; q('#targetText').textContent=`${Math.ceil(s.target.hp)} / ${s.target.hpMax}`; q('#targetBar').style.width=pct(s.target.hp,s.target.hpMax); } else th.hidden=true;
   const bh=q('#bossHud');bh.hidden=!s.bossHud;game.classList.toggle('boss-active',!!s.bossHud);

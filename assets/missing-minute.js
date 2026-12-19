@@ -193,7 +193,7 @@ export const missingMinuteMethods = {
         // drain 0.8s to 2.4s, silence to 4.4s, surge at 4.4s, settle by 6.2s
         if (fx.t > 0.8 && fx.said < 1) { fx.said = 1; this.say(MM_TEXT.falterScrape); }
         if (fx.t > 4.4 && fx.said < 2) { fx.said = 2; this.say(MM_TEXT.falterSurge); }
-        if (fx.t > 5.6 && fx.said < 3) { fx.said = 3; this.applyWellLook(false); this.say(MM_TEXT.falterTrainer); this.storyObjective(); this.emit(); }
+        if (fx.t > 5.6 && fx.said < 3) { fx.said = 3; this.applyWellLook(false); this.say(this.profile?.radioIntro?'Radio: “Traverse the Brown. Find another place the flow broke. Bring what you find to the trainer here.”':MM_TEXT.falterTrainer); this.storyObjective(); this.emit(); }
         level = fx.t < 0.8 ? 1 : fx.t < 2.4 ? 1 - (fx.t - 0.8) / 1.6 : fx.t < 4.4 ? 0 : 1;
         spike = fx.t >= 4.4 && fx.t < 5.2 ? 1 - (fx.t - 4.4) / 0.8 : 0;
       } else {

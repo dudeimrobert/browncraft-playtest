@@ -1,3 +1,4 @@
+import {restoreIntro,advanceIntro,lessonHit,hint as introHintText} from './ajol-radio-intro.js';
 import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js';
 import { sluiceMethods } from './drowned-sluice-world.js';
 import { sluiceArrivalShot,advanceSluiceArrival } from './drowned-sluice-camera.js';
@@ -26,7 +27,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
 import { knightMethods } from './knight-combat.js?v=2.11.0';
-import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=2.11.0';
+import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=radio1';
 import { AUTO_ATTACK, KNIGHT_KIT } from './knight-talents.js?v=2.11.0';
 import { poseFrogRigIdle, poseFrogRigWalk, poseFrogRigLocomotion, poseFrogRigBlock, poseFrogRigAttack, poseFrogRigCast, poseFrogRigFlask, poseFrogRigDodge, poseFrogRigHit, updateFrogRigSecondary, resetFrogRigPose } from './frog-rig.js?v=2.11.0';
 
@@ -1413,14 +1414,18 @@ class World3D extends HTMLElement {
     if (this.editorMode || this.levelPreview || this.hubTour) return;
     try {
       const s = this.state;
-      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
+      localStorage.setItem(this.saveKey, JSON.stringify({ radioIntroStep:this.introStep, characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
     } catch (_) {}
   }
 
+  introHint(){return introHintText(this.introStep,this.state.discipline);}
+  introAdvance(event){const next=advanceIntro(this.introStep,event);if(next===this.introStep)return false;this.introStep=next;this.saveProgress();this.mark();return true;}
   loadProgress() {
+    this.introStep=restoreIntro(this.profile?.radioIntro,null);
     try {
       const d = JSON.parse(localStorage.getItem(this.saveKey) || 'null');
       if (!d) return;
+      this.introStep=restoreIntro(this.profile?.radioIntro,d.radioIntroStep,d.story?.missingMinute?.stage);
       for (const k of ['level','xp','vitality','might','arcana','endurance']) if (Number.isFinite(d[k])) this.state[k] = Math.max(k === 'xp' ? 0 : 1, d[k]);
       if (GROWTH.includes(d.growthFocus)) this.state.growthFocus = d.growthFocus;
       Object.assign(this.state,normalizeProgress(d));
@@ -1521,6 +1526,12 @@ class World3D extends HTMLElement {
       onDesk:()=>{this.say('A quill and a fresh page.');this.dispatchEvent(new CustomEvent('tent-fieldbook',{detail:'desk'}));},
       onWardrobe:()=>this.dispatchEvent(new CustomEvent('tent-wardrobe')),
     })}));
+    if(this.introStep==='radio'){
+      const desk=this.interactables.find(f=>f.id==='desk');
+      const box=new THREE.Mesh(new THREE.BoxGeometry(.44,.27,.22),new THREE.MeshStandardMaterial({color:0x624632,emissive:0x352105}));
+      box.position.set(-3.53,1.06,.53);room.group.add(box);
+      if(desk){desk.name='the old radio';desk.verb='Tune';desk.action=()=>{this.introAdvance('radio');this.say('Radio: “You’re awake. The people who built this place left. We camp here because the well still runs. Listen to that ring.”');};}
+    }
     Object.assign(this.state,{inTent:true,zoneName:'A’jol · Wayfarer’s Tent',objective:'Rest at the bed, check the chart, or put away your gear.',interact:null});
     this.controls.minDistance=6;this.controls.maxDistance=13;
     this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);
@@ -1650,6 +1661,7 @@ class World3D extends HTMLElement {
     return true;
   }
   openPootal(){
+    if(this.introHint()){if(this.atPootal())this.introAdvance('portal');this.say(this.introHint());return;}
     if(this.hubTour){this.say(this.zone.id==='stillwater'?'The no-save tour stays in Stillwater. In the game, this Pootal returns to A’jol.':'The tour stays in A’jol.');return;}
     if(!this.atPootal()||this.paused||this._travelling||this.state.mode!=='roam'||this.act_||this.dodging)return;
     const from=this.zone.id;
@@ -1698,7 +1710,15 @@ class World3D extends HTMLElement {
     if (this.resting || this.paused || this.state.mode === 'dead' || this.state.mode === 'fight') return;
     this.updateInteract();
     const it = this.interactables.find(i => i.id === (this.state.interact && this.state.interact.id));
-    if (it) it.action();
+    if(!it)return;
+    if(this.introHint()){
+      if(it.id==='exit' && this.introStep==='radio'){this.say(this.introHint());return;}
+      if(it.id==='portal'){if(this.introAdvance('portal'))this.say('The stone hums under your hand. The Brown is moving again.');else this.say(this.introHint());return;}
+      if(it.id==='crystal' && this.introStep==='report'){this.introAdvance('report');this.storyAfterZone(this.zone);return;}
+      if(it.id==='crystal' && this.introAdvance('crystal')){this.say('Clear water spills over the rim. For now, the flow is steady.');return;}
+      if(it.id!=='desk')this.introAdvance(it.id);
+    }
+    it.action();
   }
 
   figure(bodyColor, cloakColor, ringColor, eye, bladeColor, kind='wanderer') {
@@ -1930,9 +1950,12 @@ class World3D extends HTMLElement {
       }
     }
     if (fromDir === 'pootal'&&zone.id!=='sluice') {const tile=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+2)||this.pootalTile;this.spawn=tile;this.playerObj.position.copy(this.worldPos(tile.x,tile.y));}
-    this.storyAfterZone(zone);
+    if (!this.introHint() || this.editorMode || this.levelPreview) this.storyAfterZone(zone);
     this.useSluiceReport();
     this.recenter(zone.id==='sluice');
+    if(zone.id==='hearth' && !this.editorMode && !this.hubTour && !this.levelPreview && ['radio','exit'].includes(this.introStep)){
+      const tent=this.interactables.find(i=>i.id==='tent');if(tent){tent.obj.getWorldPosition(this.playerObj.position);this.playerObj.position.z+=1.9;this.recenter();if(this.enterAjolTent() && this.introStep==='radio'){this.dispatchEvent(new Event('radio-wake'));this.say('A blue flash catches the canvas. The radio on the desk hums.');}}
+    }
     this.emit();
     this.dispatchEvent(new CustomEvent("leveleditorready"));
   }
@@ -2310,6 +2333,7 @@ class World3D extends HTMLElement {
     if(Math.random()<Math.max(0,Math.min(1,(this.characterItemStats?.CRIT||0)/100)))dmg=Math.round(dmg*1.5);
     if(foe.training){
       hitAjolTrainingDummy(foe,dmg);
+      if(this.introStep==='practice' && lessonHit(this.state.discipline,magic,label)) this.introAdvance('practice');
       if(this.hubTour)this.dispatchEvent(new CustomEvent('ajol-practice-hit',{detail:{name:foe.name,damage:dmg}}));
       this.popup(String(dmg),label||'#e7ce88',foe.obj.position);
       this.hitStop=Math.max(this.hitStop||0,.021);
