@@ -1917,6 +1917,7 @@ class World3D extends HTMLElement {
       const fillC = new THREE.PointLight(0x8f6b78, 0.7, 40, 2); fillC.position.set(0, 10, 0); this.zoneGroup.add(fillC);
     }
     this.state.zone = zone.id;
+    if(zone.id==='gauge'&&!this._travelling)this.state.log='You return to the Burden Gauge. The instruments and latch are where you left them.';
     if(zone.id==='sluice'&&!this._travelling)this.state.log='You step onto the Sluice bank. The keeper’s station is where you left it.';
     if(zone.id==='stillwater'&&!this._travelling)this.state.log='Stillwater Basin. Follow the lantern pier to the Gullet.';
     this.state.zoneName = this.realm?.blend ? `${zone.name} · ${ZONES[this.realm.blend]?.name||''} verge` : zone.name;
@@ -2474,7 +2475,8 @@ class World3D extends HTMLElement {
     const t = this.playerObj.position.clone().add(new THREE.Vector3(0, 1.3, 0));
     this._sluiceArrival=null;
     if(this.zone?.id==='gauge'){
-      this.controls.target.copy(t).add(new THREE.Vector3(3.4,0,-2.8));
+      const portrait=(this.clientWidth||innerWidth)<(this.clientHeight||innerHeight);
+      this.controls.target.copy(t).add(new THREE.Vector3(portrait?1.1:3.4,0,portrait?-.65:-2.8));
       this.camera.position.copy(t).add(new THREE.Vector3(-8,13,14));
       this.controls.update();return;
     }
@@ -3211,7 +3213,8 @@ class World3D extends HTMLElement {
         this.camera.position.add(shift);this.controls.target.add(shift);return;
       }
       if(this.zone?.id==='gauge'){
-        const shift=focus.add(new THREE.Vector3(3.4,0,-2.8)).sub(this.controls.target).multiplyScalar(k);
+        const portrait=(this.clientWidth||innerWidth)<(this.clientHeight||innerHeight);
+        const shift=focus.add(new THREE.Vector3(portrait?1.1:3.4,0,portrait?-.65:-2.8)).sub(this.controls.target).multiplyScalar(k);
         this.camera.position.add(shift);this.controls.target.add(shift);return;
       }
       if(pierLead>0){
