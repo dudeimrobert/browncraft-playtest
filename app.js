@@ -4,7 +4,7 @@ import {createAncestralAtlas} from './assets/ancestral-atlas.js';
 import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js?v=2.12.8';
 import {createBayouMarketUI} from './assets/bayou-market-ui.js';
 import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
-import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js?v=2.12.8';
+import {createAjolFieldbook,createFieldNotes} from './assets/ajol-fieldbook.js?v=sealed-notes-1';
 import {FLUSHED_LIBRARY_URL} from './assets/ajol-library-link.js';
 import {createAjolCrayonMap} from './assets/ajol-crayon-map.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
@@ -814,6 +814,7 @@ function startGame(profile){
   world.addEventListener('tent-wardrobe',()=>{if(wardrobeAvailable()&&!ownerWorld.paused)tentWardrobe?.open();});
   fieldbook=createAjolFieldbook({
     notes:createFieldNotes(profile.id,localStorage),libraryUrl:FLUSHED_LIBRARY_URL,
+    getLibraryProgress:()=>world===ownerWorld&&selectedProfile()?.id===profile.id?ownerWorld.state:null,
     onOpen:()=>ownerWorld.setPaused(true),
     onClose:()=>ownerWorld.setPaused(false),
   });

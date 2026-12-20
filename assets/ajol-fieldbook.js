@@ -1,3 +1,5 @@
+import {canReadSealedNote,fetchSealedNote,SEALED_NOTE} from './library-seal.js';
+import {PUBLIC_FIELD_FOLIO} from './library-public-folio.js';
 export const NOTES_LIMIT=1200;
 export const AJOL_FOLIOS=Object.freeze([
   {title:'The Brownwell',text:'Follow the roads to the center of A’jol. The Brownwell is where travelers return to grow stronger. Rest at the camp before the next crossing.'},
@@ -70,26 +72,37 @@ function safeLibraryUrl(value){
   }catch{/* Keep the fallback folios if no valid library link was configured. */}
   return null;
 }
-export function createAjolFieldbook({notes,libraryUrl,onOpen,onClose,doc=globalThis.document}={}){
+export function createAjolFieldbook({notes,libraryUrl,getLibraryProgress,onOpen,onClose,doc=globalThis.document}={}){
   const libraryHref=safeLibraryUrl(libraryUrl);
-  let dialog,active=false,focusBefore,draft='',selectedEntry=null,entries=[];
+  let dialog,active=false,focusBefore,draft='',selectedEntry=null,entries=[],readingSeal=null;
   const q=s=>dialog.querySelector(s);
   const status=t=>{q('.field-status').textContent=t;};
   function close(){
     if(!active)return;
-    active=false;dialog.close();onClose?.();
+    active=false;clearSeal();dialog.close();onClose?.();
     if(focusBefore?.isConnected&&!focusBefore.hidden)focusBefore.focus();
   }
   function initialize(){
     if(dialog)return;
     if(!doc.getElementById('ajol-fieldbook-css')){
-      const css=doc.createElement('link');css.id='ajol-fieldbook-css';css.rel='stylesheet';css.href=new URL('./ajol-fieldbook.css',import.meta.url).href;doc.head.append(css);
+      const css=doc.createElement('link');css.id='ajol-fieldbook-css';css.rel='stylesheet';css.href=new URL('./ajol-fieldbook.css?v=sealed-notes-1',import.meta.url).href;doc.head.append(css);
     }
     dialog=doc.createElement('dialog');dialog.className='ajol-fieldbook';dialog.setAttribute('aria-labelledby','ajol-field-title');
     dialog.innerHTML=`<button type="button" class="field-close" aria-label="Close fieldbook">×</button>
       <p class="field-kicker">A’JOL · WAYFARER’S TENT</p><h2 id="ajol-field-title"></h2>
       <div class="field-shelf" hidden><nav aria-label="Field library volumes"></nav><article><h3></h3><p></p></article></div>
       <section class="field-library" aria-label="The Flushed Library" hidden>
+        <div class="field-codex" hidden>
+          <article aria-labelledby="field-folio-title">
+            <p class="field-kicker">FIELD NOTES FROM THE THREE REACHES · FOLIO 8</p>
+            <h3 id="field-folio-title"></h3><div class="field-public-prose"></div>
+            <aside class="field-seal" aria-label="Sealed note">
+              <h4>Sealed note</h4><p class="field-seal-status" role="status"></p>
+              <button class="field-unseal" type="button" hidden>Read sealed note</button>
+              <p class="field-sealed-prose" hidden></p>
+            </aside>
+          </article>
+        </div>
         <p>Read the Annals and browse the rest of the collection in the Flushed Library.</p>
         <a class="field-library-link" target="_blank" rel="noopener noreferrer" aria-describedby="ajol-library-tab">Open the Flushed Library</a>
         <p id="ajol-library-tab">Opens in a new tab. Your place in A’jol stays here.</p>
@@ -117,6 +130,14 @@ export function createAjolFieldbook({notes,libraryUrl,onOpen,onClose,doc=globalT
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.addEventListener('keydown',e=>e.stopPropagation());
     dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+    if(getLibraryProgress){
+      q('.field-codex').hidden=false;
+      q('#field-folio-title').textContent=PUBLIC_FIELD_FOLIO.title;
+      for(const text of PUBLIC_FIELD_FOLIO.p){
+        const p=doc.createElement('p');p.textContent=text;q('.field-public-prose').append(p);
+      }
+      q('.field-unseal').onclick=unseal;
+    }
     const nav=q('nav');
     if(libraryHref)q('.field-library-link').href=libraryHref;
     AJOL_FOLIOS.forEach((folio,i)=>{
@@ -147,6 +168,35 @@ export function createAjolFieldbook({notes,libraryUrl,onOpen,onClose,doc=globalT
       }catch{status('Could not save on this device. Your edits are still here.');}
     };
     doc.body.append(dialog);
+  }
+  function clearSeal(){
+    readingSeal?.abort();readingSeal=null;
+    const prose=q('.field-sealed-prose');prose.hidden=true;prose.textContent='';
+  }
+  function refreshSeal(){
+    clearSeal();
+    if(!getLibraryProgress)return;
+    const unlocked=canReadSealedNote(SEALED_NOTE,getLibraryProgress());
+    q('.field-seal-status').textContent=unlocked?'Your discoveries have lifted the seal.':'This note opens after your character brings back evidence from two different reaches.';
+    const button=q('.field-unseal');button.hidden=!unlocked;button.disabled=false;
+  }
+  async function unseal(){
+    const progress=getLibraryProgress();
+    if(!canReadSealedNote(SEALED_NOTE,progress)||readingSeal)return;
+    const controller=new AbortController();readingSeal=controller;
+    const button=q('.field-unseal');button.disabled=true;
+    q('.field-seal-status').textContent='Checking the archive…';
+    const result=await fetchSealedNote({progress,signal:controller.signal});
+    if(!active||readingSeal!==controller)return;
+    readingSeal=null;button.disabled=false;
+    if(result.status!=='open'||!canReadSealedNote(SEALED_NOTE,getLibraryProgress())){
+      q('.field-seal-status').textContent='The sealed page isn’t available from the archive right now.';
+      return;
+    }
+    const prose=q('.field-sealed-prose');
+    prose.textContent=result.text;prose.hidden=false;
+    q('.field-seal-status').textContent='Note unsealed.';
+    button.hidden=true;
   }
   function showFolio(i){
     const f=AJOL_FOLIOS[i];q('.field-shelf article h3').textContent=f.title;q('.field-shelf article p').textContent=f.text;
@@ -198,12 +248,13 @@ export function createAjolFieldbook({notes,libraryUrl,onOpen,onClose,doc=globalT
   function open(page){
     if(active||!['library','desk'].includes(page))return false;
     initialize();const desk=page==='desk';
-    q('h2').textContent=desk?'The writing desk':'Field library';
+    q('h2').textContent=desk?'The writing desk':getLibraryProgress?'The Flushed Library':'Field library';
     q('.field-journal').hidden=!desk;q('.field-shelf').hidden=desk||!!libraryHref;q('.field-library').hidden=desk||!libraryHref;status('');
     if(desk){
       q('.field-help').textContent=notes.ephemeral?'Tour entries disappear when you reload.':'Your journal stays in this browser with this character.';
       q('textarea').value=draft;showJournal('write');loadEntries();
     }else if(!libraryHref)showFolio(0);
+    if(!desk)refreshSeal();
     focusBefore=doc.activeElement;dialog.showModal();active=true;onOpen?.();q('.field-close').focus();return true;
   }
   return {open,close,destroy(){close();dialog?.remove();dialog=null;}};

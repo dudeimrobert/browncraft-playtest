@@ -26,3 +26,11 @@
 .ajol-fieldbook .field-library-link{display:inline-flex;align-items:center;min-height:44px;padding:5px 12px;border:1px solid #8b8160;border-radius:7px;background:#e4be80;color:#201c16;font:700 .9rem system-ui;text-decoration:none}
 .ajol-fieldbook .field-library-link:hover{text-decoration:underline}
 .ajol-fieldbook #ajol-library-tab{font-size:.86rem;color:#e2d1aa}
+.ajol-fieldbook .field-codex .field-kicker{font-size:.76rem;margin:0 0 .35rem}
+.ajol-fieldbook .field-public-prose,.ajol-fieldbook .field-sealed-prose{font-family:Georgia,serif;line-height:1.55}
+.ajol-fieldbook .field-public-prose p + p{margin-top:.8em}
+.ajol-fieldbook .field-seal{margin-top:1rem;border:1px solid #8f6845;border-left:4px solid #a96641;padding:.75rem;background:#342922;border-radius:6px}
+.ajol-fieldbook .field-seal h4{margin:0;color:#f3cc99}
+.ajol-fieldbook .field-seal-status{font-size:.9rem}
+.ajol-fieldbook .field-unseal{margin-top:.6rem}
+.ajol-fieldbook .field-sealed-prose{margin-top:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}

@@ -103,3 +103,9 @@ This is the running record of where Browncraft stands. It is updated with every 
 - Sell all Worn removed from the trader. Junk is the only bulk sale.
 
 Earlier releases: see the Google Doc and each version's notes file.
+
+### Staging: Flushed Library sealed notes (not deployed)
+- The Wayfarer's Tent can show the public Field Notes folio alongside a sealed supplement. The UI reuses the campaign's distinct-reach rule, requires the initial Missing Minute report, and checks the selected character each time.
+- A same-origin reader checks access again on the server before loading any manuscript text. The production adapter deliberately denies access until a trusted, authenticated character save service exists. Alpha 2.13.0 stores progress only in the browser; local saves cannot prove eligibility to a server. The standalone Library and live playtest are unchanged.
+- Keep sealed manuscripts in server-only configuration. Never embed them in client assets, public source, test fixtures, or logs. Underwell finale content remains unconfigured until the playable completion milestone exists.
+- Run `node tools/verify-library-seal.mjs` and `node tools/verify-ajol-fieldbook.mjs`.
