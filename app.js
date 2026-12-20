@@ -747,7 +747,7 @@ q('#newCharacterForm').addEventListener('submit',e=>{
   e.preventDefault();
   const name=q('#newCharacterName').value.trim(); if(!name){q('#creatorError').textContent='Your wanderer needs a name. Type one or roll the die.';q('#newCharacterName').focus();return;}
   const id=`char-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
-  const profile={id,name,discipline:selectedDiscipline,appearance:{frog:selectedFrog,head:Number(q('#frogHead').value),build:Number(q('#frogBuild').value),color:q('#frogColor').value},createdAt:Date.now()};
+  const profile={id,name,prologueVersion:1,discipline:selectedDiscipline,appearance:{frog:selectedFrog,head:Number(q('#frogHead').value),build:Number(q('#frogBuild').value),color:q('#frogColor').value},createdAt:Date.now()};
   saveGear(profile,getGear(profile));
   characters.push(profile); persistCharacters(); selectedCharacterId=id;
   closeCreator(); renderRoster();
@@ -796,6 +796,28 @@ function startGame(profile){
     cookSession={profile,world};if(!campCooking.open())cookSession=null;
   });
   const ownerWorld=world;
+  const skip=document.createElement('button');
+  skip.type='button';skip.id='skipAjolPrologue';skip.hidden=true;skip.textContent='Skip prologue';
+  game.append(skip);
+  let woke=false;
+  ownerWorld.addEventListener('prologue-checkpoint',e=>{
+    skip.hidden=e.detail==='done';
+    if(e.detail!=='wake'||woke)return;
+    woke=true;const spill=document.createElement('div');
+    spill.className='prologue-pootal-spill';spill.setAttribute('aria-hidden','true');game.append(spill);
+    setTimeout(()=>spill.remove(),1700);
+    if(soundEnabled&&audioUnlocked&&globalThis.AudioContext){
+      try{
+        const context=new AudioContext(),tone=context.createOscillator(),gain=context.createGain();
+        tone.type='sine';tone.frequency.setValueAtTime(81,context.currentTime);
+        tone.frequency.exponentialRampToValueAtTime(56,context.currentTime+1.1);
+        gain.gain.setValueAtTime(0,context.currentTime);gain.gain.linearRampToValueAtTime(.07,context.currentTime+.17);gain.gain.linearRampToValueAtTime(0,context.currentTime+1.2);
+        tone.connect(gain).connect(context.destination);tone.start();tone.stop(context.currentTime+1.25);
+        tone.onended=()=>context.close().catch(()=>{});context.resume().catch(()=>context.close().catch(()=>{}));
+      }catch{/* Radio captions carry the introduction without sound. */}
+    }
+  });
+  skip.onclick=()=>{if(world===ownerWorld&&ownerWorld.isPrologue()&&confirm('Skip the introduction and begin the Missing Minute?'))ownerWorld.completePrologue();};
   const wardrobeAvailable=()=>world===ownerWorld&&selectedProfile()?.id===profile.id&&ownerWorld.zone?.id==='hearth'&&ownerWorld.ajolInterior&&ownerWorld.state.mode==='roam'&&ownerWorld.state.interact?.id==='wardrobe';
   tentWardrobe=createTentWardrobe({
     ...createTentWardrobeAdapter({
@@ -859,6 +881,7 @@ function destroyWorld(){
   campCooking.close();fieldbook?.destroy();fieldbook=null;bayouMarketUI?.destroy();bayouMarketUI=null;
   hideDeathScreen();
   closeLoot();corpseRewards.clear();
+  q('#skipAjolPrologue')?.remove();
   if(world){ try{ world.setPaused?.(true); world.remove(); }catch(_){} world=null; state=null; }
   worldMount.innerHTML=''; menu.hidden=true;
 }

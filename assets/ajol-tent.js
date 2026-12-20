@@ -212,6 +212,13 @@ export function buildAjolTentInterior(origin=vec()){
   cyl(desk,m.ink,.059,.059,.008,.22,.934,.25,11);
   box(desk,m.warm,.009,.005,.079,.22,.941,.25).rotation.y=.22;
   lamp(desk,m,.49,.912,-.35,.88);
+  const radio=group(desk,'Old camp radio',.15,.919,-.32);
+  box(radio,m.deep,.37,.23,.19,0,.12,0);
+  box(radio,m.hickory,.35,.20,.023,0,.12,.101);
+  for(let j=0;j<4;j++)box(radio,m.ink,.16,.01,.015,-.068,.082+j*.027,.116);
+  box(radio,m.warm,.075,.038,.017,.102,.161,.117);
+  cyl(radio,m.brass,.023,.023,.022,.1,.083,.114,8).rotation.x=Math.PI/2;
+  beam(radio,m.brass,vec(.13,.235,-.045),vec(.19,.43,-.08),.008);
   const stool=group(props,'Carved stool',-2.71,0,.86);
   cyl(stool,m.hickory,.213,.225,.075,0,.449,0,9);
   for(let i=0;i<3;i++){

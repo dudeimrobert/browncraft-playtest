@@ -103,3 +103,9 @@ This is the running record of where Browncraft stands. It is updated with every 
 - Sell all Worn removed from the trader. Junk is the only bulk sale.
 
 Earlier releases: see the Google Doc and each version's notes file.
+
+### Staging: The Camp That Stayed
+- New characters wake in the Wayfarer's Tent and learn A’jol on foot: the arch, the normally running Brownwell, trader, forge, and class-specific training.
+- The Missing Minute begins only on the return to the Brownwell. Returning saves keep their existing quest progress, and Skip enters through the same handoff.
+- Checkpoints and an interrupted well sequence resume on reload. No purchase, gear reward, or Guardian fight is required.
+- Staging only; no production release. Playtest phone touch, timing and sightlines before promotion.

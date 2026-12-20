@@ -1,3 +1,4 @@
+import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
 import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js';
 import { sluiceMethods } from './drowned-sluice-world.js';
 import { sluiceArrivalShot,advanceSluiceArrival } from './drowned-sluice-camera.js';
@@ -9,7 +10,7 @@ import {buildBayouMarketScene} from './bayou-market-scene.js';
 import {GULLET_CENTER,GULLET_DECK_Y,STILLWATER_PIER,bayouDeckHeight,bayouClearStep,bayouPierLead} from './bayou-boardwalk.js';
 import {buildGulletStairwell,makeGulletDryWaterGeometry,GULLET_STAIR_ID,GULLET_STAIR_SPOTS} from './bayou-stairwell.js';
 import {makeBayouBelowScene} from './bayou-below-scene.js?v=2.12.8';
-import {buildAjolTentInterior} from './ajol-tent.js?v=2.12.8';
+import {buildAjolTentInterior} from './ajol-tent.js?v=ajol-prologue-1';
 import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
 import {buildAjolForge,tickAjolForge} from './ajol-forge.js?v=2.12.8';
 import {AJOL_YARD, AJOL_TARGETS, ajolToWorld, releaseAjolYard} from './ajol-layout.js';
@@ -26,7 +27,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
 import { knightMethods } from './knight-combat.js?v=2.11.0';
-import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=2.11.0';
+import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=ajol-prologue-1';
 import { AUTO_ATTACK, KNIGHT_KIT } from './knight-talents.js?v=2.11.0';
 import { poseFrogRigIdle, poseFrogRigWalk, poseFrogRigLocomotion, poseFrogRigBlock, poseFrogRigAttack, poseFrogRigCast, poseFrogRigFlask, poseFrogRigDodge, poseFrogRigHit, updateFrogRigSecondary, resetFrogRigPose } from './frog-rig.js?v=2.11.0';
 
@@ -140,6 +141,7 @@ class World3D extends HTMLElement {
     this.popups = [];
     this.interactables = [];
     this.levelZones = ZONES;
+    this.state.prologue=readPrologue(null,this.profile?.prologueVersion===1,'none');
     this.zone = this.hubTour&&this.hubTourZone==='stillwater'?ZONES.stillwater:ZONES.hearth;
     this.levelPreview = new URLSearchParams(globalThis.location?.search || "").has('levelPreview');
     if (!this.editorMode && !this.levelPreview && !this.hubTour) this.loadProgress();
@@ -1413,7 +1415,7 @@ class World3D extends HTMLElement {
     if (this.editorMode || this.levelPreview || this.hubTour) return;
     try {
       const s = this.state;
-      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
+      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), prologue:s.prologue, atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
     } catch (_) {}
   }
 
@@ -1427,6 +1429,7 @@ class World3D extends HTMLElement {
       this.state.bossDefeated = !!this.state.bossKills.fords;
       this.state.brownPity=Math.max(0,Math.min(10,Number(d.brownPity)||0));
       this.state.story=normalizeStory(d.story);
+      this.state.prologue=readPrologue(d.prologue,this.profile?.prologueVersion===1,this.storyMM().stage);
       this.state.atlas=normalizeAtlas(d.atlas);
       this.state.sluice=normalizeSluice(d.sluice);
       this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys);
@@ -1542,7 +1545,7 @@ class World3D extends HTMLElement {
     this.controls.minDistance=r.min;this.controls.maxDistance=r.max;
     this.camera.position.copy(r.camera);this.controls.target.copy(r.target);this.controls.update();
     this.renderer.shadowMap.needsUpdate=true;this.updateInteract();
-    if(!quiet)this.say('You step back out into A’jol.');
+    if(!quiet){if(this.state.prologue==='wake'&&this.isPrologue())this.prologueAdvance('portal');else if(this.isPrologue())this.prologueCue(false);else this.say('You step back out into A’jol.');}
     return true;
   }
 
@@ -1640,7 +1643,7 @@ class World3D extends HTMLElement {
     if(this.hearthPortal.userData.runes)this.hearthPortal.userData.runes.emissiveIntensity=active?1.2:.08;
   }
 
-  atPootal(){return !this.resting&&!this.bayouBelow&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='sluice'?6:8);}
+  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='sluice'?6:8);}
   useClickedPootal(object){
     let node=object;
     while(node&&node!==this.hearthPortal)node=node.parent;
@@ -1652,6 +1655,7 @@ class World3D extends HTMLElement {
   openPootal(){
     if(this.hubTour){this.say(this.zone.id==='stillwater'?'The no-save tour stays in Stillwater. In the game, this Pootal returns to A’jol.':'The tour stays in A’jol.');return;}
     if(!this.atPootal()||this.paused||this._travelling||this.state.mode!=='roam'||this.act_||this.dodging)return;
+    if(this.prologueInteract('portal'))return;
     const from=this.zone.id;
     const card=from==='hearth'&&sluicePootalCard(this.state.atlas,this.state.pootalKeys,this.storyMM().stage);
     const choices=from==='sluice'?pootalChoices(from).filter(c=>c.id==='hearth'):pootalChoices(from);
@@ -1695,10 +1699,11 @@ class World3D extends HTMLElement {
   }
 
   interactAt() {
+    if(this.state.prologue==='return'&&this.lockOn?.training&&!this.paused&&this.state.mode==='fight')this.clearTarget();
     if (this.resting || this.paused || this.state.mode === 'dead' || this.state.mode === 'fight') return;
     this.updateInteract();
     const it = this.interactables.find(i => i.id === (this.state.interact && this.state.interact.id));
-    if (it) it.action();
+    if(it&&!this.prologueInteract(it.id))it.action();
   }
 
   figure(bodyColor, cloakColor, ringColor, eye, bladeColor, kind='wanderer') {
@@ -1933,6 +1938,7 @@ class World3D extends HTMLElement {
     this.storyAfterZone(zone);
     this.useSluiceReport();
     this.recenter(zone.id==='sluice');
+    if(zone.id==='hearth'&&this.isPrologue())this.prologueEntry();
     this.emit();
     this.dispatchEvent(new CustomEvent("leveleditorready"));
   }
@@ -2310,6 +2316,7 @@ class World3D extends HTMLElement {
     if(Math.random()<Math.max(0,Math.min(1,(this.characterItemStats?.CRIT||0)/100)))dmg=Math.round(dmg*1.5);
     if(foe.training){
       hitAjolTrainingDummy(foe,dmg);
+      if(this.isPrologue()&&this.state.prologue==='practice')this.prologueAdvance('return');
       if(this.hubTour)this.dispatchEvent(new CustomEvent('ajol-practice-hit',{detail:{name:foe.name,damage:dmg}}));
       this.popup(String(dmg),label||'#e7ce88',foe.obj.position);
       this.hitStop=Math.max(this.hitStop||0,.021);
@@ -3218,6 +3225,7 @@ class World3D extends HTMLElement {
 
 Object.assign(World3D.prototype,sluiceMethods);
 Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
+Object.assign(World3D.prototype,ajolPrologueMethods);
 Object.assign(World3D.prototype, mageMethods);
 
 if (!customElements.get('world-3d')) customElements.define('world-3d', World3D);
