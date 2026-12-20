@@ -1,3 +1,4 @@
+import {bayouAtlasPlate} from './bayou-atlas-art.js';
 import {SLUICE_LEDGER} from './drowned-sluice.js';
 import {generateRealm,WATER,ROCK} from './realm-gen.js';
 import {ATLAS_LOCALES,normalizeAtlas,surveyArt,iconArt} from './pootal-atlas.js';
@@ -84,18 +85,6 @@ function paintSurvey(canvas,r,selected){
  for(let y=4;y<rows;y+=8)c.fillText(String(1+Math.floor(y/8)),-.82,y);
 
 }
-const deckStops=[['Dock Register',110,73],['Towpath Provisions',212,78],['Hook &amp; Rivet',318,223],['Reed Reliquary',435,77],['The Silt Ledger',552,79],['Lantern Hold ↓',560,218]];
-const holdStops=[['Brindle’s galley',163,96],['The long table',327,151],['Stillwater Room',173,216],['Reed Room',455,211],['Market stairs ↑',553,94]];
-function boatPlan(below){
- const stops=below?holdStops:deckStops;
- return `<svg class="folio-boat" role="img" aria-label="${below?'Lantern Hold room sketch':'Gullet market deck sketch'}" viewBox="0 0 660 300">
- <defs><pattern id="folio-planks" width="100" height="15" patternUnits="userSpaceOnUse"><rect width="100" height="15" fill="#c39b69"/><path d="M0 14q50-2 100 0M63 0v13m-39-5q8-4 19 0" fill="none" stroke="#876543" stroke-width="1"/></pattern></defs>
- <path d="M18 155Q42 55 123 43L522 46Q609 56 643 146Q620 242 533 260L128 258Q55 247 18 155Z" fill="url(#folio-planks)" stroke="#453728" stroke-width="7"/>
- <path d="M35 154Q66 68 125 58L518 61Q594 67 626 147Q598 228 527 245L131 244Q75 232 35 154Z" fill="none" stroke="#624730" stroke-width="2"/>
- ${below?'<path d="M104 174h132v62m152 0v-62h127M128 114h73m282-5h57" stroke="#725031" fill="none" stroke-width="5"/>':'<path d="M22 156q282 16 594-7" fill="none" stroke="#6f4b31" stroke-dasharray="6 8"/>'}
- ${stops.map(([name,x,y],i)=>`<g transform="translate(${x} ${y})"><path d="m-19 4 1-13 18-7 18 6 2 13-39 1m0-13 19-9 21 9" stroke="#503d2a" fill="#d6bb87" stroke-width="2"/><text y="1" text-anchor="middle" font-size="11">${i+1}</text><text y="22" text-anchor="middle" font-size="13">${name}</text></g>`).join('')}</svg>`;
-}
-
 export function createAncestralAtlas({onClose}={}){
  const dialog=document.createElement('dialog');dialog.className='folio-dialog';dialog.setAttribute('aria-labelledby','folio-heading');document.body.append(dialog);
  let station=false,region='',plate=-1,zoom=1,mark=-1,atlas={},live=null,from='hearth',below=false,previous=null,sluice={};
@@ -121,8 +110,8 @@ export function createAncestralAtlas({onClose}={}){
     controls=['Pootal','Gate','Arena'].map((s,i)=>button('mark',i,`${i+1} · ${s}`,`aria-pressed="${mark===i}"`)).join('');
     note=mark<0?r.blurb:['The landing where this passage begins.','The gate on the surveyed trail.','The far clearing at the end of the passage.'][mark];
    }else if(region==='hearth'){body=`<img class="folio-hub" src="${entry.art}" alt="A’jol tent map drawn in crayon on cardboard">`;note=entry.note;}
-   else{body=boatPlan(below);controls=button('deck','',below?'Climb to the market deck':'Descend to the Lantern Hold');note=below?'Brindle keeps the galley below deck. The long table stands between the guest rooms and the stairs.':entry.note;}
-   body=`<div class="folio-enlargement" style="width:${zoom*100}%${wild?';max-width:calc(55dvh * '+((r.cols*13+42)/(r.rows*13+42))*zoom+')':''}">${body}</div>`;
+   else{body=bayouAtlasPlate(below);controls=button('deck','',below?'Climb to the market deck':'Descend to the Lantern Hold');note=below?'Brindle keeps the galley below deck. The long table stands between the guest rooms and the stairs.':entry.note;}
+   body=`<div class="folio-enlargement" style="width:${region==='stillwater'?'max('+(zoom*100)+'%,'+Math.round(670*zoom)+'px)':(zoom*100)+'%'}${wild?';max-width:calc(55dvh * '+((r.cols*13+42)/(r.rows*13+42))*zoom+')':''}">${body}</div>`;
    controls+=button('zoom','-1','−',`aria-label="Zoom out" ${zoom<=1?'disabled':''}`)+`<output>${zoom*100}%</output>`+button('zoom','1','+',`aria-label="Zoom in" ${zoom>=3?'disabled':''}`);
   }
   dialog.innerHTML=`<header><div><small>THE ANCESTRAL ATLAS</small><h2 id="folio-heading">${entry?.name||'Survey of the Brown'}</h2></div>${button('close','','Close <kbd>M</kbd>')}</header>

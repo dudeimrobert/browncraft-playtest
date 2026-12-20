@@ -109,3 +109,6 @@ Earlier releases: see the Google Doc and each version's notes file.
 - The Missing Minute begins only on the return to the Brownwell. Returning saves keep their existing quest progress, and Skip enters through the same handoff.
 - Checkpoints and an interrupted well sequence resume on reload. No purchase, gear reward, or Guardian fight is required.
 - Staging only; no production release. Playtest phone touch, timing and sightlines before promotion.
+
+### Staging: Bayou Bazaar illustrated atlas
+- Ochre redrew the Gullet market deck and Lantern Hold as matched ink-wash plans. The southwest pier, all five stalls, stair, tavern, table and rooms follow the actual world coordinates. No changes to traversal or market interactions.

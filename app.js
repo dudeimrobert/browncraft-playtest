@@ -1,6 +1,6 @@
 import {MAGE_TREE,MAGE_BY_ID,MAGE_TIER_REQ,mageSpent,mageBlock} from './assets/mage-talents.js';
 import {atlasMarkup} from './assets/pootal-atlas.js';
-import {createAncestralAtlas} from './assets/ancestral-atlas.js';
+import {createAncestralAtlas} from './assets/ancestral-atlas.js?v=bayou-ink-1';
 import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js?v=2.12.8';
 import {createBayouMarketUI} from './assets/bayou-market-ui.js';
 import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
