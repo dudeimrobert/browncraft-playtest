@@ -1,6 +1,6 @@
 import {MAGE_TREE,MAGE_BY_ID,MAGE_TIER_REQ,mageSpent,mageBlock} from './assets/mage-talents.js';
-import {atlasMarkup} from './assets/pootal-atlas.js';
-import {createAncestralAtlas} from './assets/ancestral-atlas.js?v=bayou-ink-1';
+import {atlasMarkup} from './assets/pootal-atlas.js?v=gauge-1';
+import {createAncestralAtlas} from './assets/ancestral-atlas.js?v=gauge-1';
 import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js?v=2.12.8';
 import {createBayouMarketUI} from './assets/bayou-market-ui.js';
 import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
@@ -534,7 +534,7 @@ function syncRealmMusic(s){
   if(!changed) return;
   const enteringBoss = boss && !lastMusicState.boss;
   lastMusicState = { zone, boss };
-  if(zone==='sluice'){stopRealmMusic();lastMusicState={zone,boss};return;}
+  if(['sluice','gauge'].includes(zone)){stopRealmMusic();lastMusicState={zone,boss};return;}
   if(boss) switchRealmMusic('boss1', { restart: enteringBoss });
   else switchRealmMusic(zone);
 }
@@ -586,7 +586,7 @@ function toggleSound(){
   updateSoundButton();
   if(soundEnabled) {
     if(!entry.hidden || !characterSelect.hidden) startTitleMusic();
-    else if(!game.hidden && state) { lastMusicState = { zone: null, boss: false }; if(realmMusic.paused) Promise.resolve(state.zone==='sluice'?null:primeRealmMusic(state.bossBattle?'boss1':(state.zone||'hearth'))).then(()=>syncRealmMusic(state)); else syncRealmMusic(state); }
+    else if(!game.hidden && state) { lastMusicState = { zone: null, boss: false }; if(realmMusic.paused) Promise.resolve(['sluice','gauge'].includes(state.zone)?null:primeRealmMusic(state.bossBattle?'boss1':(state.zone||'hearth'))).then(()=>syncRealmMusic(state)); else syncRealmMusic(state); }
   } else {
     stopTitleMusic();
     stopRealmMusic();
@@ -914,7 +914,7 @@ function renderHud(s){
   if(s.target?.hpMax&&!s.bossHud){ th.hidden=false; q('#targetName').textContent=s.target.name||'Enemy'; q('#targetText').textContent=`${Math.ceil(s.target.hp)} / ${s.target.hpMax}`; q('#targetBar').style.width=pct(s.target.hp,s.target.hpMax); } else th.hidden=true;
   const bh=q('#bossHud');bh.hidden=!s.bossHud;game.classList.toggle('boss-active',!!s.bossHud);
   if(s.bossHud){q('#bossHudName').textContent=s.bossHud.name;q('#bossHudStatus').textContent=s.bossHud.status||'';q('#bossHudBar').style.width=pct(s.bossHud.hp,s.bossHud.hpMax);q('#bossHudText').textContent=`${Math.ceil(s.bossHud.hp)} / ${s.bossHud.hpMax}`;}
-  game.classList.toggle('sluice-quiet',s.zone==='sluice'&&s.mode==='roam'&&!s.target&&!s.bossHud&&!s.loading);
+  game.classList.toggle('sluice-quiet',['sluice','gauge'].includes(s.zone)&&s.mode==='roam'&&!s.target&&!s.bossHud&&!s.loading);
   renderKit(s);
   const ib=q('#interactBtn');
   ib.hidden=!s.interact;
@@ -1063,7 +1063,7 @@ function openFieldAtlas(){
  if(!world||game.hidden||state?.loading||state?.mode==='dead'||fieldAtlas.opened)return;
  if(!state?.pootalDialog&&(world.paused||!menu.hidden||!bag.hidden||document.querySelector('dialog[open]')))return;
  atlasOwner=world;world.setPaused(true);
- fieldAtlas.open({from:state?.zone,atlas:state?.atlas,sluice:state?.sluice,live:world.realm});
+ fieldAtlas.open({from:state?.zone,atlas:state?.atlas,sluice:state?.sluice,gauge:state?.gauge,live:world.realm});
 }
 q('#fieldAtlasBtn').addEventListener('click',openFieldAtlas);
 addEventListener('keydown',e=>{
@@ -1086,7 +1086,7 @@ function renderPootalDialog(s){
  const signature=JSON.stringify(data);
  if(signature!==pootalSignature){
   pootalSignature=signature;pootalDialog.querySelector('#pootalMessage').textContent=data.message;renderPootalAttune(data);
-  pootalDialog.querySelector('.pootal-footnote').textContent=data.from==='sluice'?'The keeper’s station stays where you left it.':'No wild passage opens the same way twice. Fragments make every wild passage run deeper.';
+  pootalDialog.querySelector('.pootal-footnote').textContent=['sluice','gauge'].includes(data.from)?'The station stays where you left it.':'No wild passage opens the same way twice. Fragments make every wild passage run deeper.';
   pootalDialog.querySelector('.pootal-atlas').innerHTML=atlasMarkup(data);
   pootalDialog.querySelector('.pootal-realms').innerHTML=data.choices.map(r=>`<button class="realm-card ${r.available?'awakened':'sealed'}" data-realm="${r.id}" ${r.available?'':'disabled'}>${realmIcon(r.icon)}<strong>${esc(r.name)}</strong><small>${esc(r.subtitle)}</small><span>${esc(r.reason)}</span></button>`).join('');
  }

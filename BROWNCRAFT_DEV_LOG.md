@@ -1,15 +1,23 @@
 # Browncraft Dev Log
 
-Last updated: 2026-12-14
-Current build: Alpha 2.12.5 · The Lantern Hold
-Next milestone: a Pootal travel map with charted permanent locales and routes into procedural passages
+Last updated: 2026-12-20
+Current live build: Alpha 2.13.0 · The Drowned Sluice
+Staging: playable A’jol prologue, illustrated Bazaar deck maps, and Burden Gauge
+Next campaign milestone: Last Wick Refuge
 
 This is the running record of where Browncraft stands. It is updated with every release: pending work moves to Released, and new work is added to Pending. Full detail for each release is in that version's ALPHA_<version>_NOTES.md, inside its folder under BROWNCRAFT/_Alpha. The Google Doc "Browncraft Dev Log" in BROWNCRAFT/_Alpha is the live copy.
+
+## Dec. 20 staging · The Burden Gauge
+
+An optional, walkable Assfall Steppes survey station on a fixed route from A’jol. After returning the first Missing Minute proof, collect two distinct Assfall chart scraps or the Fragment of Pressure to chart the destination. Compare the instruments, open the terrace relief, read the upstream dial and stonecutters’ board, and unlatch the return ramp. Checkpoints persist per character. The station provides an Assfall field observation; it does not count twice with the Assfall Guardian or make optional sites mandatory. No sealed Library manuscript is part of this build.
+
+Under this staged change sit the new-character A’jol prologue and Ochre’s illustrated Gullet and Lantern Hold maps. No production changes.
 
 ## Status by version
 
 | Version | Status | Title | Date |
 |---|---|---|---|
+| 2.13.0 | Live alpha | The Drowned Sluice, Ancestral Atlas, Mage and Guardian updates | 2026-12-19 |
 | 2.12.5 | Alpha release | The Lantern Hold: dry stairs, Brindle, and shelter rest fades | 2026-12-14 |
 | 2.12.4 | Playtest | Walkable Lantern Hold and five dressed stallkeepers | 2026-12-14 |
 | 2.12.3 | Playtest | Port rail junction and continuous deck runner | 2026-12-14 |
