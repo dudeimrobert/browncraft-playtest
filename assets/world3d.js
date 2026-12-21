@@ -168,6 +168,8 @@ class World3D extends HTMLElement {
     if (this._ro) this._ro.disconnect();
     removeEventListener('keydown', this._keyDown);
     removeEventListener('keyup', this._keyUp);
+    if(this._releaseInput)removeEventListener('blur', this._releaseInput);
+    if(this._inputVisibility)document.removeEventListener('visibilitychange', this._inputVisibility);
     if (this.renderer?.domElement && this._pointerDown) this.renderer.domElement.removeEventListener('pointerdown', this._pointerDown);
     if (this.renderer?.domElement && this._pointerUp) this.renderer.domElement.removeEventListener('pointerup', this._pointerUp);
     this.retroPass?.dispose();
@@ -2616,6 +2618,15 @@ class World3D extends HTMLElement {
       this.keys[k] = false;
       if (k === 'Shift') this.setBlock(false);
     };
+    // A key released after focus leaves this window may never send keyup here.
+    this._releaseInput = () => {
+      this.keys = {};
+      this.setMove(0,0);
+      this.setBlock(false);
+    };
+    this._inputVisibility = () => { if(document.visibilityState==='hidden')this._releaseInput(); };
+    addEventListener('blur', this._releaseInput);
+    document.addEventListener('visibilitychange', this._inputVisibility);
     addEventListener('keydown', this._keyDown);
     addEventListener('keyup', this._keyUp);
   }
