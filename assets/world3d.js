@@ -18,7 +18,7 @@ import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
 import {buildAjolForge,tickAjolForge} from './ajol-forge.js?v=2.12.8';
 import {AJOL_YARD, AJOL_TARGETS, ajolToWorld, releaseAjolYard} from './ajol-layout.js';
 import {buildAjolTrainingYard,hitAjolTrainingDummy,tickAjolTrainingDummy} from './ajol-training.js';
-import {normalizeRetro,makeRetroPass} from './retro-world.js';
+import {normalizeRetro,makeRetroPass} from './retro-world.js?v=retro-soft-1';
 import {mageMethods,normalizeSchool,clearMageFX} from './mage-combat.js';
 import {modelSpecies} from './species-preview.js?v=2.11.0';
 import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.11.0';

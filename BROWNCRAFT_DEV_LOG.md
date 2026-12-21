@@ -1,11 +1,15 @@
 # Browncraft Dev Log
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 Current live build: Alpha 2.13.0 · The Drowned Sluice
-Staging: playable A’jol prologue, illustrated Bazaar deck maps, and Burden Gauge
+Staging: Retro Soft, playable A’jol prologue, illustrated Bazaar deck maps, and Burden Gauge
 Next campaign milestone: Last Wick Refuge
 
 This is the running record of where Browncraft stands. It is updated with every release: pending work moves to Released, and new work is added to Pending. Full detail for each release is in that version's ALPHA_<version>_NOTES.md, inside its folder under BROWNCRAFT/_Alpha. The Google Doc "Browncraft Dev Log" in BROWNCRAFT/_Alpha is the live copy.
+
+## Dec. 21 staging · Retro Soft
+
+Settings → World render adds Retro Soft between Standard and Retro Fine. Soft renders the world at 60% of the viewport’s CSS resolution, up to 2304 px on the long edge, with gentle edge blending and lighter dither. It keeps the retro color grade without big blocks on desktop. The HUD and combat text stay at their normal resolution. Fine, Chunky and the Standard default are unchanged. Both no-save tours offer the same render controls.
 
 ## Dec. 20 staging · The Burden Gauge
 

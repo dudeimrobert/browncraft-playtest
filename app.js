@@ -9,7 +9,7 @@ import {FLUSHED_LIBRARY_URL} from './assets/ajol-library-link.js';
 import {createAjolCrayonMap} from './assets/ajol-crayon-map.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
 import {createTentWardrobe,createTentWardrobeAdapter} from './assets/tent-wardrobe.js';
-import {normalizeRetro} from './assets/retro-world.js';
+import {normalizeRetro} from './assets/retro-world.js?v=retro-soft-1';
 import {renderMageTray} from './assets/mage-hotbar.js?v=2.12.7';
 import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
 import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';
@@ -968,7 +968,7 @@ function renderMenu(){
   else {
     panel.innerHTML=`<h2>Settings</h2><div class="sub">System and controls</div>
       <div class="setting-line"><div><strong>Control Layout</strong><small>Desktop keeps the screen clean; Mobile restores the movement wheel.</small></div><select id="layoutSelect"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></div>
-      <div class="setting-line"><div><strong>World render test</strong><small>Retro affects the 3D scene only; text and controls stay sharp.</small></div><select id="retroSelect" aria-label="World render test"><option value="off">Standard</option><option value="fine">Retro · Fine</option><option value="chunky">Retro · Chunky</option></select></div>
+      <div class="setting-line"><div><strong>World render</strong><small>Retro affects the 3D scene only; text and controls stay sharp.</small></div><select id="retroSelect" aria-label="World render"><option value="off">Standard</option><option value="soft">Retro Soft</option><option value="fine">Retro · Fine</option><option value="chunky">Retro · Chunky</option></select></div>
       <div class="setting-line"><div><strong>Music</strong><small>Area themes and battle music.</small></div><button id="musicToggleBtn" class="system-action">${soundEnabled?'On':'Off'}</button></div>
       <div class="setting-line"><div><strong>Targeting</strong><small>Click an enemy to lock on. Click it again or empty ground to release.</small></div><span>Manual</span></div>
       <div class="setting-line"><div><strong>Rig Debug</strong><small>Show the procedural Frog Knight bone hierarchy in the realm.</small></div><button id="rigDebugBtn" class="system-action">${skeletonDebug?'On':'Off'}</button></div>

@@ -1,10 +1,11 @@
+import {normalizeRetro} from './retro-world.js?v=retro-soft-1';
 import {Vector3} from 'three';
 import {ITEM_BY_ID} from './items.js';
 import {bayouSnapshot,bayouTrade,BAYOU_TOUR_STALLS} from './bayou-market-adapter.js';
 import {createBayouMarketUI} from './bayou-market-ui.js';
 import {GULLET_CENTER,STILLWATER_PIER,bayouClearStep} from './bayou-boardwalk.js';
 import {GULLET_STAIR_ID,GULLET_STAIR_SPOTS} from './bayou-stairwell.js';
-import './world3d.js?v=2.12.8';
+import './world3d.js?v=retro-soft-1';
 const $=id=>document.getElementById(id);
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 const vec=(x,y,z)=>new Vector3(x,y,z);
@@ -171,7 +172,7 @@ $('bayou-closer').onclick=()=>{
  set($('bayou-closer'),closer?'Wider view':'Closer view');updateProjection();
 };
 const grade=$('bayou-grade'),pref=params.get('render');
-grade.value=['fine','chunky','off'].includes(pref)?pref:'off';world.setRetroMode(grade.value);grade.onchange=()=>world.setRetroMode(grade.value);
+grade.value=normalizeRetro(pref);world.setRetroMode(grade.value);grade.onchange=()=>world.setRetroMode(grade.value);
 function slide(e){
  const b=pad.getBoundingClientRect(),r=b.width*.33,x=(e.clientX-b.left-b.width/2)/r,y=(e.clientY-b.top-b.height/2)/r,s=Math.min(1,1/(Math.hypot(x,y)||1));
  world.setMove(x*s,y*s);thumb.style.transform=`translate(${x*s*r}px,${y*s*r}px)`;
