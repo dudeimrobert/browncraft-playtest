@@ -1,6 +1,6 @@
 import {MAGE_TREE,MAGE_BY_ID,MAGE_TIER_REQ,mageSpent,mageBlock} from './assets/mage-talents.js';
 import {atlasMarkup} from './assets/pootal-atlas.js?v=gauge-1';
-import {createAncestralAtlas} from './assets/ancestral-atlas.js?v=gauge-1';
+import {createAncestralAtlas} from './assets/ancestral-atlas.js?v=field-chart-1';
 import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js?v=2.12.8';
 import {createBayouMarketUI} from './assets/bayou-market-ui.js';
 import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
@@ -1063,7 +1063,7 @@ function openFieldAtlas(){
  if(!world||game.hidden||state?.loading||state?.mode==='dead'||fieldAtlas.opened)return;
  if(!state?.pootalDialog&&(world.paused||!menu.hidden||!bag.hidden||document.querySelector('dialog[open]')))return;
  atlasOwner=world;world.setPaused(true);
- fieldAtlas.open({from:state?.zone,atlas:state?.atlas,sluice:state?.sluice,gauge:state?.gauge,live:world.realm});
+ fieldAtlas.open({from:state?.zone,atlas:state?.atlas,sluice:state?.sluice,gauge:state?.gauge,pootalKeys:state?.pootalKeys,storyStage:state?.story?.missingMinute?.stage,live:world.realm});
 }
 q('#fieldAtlasBtn').addEventListener('click',openFieldAtlas);
 addEventListener('keydown',e=>{
