@@ -2,7 +2,8 @@ import * as THREE from 'three';
 export const RETRO_MODES=['off','soft','fine','chunky'];
 export const normalizeRetro=value=>RETRO_MODES.includes(value)?value:'off';
 // Fine and Chunky retain their original look. Soft scales with CSS viewport
-// size rather than the device's pixel ratio, capped at 2304px on the long side.
+// size rather than the device's pixel ratio. The floor keeps Soft sharper
+// than Fine in small windows, without ever supersampling the viewport.
 const APPEARANCE={
  soft:{levels:48,dither:.16,blend:.66},
  fine:{levels:23,dither:.45,blend:0},
@@ -12,7 +13,7 @@ export function retroSize(mode,w,h){
   const width=Math.max(1,Number(w)||1),height=Math.max(1,Number(h)||1);
   const longest=Math.max(width,height);
   if(mode==='off')return [Math.round(width),Math.round(height)];
-  const long=mode==='soft'?Math.max(1,Math.min(longest*.60,2304)):Math.min(longest,mode==='chunky'?256:416);
+  const long=mode==='soft'?Math.min(longest,2304,Math.max(456,longest*.60)):Math.min(longest,mode==='chunky'?256:416);
   return width>=height?[Math.round(long),Math.max(1,Math.round(long*height/width))]:[Math.max(1,Math.round(long*width/height)),Math.round(long)];
 }
 export function makeRetroPass(){

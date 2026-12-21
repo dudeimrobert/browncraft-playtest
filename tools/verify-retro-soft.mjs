@@ -5,9 +5,17 @@ const widths=[
  ['off',1920,1080,1920,1080],['soft',1920,1080,1152,648],
  ['soft',1440,900,864,540],['soft',3840,2160,2304,1296],
  ['soft',5120,1440,2304,648],['soft',390,844,234,506],
+ ['soft',568,400,456,321],['soft',667,375,456,256],['soft',420,300,420,300],
  ['soft',0,0,1,1],['fine',900,450,416,208],['chunky',300,600,128,256]
 ];
 for(const [mode,w,h,x,y] of widths)assert.deepEqual(retroSize(mode,w,h),[x,y]);
+for(let w=100;w<=5000;w++){
+ const standard=retroSize('off',w,Math.round(w*.66));
+ const fine=retroSize('fine',w,Math.round(w*.66));
+ const soft=retroSize('soft',w,Math.round(w*.66));
+ assert.ok(soft[0]>=fine[0]&&soft[0]<=standard[0],`mode ordering at ${w}px`);
+ if(w>416)assert.ok(soft[0]>fine[0],`Soft should stay sharper at ${w}px`);
+}
 assert.deepEqual(RETRO_MODES,['off','soft','fine','chunky']);
 for(const mode of RETRO_MODES)assert.equal(normalizeRetro(mode),mode);
 assert.equal(normalizeRetro('invalid'),'off');

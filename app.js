@@ -9,7 +9,7 @@ import {FLUSHED_LIBRARY_URL} from './assets/ajol-library-link.js';
 import {createAjolCrayonMap} from './assets/ajol-crayon-map.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
 import {createTentWardrobe,createTentWardrobeAdapter} from './assets/tent-wardrobe.js';
-import {normalizeRetro} from './assets/retro-world.js?v=retro-soft-1';
+import {normalizeRetro} from './assets/retro-world.js?v=retro-soft-2';
 import {renderMageTray} from './assets/mage-hotbar.js?v=2.12.7';
 import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
 import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';

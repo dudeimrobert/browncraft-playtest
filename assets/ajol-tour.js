@@ -1,4 +1,4 @@
-import {normalizeRetro} from './retro-world.js?v=retro-soft-1';
+import {normalizeRetro} from './retro-world.js?v=retro-soft-2';
 import {createAjolFieldbook,createFieldNotes} from './ajol-fieldbook.js?v=2.12.8';
 import {FLUSHED_LIBRARY_URL} from './ajol-library-link.js';
 import {createAjolCrayonMap} from './ajol-crayon-map.js';
@@ -8,7 +8,7 @@ import {createTentWardrobe,createTentWardrobeAdapter} from './tent-wardrobe.js';
 import {Vector3} from 'three';
 import {renderMageTray} from './mage-hotbar.js';
 import {WORDS} from './mage-combat.js';
-import './world3d.js?v=retro-soft-1';
+import './world3d.js?v=retro-soft-2';
 const $=id=>document.getElementById(id);
 const world=document.createElement('world-3d');
 world.hubTour=true;

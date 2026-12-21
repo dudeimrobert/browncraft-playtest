@@ -1,11 +1,11 @@
-import {normalizeRetro} from './retro-world.js?v=retro-soft-1';
+import {normalizeRetro} from './retro-world.js?v=retro-soft-2';
 import {Vector3} from 'three';
 import {ITEM_BY_ID} from './items.js';
 import {bayouSnapshot,bayouTrade,BAYOU_TOUR_STALLS} from './bayou-market-adapter.js';
 import {createBayouMarketUI} from './bayou-market-ui.js';
 import {GULLET_CENTER,STILLWATER_PIER,bayouClearStep} from './bayou-boardwalk.js';
 import {GULLET_STAIR_ID,GULLET_STAIR_SPOTS} from './bayou-stairwell.js';
-import './world3d.js?v=retro-soft-1';
+import './world3d.js?v=retro-soft-2';
 const $=id=>document.getElementById(id);
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 const vec=(x,y,z)=>new Vector3(x,y,z);
