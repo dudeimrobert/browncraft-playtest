@@ -798,7 +798,7 @@ function startGame(profile){
   const ownerWorld=world;
   const skip=document.createElement('button');
   skip.type='button';skip.id='skipAjolPrologue';skip.hidden=true;skip.textContent='Skip prologue';
-  game.append(skip);
+  q('.realm-status').append(skip);
   let woke=false;
   ownerWorld.addEventListener('prologue-checkpoint',e=>{
     skip.hidden=e.detail==='done';
@@ -817,7 +817,7 @@ function startGame(profile){
       }catch{/* Radio captions carry the introduction without sound. */}
     }
   });
-  skip.onclick=()=>{if(world===ownerWorld&&ownerWorld.isPrologue()&&confirm('Skip the introduction and begin the Missing Minute?'))ownerWorld.completePrologue();};
+  skip.onclick=()=>{if(world===ownerWorld&&!ownerWorld.paused&&ownerWorld.isPrologue()&&confirm('Skip the introduction and begin the Missing Minute?'))ownerWorld.completePrologue();};
   const wardrobeAvailable=()=>world===ownerWorld&&selectedProfile()?.id===profile.id&&ownerWorld.zone?.id==='hearth'&&ownerWorld.ajolInterior&&ownerWorld.state.mode==='roam'&&ownerWorld.state.interact?.id==='wardrobe';
   tentWardrobe=createTentWardrobe({
     ...createTentWardrobeAdapter({
