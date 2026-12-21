@@ -2,7 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),up=V(0,1,0);
-const BRINDLE_ART=new URL('./gullet/brindle-innkeeper.webp?v=crayon1',import.meta.url).href;
+const BRINDLE_ART=new URL('./gullet/brindle-innkeeper.webp?v=crayon-runtime-1',import.meta.url).href;
 const seed=n=>()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
 const M=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.9,...extra});
 function G(p,name,x=0,y=0,z=0){
