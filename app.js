@@ -909,7 +909,9 @@ function renderHud(s){
   q('#brownBar').style.width = pct(s.focus,s.focusMax); q('#brownText').textContent = `${Math.ceil(s.focus)} / ${s.focusMax}`;
   q('#xpText').textContent = `${s.xp} / ${s.xpNext}`;
   renderFlaskButtons(s); renderBuffs(s); q('#regionName').textContent = s.zoneName || 'A’jol'; q('#passageLabel').textContent = s.passage ? `Passage ${s.passage.id} · ${s.passage.movement}` : ''; renderTraverseVeil(s); q('#modeLabel').textContent = String(s.mode || 'roam').toUpperCase();
-  q('#objectiveText').textContent = s.objective || ''; q('#logText').textContent = s.log || '';
+  const objective=q('#objectiveText'), nextObjective=s.objective||'';
+  if(objective.textContent!==nextObjective)objective.textContent=nextObjective;
+  q('#logText').textContent = s.log || '';
   const th=q('#targetHud');
   if(s.target?.hpMax&&!s.bossHud){ th.hidden=false; q('#targetName').textContent=s.target.name||'Enemy'; q('#targetText').textContent=`${Math.ceil(s.target.hp)} / ${s.target.hpMax}`; q('#targetBar').style.width=pct(s.target.hp,s.target.hpMax); } else th.hidden=true;
   const bh=q('#bossHud');bh.hidden=!s.bossHud;game.classList.toggle('boss-active',!!s.bossHud);
