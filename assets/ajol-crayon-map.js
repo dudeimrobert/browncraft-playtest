@@ -47,6 +47,8 @@ export function createAjolCrayonMap({onOpen,onClose}={}){
     notifyClosed();
   }
   dismiss.addEventListener('click',close);
+  // Keep game shortcuts behind the modal; native Escape still sends cancel.
+  dialog.addEventListener('keydown',e=>e.stopPropagation());
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
   dialog.addEventListener('close',()=>{if(!dialog.open)notifyClosed();});
   dialog.addEventListener('click',e=>{if(e.target===dialog)close();});

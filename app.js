@@ -1,6 +1,6 @@
 import {MAGE_TREE,MAGE_BY_ID,MAGE_TIER_REQ,mageSpent,mageBlock} from './assets/mage-talents.js';
-import {atlasMarkup} from './assets/pootal-atlas.js';
-import {createAncestralAtlas} from './assets/ancestral-atlas.js';
+import {atlasMarkup} from './assets/pootal-atlas.js?v=gauge-1';
+import {createAncestralAtlas} from './assets/ancestral-atlas.js?v=field-chart-1';
 import {bayouPurseKey,readBayouPurse,writeBayouPurse} from './assets/bayou-purse.js?v=2.12.8';
 import {createBayouMarketUI} from './assets/bayou-market-ui.js';
 import {bayouSnapshot,bayouTrade} from './assets/bayou-market-adapter.js';
@@ -9,7 +9,7 @@ import {FLUSHED_LIBRARY_URL} from './assets/ajol-library-link.js';
 import {createAjolCrayonMap} from './assets/ajol-crayon-map.js';
 import {createAjolCooking} from './assets/ajol-cooking.js';
 import {createTentWardrobe,createTentWardrobeAdapter} from './assets/tent-wardrobe.js';
-import {normalizeRetro} from './assets/retro-world.js';
+import {normalizeRetro} from './assets/retro-world.js?v=retro-soft-2';
 import {renderMageTray} from './assets/mage-hotbar.js?v=2.12.7';
 import {WORDS as MAGE_WORDS} from './assets/mage-combat.js';
 import {ITEM_BY_ID,SLOTS,equip as equipItem,unequip as unequipItem,equipmentStats,stackRows,rollLoot,formatStats,itemDescription,occupiedSlots,sellValue,TIER_LABEL} from './assets/items.js?v=2.11.2';
@@ -534,7 +534,7 @@ function syncRealmMusic(s){
   if(!changed) return;
   const enteringBoss = boss && !lastMusicState.boss;
   lastMusicState = { zone, boss };
-  if(zone==='sluice'){stopRealmMusic();lastMusicState={zone,boss};return;}
+  if(['sluice','gauge'].includes(zone)){stopRealmMusic();lastMusicState={zone,boss};return;}
   if(boss) switchRealmMusic('boss1', { restart: enteringBoss });
   else switchRealmMusic(zone);
 }
@@ -586,7 +586,7 @@ function toggleSound(){
   updateSoundButton();
   if(soundEnabled) {
     if(!entry.hidden || !characterSelect.hidden) startTitleMusic();
-    else if(!game.hidden && state) { lastMusicState = { zone: null, boss: false }; if(realmMusic.paused) Promise.resolve(state.zone==='sluice'?null:primeRealmMusic(state.bossBattle?'boss1':(state.zone||'hearth'))).then(()=>syncRealmMusic(state)); else syncRealmMusic(state); }
+    else if(!game.hidden && state) { lastMusicState = { zone: null, boss: false }; if(realmMusic.paused) Promise.resolve(['sluice','gauge'].includes(state.zone)?null:primeRealmMusic(state.bossBattle?'boss1':(state.zone||'hearth'))).then(()=>syncRealmMusic(state)); else syncRealmMusic(state); }
   } else {
     stopTitleMusic();
     stopRealmMusic();
@@ -747,7 +747,7 @@ q('#newCharacterForm').addEventListener('submit',e=>{
   e.preventDefault();
   const name=q('#newCharacterName').value.trim(); if(!name){q('#creatorError').textContent='Your wanderer needs a name. Type one or roll the die.';q('#newCharacterName').focus();return;}
   const id=`char-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
-  const profile={id,name,discipline:selectedDiscipline,appearance:{frog:selectedFrog,head:Number(q('#frogHead').value),build:Number(q('#frogBuild').value),color:q('#frogColor').value},createdAt:Date.now()};
+  const profile={id,name,prologueVersion:1,discipline:selectedDiscipline,appearance:{frog:selectedFrog,head:Number(q('#frogHead').value),build:Number(q('#frogBuild').value),color:q('#frogColor').value},createdAt:Date.now()};
   saveGear(profile,getGear(profile));
   characters.push(profile); persistCharacters(); selectedCharacterId=id;
   closeCreator(); renderRoster();
@@ -796,6 +796,28 @@ function startGame(profile){
     cookSession={profile,world};if(!campCooking.open())cookSession=null;
   });
   const ownerWorld=world;
+  const skip=document.createElement('button');
+  skip.type='button';skip.id='skipAjolPrologue';skip.hidden=true;skip.textContent='Skip prologue';
+  q('.realm-status').append(skip);
+  let woke=false;
+  ownerWorld.addEventListener('prologue-checkpoint',e=>{
+    skip.hidden=e.detail==='done';
+    if(e.detail!=='wake'||woke)return;
+    woke=true;const spill=document.createElement('div');
+    spill.className='prologue-pootal-spill';spill.setAttribute('aria-hidden','true');game.append(spill);
+    setTimeout(()=>spill.remove(),1700);
+    if(soundEnabled&&audioUnlocked&&globalThis.AudioContext){
+      try{
+        const context=new AudioContext(),tone=context.createOscillator(),gain=context.createGain();
+        tone.type='sine';tone.frequency.setValueAtTime(81,context.currentTime);
+        tone.frequency.exponentialRampToValueAtTime(56,context.currentTime+1.1);
+        gain.gain.setValueAtTime(0,context.currentTime);gain.gain.linearRampToValueAtTime(.07,context.currentTime+.17);gain.gain.linearRampToValueAtTime(0,context.currentTime+1.2);
+        tone.connect(gain).connect(context.destination);tone.start();tone.stop(context.currentTime+1.25);
+        tone.onended=()=>context.close().catch(()=>{});context.resume().catch(()=>context.close().catch(()=>{}));
+      }catch{/* Radio captions carry the introduction without sound. */}
+    }
+  });
+  skip.onclick=()=>{if(world===ownerWorld&&!ownerWorld.paused&&ownerWorld.isPrologue()&&confirm('Skip the introduction and begin the Missing Minute?'))ownerWorld.completePrologue();};
   const wardrobeAvailable=()=>world===ownerWorld&&selectedProfile()?.id===profile.id&&ownerWorld.zone?.id==='hearth'&&ownerWorld.ajolInterior&&ownerWorld.state.mode==='roam'&&ownerWorld.state.interact?.id==='wardrobe';
   tentWardrobe=createTentWardrobe({
     ...createTentWardrobeAdapter({
@@ -859,6 +881,7 @@ function destroyWorld(){
   campCooking.close();fieldbook?.destroy();fieldbook=null;bayouMarketUI?.destroy();bayouMarketUI=null;
   hideDeathScreen();
   closeLoot();corpseRewards.clear();
+  q('#skipAjolPrologue')?.remove();
   if(world){ try{ world.setPaused?.(true); world.remove(); }catch(_){} world=null; state=null; }
   worldMount.innerHTML=''; menu.hidden=true;
 }
@@ -886,12 +909,14 @@ function renderHud(s){
   q('#brownBar').style.width = pct(s.focus,s.focusMax); q('#brownText').textContent = `${Math.ceil(s.focus)} / ${s.focusMax}`;
   q('#xpText').textContent = `${s.xp} / ${s.xpNext}`;
   renderFlaskButtons(s); renderBuffs(s); q('#regionName').textContent = s.zoneName || 'A’jol'; q('#passageLabel').textContent = s.passage ? `Passage ${s.passage.id} · ${s.passage.movement}` : ''; renderTraverseVeil(s); q('#modeLabel').textContent = String(s.mode || 'roam').toUpperCase();
-  q('#objectiveText').textContent = s.objective || ''; q('#logText').textContent = s.log || '';
+  const objective=q('#objectiveText'), nextObjective=s.objective||'';
+  if(objective.textContent!==nextObjective)objective.textContent=nextObjective;
+  q('#logText').textContent = s.log || '';
   const th=q('#targetHud');
   if(s.target?.hpMax&&!s.bossHud){ th.hidden=false; q('#targetName').textContent=s.target.name||'Enemy'; q('#targetText').textContent=`${Math.ceil(s.target.hp)} / ${s.target.hpMax}`; q('#targetBar').style.width=pct(s.target.hp,s.target.hpMax); } else th.hidden=true;
   const bh=q('#bossHud');bh.hidden=!s.bossHud;game.classList.toggle('boss-active',!!s.bossHud);
   if(s.bossHud){q('#bossHudName').textContent=s.bossHud.name;q('#bossHudStatus').textContent=s.bossHud.status||'';q('#bossHudBar').style.width=pct(s.bossHud.hp,s.bossHud.hpMax);q('#bossHudText').textContent=`${Math.ceil(s.bossHud.hp)} / ${s.bossHud.hpMax}`;}
-  game.classList.toggle('sluice-quiet',s.zone==='sluice'&&s.mode==='roam'&&!s.target&&!s.bossHud&&!s.loading);
+  game.classList.toggle('sluice-quiet',['sluice','gauge'].includes(s.zone)&&s.mode==='roam'&&!s.target&&!s.bossHud&&!s.loading);
   renderKit(s);
   const ib=q('#interactBtn');
   ib.hidden=!s.interact;
@@ -945,7 +970,7 @@ function renderMenu(){
   else {
     panel.innerHTML=`<h2>Settings</h2><div class="sub">System and controls</div>
       <div class="setting-line"><div><strong>Control Layout</strong><small>Desktop keeps the screen clean; Mobile restores the movement wheel.</small></div><select id="layoutSelect"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></div>
-      <div class="setting-line"><div><strong>World render test</strong><small>Retro affects the 3D scene only; text and controls stay sharp.</small></div><select id="retroSelect" aria-label="World render test"><option value="off">Standard</option><option value="fine">Retro · Fine</option><option value="chunky">Retro · Chunky</option></select></div>
+      <div class="setting-line"><div><strong>World render</strong><small>Retro affects the 3D scene only; text and controls stay sharp.</small></div><select id="retroSelect" aria-label="World render"><option value="off">Standard</option><option value="soft">Retro Soft</option><option value="fine">Retro · Fine</option><option value="chunky">Retro · Chunky</option></select></div>
       <div class="setting-line"><div><strong>Music</strong><small>Area themes and battle music.</small></div><button id="musicToggleBtn" class="system-action">${soundEnabled?'On':'Off'}</button></div>
       <div class="setting-line"><div><strong>Targeting</strong><small>Click an enemy to lock on. Click it again or empty ground to release.</small></div><span>Manual</span></div>
       <div class="setting-line"><div><strong>Rig Debug</strong><small>Show the procedural Frog Knight bone hierarchy in the realm.</small></div><button id="rigDebugBtn" class="system-action">${skeletonDebug?'On':'Off'}</button></div>
@@ -1040,7 +1065,7 @@ function openFieldAtlas(){
  if(!world||game.hidden||state?.loading||state?.mode==='dead'||fieldAtlas.opened)return;
  if(!state?.pootalDialog&&(world.paused||!menu.hidden||!bag.hidden||document.querySelector('dialog[open]')))return;
  atlasOwner=world;world.setPaused(true);
- fieldAtlas.open({from:state?.zone,atlas:state?.atlas,sluice:state?.sluice,live:world.realm});
+ fieldAtlas.open({from:state?.zone,atlas:state?.atlas,sluice:state?.sluice,gauge:state?.gauge,pootalKeys:state?.pootalKeys,storyStage:state?.story?.missingMinute?.stage,live:world.realm});
 }
 q('#fieldAtlasBtn').addEventListener('click',openFieldAtlas);
 addEventListener('keydown',e=>{
@@ -1063,7 +1088,7 @@ function renderPootalDialog(s){
  const signature=JSON.stringify(data);
  if(signature!==pootalSignature){
   pootalSignature=signature;pootalDialog.querySelector('#pootalMessage').textContent=data.message;renderPootalAttune(data);
-  pootalDialog.querySelector('.pootal-footnote').textContent=data.from==='sluice'?'The keeper’s station stays where you left it.':'No wild passage opens the same way twice. Fragments make every wild passage run deeper.';
+  pootalDialog.querySelector('.pootal-footnote').textContent=['sluice','gauge'].includes(data.from)?'The station stays where you left it.':'No wild passage opens the same way twice. Fragments make every wild passage run deeper.';
   pootalDialog.querySelector('.pootal-atlas').innerHTML=atlasMarkup(data);
   pootalDialog.querySelector('.pootal-realms').innerHTML=data.choices.map(r=>`<button class="realm-card ${r.available?'awakened':'sealed'}" data-realm="${r.id}" ${r.available?'':'disabled'}>${realmIcon(r.icon)}<strong>${esc(r.name)}</strong><small>${esc(r.subtitle)}</small><span>${esc(r.reason)}</span></button>`).join('');
  }

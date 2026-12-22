@@ -1,15 +1,27 @@
 # Browncraft Dev Log
 
-Last updated: 2026-12-14
-Current build: Alpha 2.12.5 · The Lantern Hold
-Next milestone: a Pootal travel map with charted permanent locales and routes into procedural passages
+Last updated: 2026-12-21
+Current live build: Alpha 2.13.0 · The Drowned Sluice
+Staging: Retro Soft, playable A’jol prologue, illustrated Bazaar deck maps, and Burden Gauge
+Next campaign milestone: Last Wick Refuge
 
 This is the running record of where Browncraft stands. It is updated with every release: pending work moves to Released, and new work is added to Pending. Full detail for each release is in that version's ALPHA_<version>_NOTES.md, inside its folder under BROWNCRAFT/_Alpha. The Google Doc "Browncraft Dev Log" in BROWNCRAFT/_Alpha is the live copy.
+
+## Dec. 21 staging · Retro Soft
+
+Settings → World render adds Retro Soft between Standard and Retro Fine. Soft renders the world at 60% of the viewport’s CSS resolution, up to 2304 px on the long edge, with gentle edge blending and lighter dither. It keeps the retro color grade without big blocks on desktop. The HUD and combat text stay at their normal resolution. Fine, Chunky and the Standard default are unchanged. Both no-save tours offer the same render controls.
+
+## Dec. 20 staging · The Burden Gauge
+
+An optional, walkable Assfall Steppes survey station on a fixed route from A’jol. After returning the first Missing Minute proof, collect two distinct Assfall chart scraps or the Fragment of Pressure to chart the destination. Compare the instruments, open the terrace relief, read the upstream dial and stonecutters’ board, and unlatch the return ramp. Checkpoints persist per character. The station provides an Assfall field observation; it does not count twice with the Assfall Guardian or make optional sites mandatory. No sealed Library manuscript is part of this build.
+
+Under this staged change sit the new-character A’jol prologue and Ochre’s illustrated Gullet and Lantern Hold maps. No production changes.
 
 ## Status by version
 
 | Version | Status | Title | Date |
 |---|---|---|---|
+| 2.13.0 | Live alpha | The Drowned Sluice, Ancestral Atlas, Mage and Guardian updates | 2026-12-19 |
 | 2.12.5 | Alpha release | The Lantern Hold: dry stairs, Brindle, and shelter rest fades | 2026-12-14 |
 | 2.12.4 | Playtest | Walkable Lantern Hold and five dressed stallkeepers | 2026-12-14 |
 | 2.12.3 | Playtest | Port rail junction and continuous deck runner | 2026-12-14 |
@@ -103,3 +115,12 @@ This is the running record of where Browncraft stands. It is updated with every 
 - Sell all Worn removed from the trader. Junk is the only bulk sale.
 
 Earlier releases: see the Google Doc and each version's notes file.
+
+### Staging: The Camp That Stayed
+- New characters wake in the Wayfarer's Tent and learn A’jol on foot: the arch, the normally running Brownwell, trader, forge, and class-specific training.
+- The Missing Minute begins only on the return to the Brownwell. Returning saves keep their existing quest progress, and Skip enters through the same handoff.
+- Checkpoints and an interrupted well sequence resume on reload. No purchase, gear reward, or Guardian fight is required.
+- Staging only; no production release. Playtest phone touch, timing and sightlines before promotion.
+
+### Staging: Bayou Bazaar illustrated atlas
+- Ochre redrew the Gullet market deck and Lantern Hold as matched ink-wash plans. The southwest pier, all five stalls, stair, tavern, table and rooms follow the actual world coordinates. No changes to traversal or market interactions.

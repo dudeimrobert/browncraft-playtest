@@ -631,3 +631,11 @@ body.creating .workshop-link{display:none}
 .mobile-actions .m-util small{font:7px 'Cinzel',serif;letter-spacing:.06em;margin-top:2px}
 .mobile-utils{display:flex;flex-direction:column;gap:6px}
 @media(max-width:760px){.hotbar-picker{left:8px!important;right:8px;bottom:128px!important;width:auto}.objective-wrap{bottom:132px}.boss-hud{bottom:126px}.game-shell.boss-active .objective-wrap{bottom:180px}.move-pad{width:108px;height:108px}.mobile-controls{inset:auto 10px 14px 10px}}
+
+#skipAjolPrologue{display:inline-block;margin-top:.35rem;min-height:44px;padding:.4rem .7rem;border:1px solid #a28150;border-radius:8px;background:#24271e;color:#f7dfac;font:700 .85rem system-ui}
+#skipAjolPrologue[hidden]{display:none}
+.game-shell:has(#menu:not([hidden]), #bag:not([hidden]), #talents:not([hidden])) #skipAjolPrologue{visibility:hidden}
+#skipAjolPrologue:focus-visible{outline:2px solid #ffe0a0;outline-offset:3px}
+.prologue-pootal-spill{position:absolute;inset:0;z-index:11;pointer-events:none;background:radial-gradient(ellipse at 50% 110%,#76bdff9e 0,transparent 70%);animation:prologueSpill 1.6s ease-out both}
+@keyframes prologueSpill{0%,100%{opacity:0}18%{opacity:.78}}
+@media(prefers-reduced-motion:reduce){.prologue-pootal-spill{display:none}}

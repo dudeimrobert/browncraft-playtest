@@ -79,6 +79,7 @@ export const missingMinuteMethods = {
     this.state.story = normalizeStory(this.state.story);
     this._mmFx = null; this.mmClue = null;
     const procedural = !!zone.procedural;
+    if(zone.id==='hearth'&&this.isPrologue?.()){this.buildWellMarks();this.applyWellLook(false);return;}
     if (zone.id === 'hearth') {
       const { story, event } = storyOnArrive(this.state.story, 'hearth');
       this.state.story = story;
@@ -188,12 +189,13 @@ export const missingMinuteMethods = {
     let level = 1, spike = 0;
     const fx = this._mmFx;
     if (fx) {
+      if(this.state.prologue==='reveal'&&(this.ajolInterior||this.playerObj?.position.distanceTo(well.position)>8))return;
       fx.t += dt;
       if (fx.kind === 'falter') {
         // drain 0.8s to 2.4s, silence to 4.4s, surge at 4.4s, settle by 6.2s
         if (fx.t > 0.8 && fx.said < 1) { fx.said = 1; this.say(MM_TEXT.falterScrape); }
         if (fx.t > 4.4 && fx.said < 2) { fx.said = 2; this.say(MM_TEXT.falterSurge); }
-        if (fx.t > 5.6 && fx.said < 3) { fx.said = 3; this.applyWellLook(false); this.say(MM_TEXT.falterTrainer); this.storyObjective(); this.emit(); }
+        if (fx.t > 5.6 && fx.said < 3 && this.state.prologue!=='reveal') { fx.said = 3; this.applyWellLook(false); this.say(MM_TEXT.falterTrainer); this.storyObjective(); this.emit(); }
         level = fx.t < 0.8 ? 1 : fx.t < 2.4 ? 1 - (fx.t - 0.8) / 1.6 : fx.t < 4.4 ? 0 : 1;
         spike = fx.t >= 4.4 && fx.t < 5.2 ? 1 - (fx.t - 4.4) / 0.8 : 0;
       } else {
@@ -207,7 +209,7 @@ export const missingMinuteMethods = {
           this.popup('the well answers', '#e0a85a', well.position);
         }
       }
-      if (fx.t >= fx.len) this._mmFx = null;
+      if(fx.t>=fx.len){this._mmFx=null;if(fx.kind==='falter'&&this.state.prologue==='reveal')this.completePrologue();}
     }
     if (w) {
       const pulse = changed ? 0.62 + Math.sin(time * 0.9) * 0.05 : 0.48 + Math.sin(time * 1.7) * 0.13;
