@@ -20,17 +20,17 @@ Branch `staging/field-sites-merged`, built on production main `dbf065c`. Not liv
 - The keeper room steps down from Pass 46 to V3 to V1 if a model fails. The stool, waders, bucket and sandbags have collision.
 - The Pump House 03 receiver switches on and off. It does not touch quests, gear or saves and starts off on every visit.
 
-## New player text that needs Rob's approval
-- "the pump house receiver", "Switch on", "Switch off"
-- "The receiver hums. A green drawing settles on the screen."
-- "The drawing shrinks to a dot and goes dark."
-- The Pump House night shift log is proposed lore from the Pass 29 author.
-- All Last Wick lines, as listed in LAST_WICK_REFUGE_NOTES.md.
+## Revision 2
+- The Pump House night shift log is now ImageGen art. The typeset sheet and the lines drawn over it are gone.
+
+## Player text
+Approved by Rob on 2026-12-23: the receiver prompts and two messages, and the night shift log, including Nell and Pip.
+Still needs approval: all Last Wick lines, as listed in LAST_WICK_REFUGE_NOTES.md.
 
 ## Apply
 From a clone of browncraft-playtest:
 
-    git fetch /path/to/Browncraft-Field-Sites-Merged.bundle staging/field-sites-merged:staging/field-sites-merged
+    git fetch /path/to/Browncraft-Field-Sites-Merged-2026-12-23-r2.bundle staging/field-sites-merged:staging/field-sites-merged
     git switch staging/field-sites-merged
     npm install
     npm test
