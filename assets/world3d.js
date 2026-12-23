@@ -1,3 +1,4 @@
+import {mountFieldHorizon} from './field-horizon-art.js';
 import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
 import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=gauge-1';
 import { sluiceMethods } from './drowned-sluice-world.js?v=gauge-1';
@@ -160,7 +161,8 @@ class World3D extends HTMLElement {
 
   disconnectedCallback() {
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.gaugeView=null;
+    this.releaseSluiceScene();this.gaugeView?.dispose?.();this.gaugeView=null;
+    this.fieldHorizon?.dispose();this.fieldHorizon=null;
     cancelAnimationFrame(this._raf);
     this.ajolInterior?.dispose();
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
@@ -605,7 +607,7 @@ class World3D extends HTMLElement {
   groundY(v) { if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
 
   hubClearStep(obj,x,z) {
-    if(this.ajolInterior||this.bayouBelow||obj!==this.playerObj)return true;
+    if(this.ajolInterior||this.bayouBelow||this.sluiceInterior||obj!==this.playerObj)return true;
     if(this.zone?.id==='stillwater'){
       const p=obj.position,a=this.gridOf(p.x,p.z),b=this.gridOf(x,z);
       const dockA=this.bayouSurface(a.x,a.y),dockB=this.bayouSurface(b.x,b.y);
@@ -1652,7 +1654,7 @@ class World3D extends HTMLElement {
     if(this.hearthPortal.userData.runes)this.hearthPortal.userData.runes.emissiveIntensity=active?1.2:.08;
   }
 
-  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'?5:this.zone.id==='sluice'?6:8);}
+  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&!this.sluiceInterior&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'?5:this.zone.id==='sluice'?6:8);}
   useClickedPootal(object){
     let node=object;
     while(node&&node!==this.hearthPortal)node=node.parent;
@@ -1826,9 +1828,10 @@ class World3D extends HTMLElement {
 
   async buildZone(zone, fromDir) {
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.gaugeView=null;
+    this.releaseSluiceScene();this.gaugeView?.dispose?.();this.gaugeView=null;
     if(this.ajolInterior)this.leaveAjolTent({quiet:true});
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
+    this.fieldHorizon?.dispose();this.fieldHorizon=null;
     if (this.zoneGroup) {
       this.scene.remove(this.zoneGroup);
       this.zoneGroup.traverse(o => {
@@ -1839,6 +1842,7 @@ class World3D extends HTMLElement {
           if (m.map && m.map !== this._tex && !o.userData.modelAsset) m.map.dispose();
           if (m.normalMap && !o.userData.modelAsset) m.normalMap.dispose();
           if (m.bumpMap && !o.userData.modelAsset) m.bumpMap.dispose();
+          if (m.userData?.fieldPaper && m.roughnessMap && !o.userData.modelAsset) m.roughnessMap.dispose();
           if (!o.userData.modelAsset) m.dispose();
         });
       });
@@ -1913,6 +1917,7 @@ class World3D extends HTMLElement {
 
     this._mood = null;
     this.setMood(zone.mood);
+    if(isFieldSite(zone.id))this.fieldHorizon=await mountFieldHorizon(this,this.zoneGroup,zone.id);
     if (zone.id === 'ember') {
       const fillA = new THREE.PointLight(0xff7a42, 1.35, 34, 2); fillA.position.set(-this.w * 0.22, 6, -this.h * 0.12); this.zoneGroup.add(fillA);
       const fillB = new THREE.PointLight(0xffad6a, 1.0, 30, 2); fillB.position.set(this.w * 0.25, 5, this.h * 0.18); this.zoneGroup.add(fillB);
@@ -2155,7 +2160,7 @@ class World3D extends HTMLElement {
       ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
       ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
       ray.setFromCamera(ndc, this.camera);
-      if(this.ajolInterior||this.bayouBelow)return;
+      if(this.ajolInterior||this.bayouBelow||this.sluiceInterior)return;
       const candidates = [...(this.hearthPortal?[this.hearthPortal]:[]), ...(this.enemies?.filter(e => e.hp > 0 || (e.lootable && !e.looted)).map(e => e.obj) || []), ...(this.realmCaches||[]).filter(c=>!c.opened).map(c=>c.obj)];
       const hits = ray.intersectObjects(candidates, true);
       if (!hits.length) { this.clearTarget(); return; }
@@ -2445,6 +2450,7 @@ class World3D extends HTMLElement {
 
   act(kind) {
     if(this.resting)return;
+    if(this.sluiceInterior&&!['interact','recenter'].includes(kind))return;
     if((this.ajolInterior||this.bayouBelow)&&(!['interact','rest','recenter'].includes(kind)))return;
     if(kind==='boss-intro-close'){this.beginPendingBoss();return;}
     if(kind==='pootal-close'){this.closePootal();return;}
@@ -2472,6 +2478,7 @@ class World3D extends HTMLElement {
   }
 
   recenter(arrival=false) {
+    if(this.sluiceInterior){this.recenterSluiceKeeper();return;}
     if(this.bayouBelow){this.recenterGullet();return;}
     if(this.ajolInterior){this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);this.controls.update();return;}
     const t = this.playerObj.position.clone().add(new THREE.Vector3(0, 1.3, 0));
@@ -2603,7 +2610,7 @@ class World3D extends HTMLElement {
       if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(k)) ev.preventDefault();
       if (this.resting || this.paused) return;
       if (this.state.mode === 'dead') return;
-      if(this.bayouBelow){if(k==='x')this.interactAt();return;}
+      if(this.bayouBelow||this.sluiceInterior){if(k==='x')this.interactAt();return;}
       // 2.10.1: keys 1-8 fire the action bar. The app owns what sits in each slot. F still drinks.
       if (k >= '1' && k <= '8' && k.length === 1) { this.dispatchEvent(new CustomEvent('hotbar-key', { detail: { index: Number(k) - 1 } })); return; }
       if(this.ajolInterior){if(k==='x')this.interactAt();return;}
@@ -2659,10 +2666,10 @@ class World3D extends HTMLElement {
     if(this.resting)return;
     this.tickBuffs(dt);
     if (this.editorMode) return;
-    if(this.ajolInterior||this.bayouBelow){
+    if(this.ajolInterior||this.bayouBelow||this.sluiceInterior){
       if(this.bayouBelow)this.playerObj?.userData.syncGear?.(this.characterGear);
       if(!this.paused){this.movePlayer(dt,time);this.playerAction(dt);this.regen(dt);this.updateInteract();}
-      (this.ajolInterior||this.bayouBelow).update?.(time);
+      (this.ajolInterior||this.bayouBelow||this.sluiceInterior).update?.(time);
       this.updateCamera(dt);this.updatePopups(dt);
       this._emitT=(this._emitT||0)+dt;
       if(this._dirty&&this._emitT>.09){this._emitT=0;this.emit();}
@@ -3184,6 +3191,7 @@ class World3D extends HTMLElement {
   }
 
   updateCamera(dt) {
+    if(this.sluiceInterior)return;
     const p = this.playerObj.position;
     if(this.bayouBelow){
       if(!this.paused&&this.inputDir().lengthSq()>.01){

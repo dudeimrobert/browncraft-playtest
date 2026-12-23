@@ -1,17 +1,24 @@
 import * as T from 'three';
+import {sluiceDamEnabled,powerPresentation,flowingSeconds,CHARGE_SECONDS,LIFT_SECONDS} from './sluice-power-v4.js';
+import {mountSluiceStoryV3} from './sluice-discovery-art.js';
+import {keeperExteriorClear} from './sluice-keeper-interior.js';
+import {keeperWorldMethods,wireKeeperDoor} from './sluice-keeper-world.js';
 import {buildDrownedSluiceScene} from './drowned-sluice-scene.js';
 import {createDrownedSluiceAudio} from './drowned-sluice-audio.js';
+import {createSluiceSoundV3} from './sluice-sound-v3.js';
 import {SLUICE_SPOTS,SLUICE_PORTAL,SLUICE_SPAWN,normalizeSluice,sluiceObjective,sluiceCanOccupy,applySluiceAction,sluiceAnimation,cisternLead,missingMinuteReachTruths} from './drowned-sluice.js?v=gauge-1';
 export const sluiceMethods={
+ ...keeperWorldMethods,
  mountSluiceScene(){
    this.state.sluice=normalizeSluice(this.state.sluice);
    this.sluiceView=buildDrownedSluiceScene();this.zoneGroup.add(this.sluiceView.group);
-   this.sluiceAudio=createDrownedSluiceAudio();
+   this.sluiceAudio=createSluiceSoundV3()??createDrownedSluiceAudio();
    this.sluiceClock={watch:-1,balance:this.state.sluice.valve&&!this.state.sluice.ready?0:-1,opening:-1,latchOpening:-1,time:0};
-   this.sluiceView.update(0,{...this.state.sluice,...sluiceAnimation(0)});
+   this.sluiceView.update(0,powerPresentation(this.state.sluice,this.sluiceClock,sluiceAnimation(0)));
  },
  releaseSluiceScene(){
-   this.sluiceAudio?.dispose();this.sluiceView?.dispose?.();
+   if(this.sluiceInterior)this.leaveSluiceKeeper({quiet:true});
+   this.sluiceAudio?.dispose();this.sluiceView?.storyV3?.dispose();this.sluiceView?.dispose?.();
    this.sluiceView=this.sluiceAudio=this.sluiceClock=null;
  },
  spawnSluicePlayer(){
@@ -25,16 +32,25 @@ export const sluiceMethods={
    for(const [id,[x,z,name,verb,radius]] of Object.entries(SLUICE_SPOTS)){
      const obj=new T.Object3D();obj.name='sluice-anchor-'+id;obj.position.set(x,0,z);this.zoneGroup.add(obj);
      this.addInteract('sluice-'+id,name,verb,obj,radius,()=>this.handleSluiceAction(id));
+     if(id==='ledger')wireKeeperDoor(this,obj);
    }
+   this.sluiceView.storyV3=mountSluiceStoryV3(this);
  },
  canOccupySluice(x,z){
+   if(this.sluiceInterior)return this.sluiceInterior.canOccupy(x,z);
+   if(this.sluiceView?.keeper?.ready&&!keeperExteriorClear(x,z))return false;
    const s=this.state.sluice,c=this.sluiceClock;
    const gate=c?.opening>=0&&c.opening<.72,latch=c?.latchOpening>=0&&c.latchOpening<.54;
    return sluiceCanOccupy(x,z,gate||latch?{...s,...(gate?{gate:false}:{}),...(latch?{latch:false}:{})}:s);
  },
  handleSluiceAction(action){
    const c=this.sluiceClock;if(!c||this.zone.id!=='sluice'||this.paused||this.state.mode!=='roam')return;
-   const result=applySluiceAction(this.state.sluice,action,{watching:c.watch>=0});
+   if(this.sluiceInterior&&action!=='ledger')return;
+   if(action==='ledger'&&this.sluiceView?.keeper?.ready){
+     if(!this.sluiceInterior||this.playerObj.position.distanceTo(this.sluiceInterior.ledger)>=1.1)return;
+   }
+   const dam=sluiceDamEnabled();
+   const result=applySluiceAction(this.state.sluice,action,{watching:c.watch>=0,dam,powered:!dam||sluiceAnimation(c.time,c.watch).flowing});
    if(result.cycle==='watch')c.watch=0;
    if(result.cycle==='balance')c.balance=0;
    if(result.changed){
@@ -48,18 +64,21 @@ export const sluiceMethods={
    if(result.text)this.say(result.text);
  },
  updateSluice(dt){
-   const c=this.sluiceClock;if(!c||!this.sluiceView||this.paused||this.state.loading)return;
-   c.time+=dt;
-   if(c.opening>=0)c.opening=c.opening+dt>=.72?-1:c.opening+dt;
+   const c=this.sluiceClock;if(!c||!this.sluiceView)return;
+   if(this.paused||this.state.loading){if(this.sluiceAudio?.debug?.mode==='v3')this.sluiceAudio.update({...this.state.sluice,...sluiceAnimation(c.time,c.watch)},{paused:true});return;}
+   const last=c.time;c.time+=dt;
+   const dam=sluiceDamEnabled(),driveTime=dam?flowingSeconds(last,c.time):dt;
+   const poweredTime=dam&&!this.state.sluice.valve?0:driveTime;
+   if(c.opening>=0)c.opening=c.opening+poweredTime>=LIFT_SECONDS-(dam?1e-9:0)?-1:c.opening+poweredTime;
    if(c.latchOpening>=0)c.latchOpening=c.latchOpening+dt>=.54?-1:c.latchOpening+dt;
    if(c.watch>=0){
      const [x,z]=SLUICE_SPOTS.watch,p=this.playerObj.position;
      if(Math.hypot(p.x-x,p.z-z)>3.7){c.watch=-1;this.say('Stay at the watch rail to see the whole cycle.');}
      else if((c.watch+=dt)>=4.30){c.watch=-1;this.handleSluiceAction('observed');}
    }
-   if(c.balance>=0&&(c.balance+=dt)>=2.6){c.balance=-1;this.handleSluiceAction('ready');}
-   const state={...this.state.sluice,...sluiceAnimation(c.time,c.watch)};
-   this.sluiceView.update(c.time,state);this.sluiceAudio?.update(state);
+   if(c.balance>=0&&(c.balance+=poweredTime)>=CHARGE_SECONDS-(dam?1e-9:0)){c.balance=-1;this.handleSluiceAction('ready');}
+   const state=powerPresentation(this.state.sluice,c,sluiceAnimation(c.time,c.watch),poweredTime);
+   this.sluiceView.update(c.time,state);this.sluiceAudio?.update(state,{position:this.playerObj.position,inside:!!this.sluiceInterior});
  },
  useSluiceReport(previous){
    if(this.zone.id!=='hearth'||this.storyMM().stage!=='complete')return;

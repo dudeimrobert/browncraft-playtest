@@ -1,3 +1,13 @@
+import {mountGaugeRecordWorkbench} from './gauge-record-workbench.js';
+import {mountGaugePressureArt} from './gauge-pressure-feedback.js';
+import {mountFieldWorksiteStory} from './field-worksite-story.js';
+import {fieldPathArtEnabled,mountGaugeRouteArt} from './gauge-route-art.js';
+import {mountGaugeFixtures} from './gauge-industrial-art.js';
+import {gaugeLandscapeEnabled,mountGaugeLandscape} from './gauge-landscape-art.js';
+import {mountFieldAtmosphere} from './field-site-atmosphere.js';
+import {organicFieldEnabled,dressTerraceEdges,populateOrganicField} from './field-organic-land.js';
+import {dressFieldMaterials} from './field-site-materials.js';
+import {dressGaugeMechanisms} from './burden-gauge-mechanisms.js';
 import * as T from 'three';
 import {GAUGE_SURFACES,gaugeMotion} from './burden-gauge.js';
 
@@ -45,6 +55,9 @@ export function buildBurdenGaugeScene(){
   }
  }
  const relief=new T.Group();group.add(relief);
+ const routeStrips=fieldPathArtEnabled()?new T.Group():group;
+ if(routeStrips!==group){routeStrips.name='Stock scattered Gauge ground bars';group.add(routeStrips);}
+ const stock={};const begin=(p=group)=>p.children.length, capture=(from,p=group)=>p.children.slice(from);
  box(0,-4.2,0,120,1,108,stone[0]);
  GAUGE_SURFACES.forEach(({rect:[a,b,c,d],height,kind},i)=>{
   const at=z=>typeof height==='function'?height(z):height;
@@ -73,9 +86,10 @@ export function buildBurdenGaugeScene(){
   attach(new T.Mesh(flat,[dust[i],stone[i%stone.length]]));
   for(let j=0;j<8;j++){
    const x=a+.4+rnd()*(b-a-.8),z=c+.35+rnd()*(d-c-.7);
-   box(x,at(z)+.008,z,.4+rnd()*1.3,.012,.06+rnd()*.18,stone[2+i%3]).rotation.y=(rnd()-.5)*.6;
+   box(x,at(z)+.008,z,.4+rnd()*1.3,.012,.06+rnd()*.18,stone[2+i%3],routeStrips).rotation.y=(rnd()-.5)*.6;
   }
  });
+ const stockRocks=[],horizonRocks=[];const horizonFallback=new T.Group();horizonFallback.name="Prior Gauge horizon";group.add(horizonFallback);
  // Faceted talus and stratified retaining ledges soften the authored collision outline.
  const rubble=[[-21,4,15,'w'],[-12,10,15,'w'],[-18,-2,4,'w'],[-2,-18,-9,'n'],[-5,-9,-2,'n'],[5,-5,4,'w'],[-2,-11,-5,'w'],[4,-11,-5,'w'],[-17,-2,17,'n'],[17,-16,-11,'w'],[16.8,-10,6,'w'],[10,-12,17,'n']];
  for(const [axis,start,end,side] of rubble){
@@ -85,7 +99,7 @@ export function buildBurdenGaugeScene(){
    const crest=z<-11?1.43:z<-5&&x<5?-(z+5)/4-.06:z<-5&&x>11?1.42:0;
    const o=new T.Mesh(new T.DodecahedronGeometry(1,0),stone[(rnd()*stone.length)|0]);
    o.position.set(x,-1.85+rnd()*.45+crest*.55,z);
-   o.scale.set(.48+rnd()*.67,1.05+rnd()*.42,.66+rnd()*.54);o.rotation.y=rnd()*2;attach(o);
+   o.scale.set(.48+rnd()*.67,1.05+rnd()*.42,.66+rnd()*.54);o.rotation.y=rnd()*2;attach(o);stockRocks.push(o);
    if(j%3<1.55)box(x,-.43+crest,z,side==='w'?.48:1.66,.21,side==='w'?1.52:.46,stone[(rnd()*stone.length)|0]);
   }
  }
@@ -93,29 +107,36 @@ export function buildBurdenGaugeScene(){
  for(let i=0;i<32;i++){
   const x=-43+i*2.8,z=-22-rnd()*10,h=3+rnd()*8;
   const o=new T.Mesh(new T.DodecahedronGeometry(1,0),stone[i%5]);
-  o.position.set(x,h*.14-.7,z);o.scale.set(2+rnd()*3,h*.75,1.7+rnd()*3);o.rotation.set(rnd()*.2,rnd()*3,rnd()*.25);attach(o);
+  o.position.set(x,h*.14-.7,z);o.scale.set(2+rnd()*3,h*.75,1.7+rnd()*3);o.rotation.set(rnd()*.2,rnd()*3,rnd()*.25);attach(o,gaugeLandscapeEnabled()?horizonFallback:group);horizonRocks.push(o);
  }
  for(let i=0;i<36;i++){
   const x=-32+rnd()*65,z=17+rnd()*15;
   const o=new T.Mesh(new T.DodecahedronGeometry(1,0),stone[i%5]);o.position.set(x,-2+rnd(),z);
-  o.scale.set(1+rnd()*2,1+rnd()*2,1+rnd()*2);o.rotation.y=rnd()*5;attach(o);
+  o.scale.set(1+rnd()*2,1+rnd()*2,1+rnd()*2);o.rotation.y=rnd()*5;attach(o,gaugeLandscapeEnabled()?horizonFallback:group);horizonRocks.push(o);
  }
  // Chipped windbreak screens with ochre inlays. Keep all props out of the walking line.
+ let start=begin();
  for(let i=0;i<7;i++)box(-17.55+i*.82,.62,-1.87,.78,1.2+(i%3)*.22,.38,stone[(i+1)%5]);
+ stock.windbreak=capture(start);
  function post(x,y,z){
   box(x,y+.56,z,.15,1.12,.15,wood);box(x,y+1.04,z,.24,.19,.23,iron);
   box(x,y+1.12,z,.125,.15,.13,lamp);
  }
- for(const p of [[-19,0,5],[-13.2,0,3.6],[-7,0,3.55],[3.7,.6,-7.4],[.2,1.5,-12],[8,1.5,-15.6],[15.9,1.5,-12.25],[16,0,7.4],[-11.7,0,8.95]])post(...p);
+ const lampSpots=[[-19,0,5],[-13.2,0,3.6],[-7,0,3.55],[3.7,.6,-7.4],[.2,1.5,-12],[8,1.5,-15.6],[15.9,1.5,-12.25],[16,0,7.4],[-11.7,0,8.95]];
+ start=begin();for(const p of lampSpots)post(...p);stock.lamps=capture(start);
  // Pipes never cross the platform at foot height.
+ start=begin();
  segment([-8.8,-.55,-3.5],[-2.15,-.55,-3.5],.26,copper);
  segment([-2.15,-.55,-3.5],[-2.15,1.9,-12],.23,iron);
  segment([-2.15,1.9,-12],[-2.15,1.9,-16.45],.24,copper);
  segment([-2.15,1.9,-16.45],[18,1.9,-16.45],.24,copper);
  for(let i=0;i<10;i++)box(-1.3+i*1.9,1.69,-16.44,.24,.41,.59,iron);
+ stock.pipe=capture(start);
  // Relief tower and sprung brass wheel.
+ start=begin(relief);
  box(-4,.48,-2.55,1.72,.96,.69,stone[1],relief);
  segment([-4,.45,-2.6],[-4,1.5,-2.6],.18,copper,relief);
+ stock.relief=capture(start,relief);
  const wheel=new T.Group();wheel.position.set(-4,1.29,-2.10);relief.add(wheel);
  ring(0,0,0,.405,brass,wheel);
  for(let i=0;i<4;i++){const o=box(0,0,.01,.055,.77,.049,copper,wheel);o.rotation.z=i*Math.PI/4;}
@@ -132,25 +153,48 @@ export function buildBurdenGaugeScene(){
   return pointer;
  };
  const low=wire(-4,2.01,-2.56,.63,relief);
- box(5,2.31,-15.94,1.7,1.62,.48,stone[1]);
+ start=begin();box(5,2.31,-15.94,1.7,1.62,.48,stone[1]);stock.high=capture(start);
  const high=wire(5,3.57,-15.62,1.38);
- box(10,2.47,-16,1.75,1.36,.24,wood);
+ start=begin();box(10,2.47,-16,1.75,1.36,.24,wood);
  for(let i=0;i<5;i++)box(10+(i%2)*.14,2.86-i*.18,-15.86,1.22-i*.075,.014,.011,paint);
+ stock.board=capture(start);
  // Iron return gate pivots away from the ramp after the player releases it.
  const gate=new T.Group();gate.position.set(12.12,1.54,-10.86);group.add(gate);
  box(2.36,.7,0,4.75,.095,.16,wood,gate);
  box(2.36,1.14,0,4.75,.095,.16,iron,gate);
  for(let i=0;i<7;i++)box(.18+i*.72,.71,0,.105,1.36,.15,iron,gate);
+ stock.gate=gate.children.slice();
  const shoreGate=new T.Group();shoreGate.position.set(-12,.0,6.19);group.add(shoreGate);
  box(0,.79,1.83,.12,.12,3.63,wood,shoreGate);
  for(let i=0;i<6;i++)box(0,.62,.11+i*.67,.105,1.18,.13,iron,shoreGate);
+ stock.shoreGate=shoreGate.children.slice();start=begin();
  const rails=[[12.12,-10.8],[16.85,-10.8]];
  for(const [x,z] of rails){
   for(const [zz,end] of [[z,-8],[-8,4],[4,6]])segment([x,(-zz>=8?1.5:Math.max(0,(4-zz)/8))+.47,zz],[x,(-end>=8?1.5:Math.max(0,(4-end)/8))+.47,end],.05,iron);
  }
  for(const z of [-10.8,-7,-2,3,6])for(const x of [12.12,16.85])box(x,Math.max(0,Math.min(1.5,(4-z)/8))+.29,z,.12,.65,.12,iron);
- return {group,update(time,state,slow=false,reliefAge=Infinity){
-  const m=gaugeMotion(time,state,reliefAge);relief.position.y=slow?0:m.shake;
+ stock.rails=capture(start);
+ if(organicFieldEnabled()){
+  const edges=dressTerraceEdges(group,GAUGE_SURFACES,stone[2])||[];
+  const toSlots=rocks=>rocks.map(o=>({x:o.position.x,z:o.position.z,y:o.position.y-o.scale.y*.82,s:Math.max(o.scale.x,o.scale.z)*1.8,w:o.scale.x*1.75,d:o.scale.z*1.75,height:o.scale.y*1.72,r:o.rotation.y}));
+  const scrub=edges.map((p,i)=>({...p,s:p.s*.78,k:i%4===0?'leaves':'sedge'}));
+  if(gaugeLandscapeEnabled()){
+   populateOrganicField(group,'gauge',toSlots(stockRocks),scrub,stockRocks);
+   populateOrganicField(horizonFallback,'gauge',toSlots(horizonRocks),[],horizonRocks);
+  }else populateOrganicField(group,'gauge',toSlots([...stockRocks,...horizonRocks]),scrub,[...stockRocks,...horizonRocks]);
+ }
+ dressGaugeMechanisms(group,low,high,wheel);
+ dressFieldMaterials(group,[['gauge-dry-clay',stone,0xad9981],['gauge-swept-path',dust,0xffffff]]);
+ const fieldAir=mountFieldAtmosphere(group,'gauge');
+ const landscape=mountGaugeLandscape(group,GAUGE_SURFACES,horizonFallback);
+ const routeArt=mountGaugeRouteArt(group,GAUGE_SURFACES,routeStrips);
+ const fixtures=mountGaugeFixtures(group,{relief,gate,shoreGate},stock,lampSpots);
+ const worksiteStory=mountFieldWorksiteStory(group,"gauge",fixtures);
+ const recordBench=mountGaugeRecordWorkbench(group,fixtures,worksiteStory);
+ const pressureArt=mountGaugePressureArt(group);
+ return {group,landscape,fixtures,routeArt,worksiteStory,recordBench,pressureArt,dispose(){recordBench?.dispose();pressureArt?.dispose();},update(time,state,slow=false,reliefAge=Infinity){
+  fieldAir?.update(time);
+  const m=gaugeMotion(time,state,reliefAge);relief.position.y=slow?0:m.shake;pressureArt?.update(time,state,reliefAge,m,slow);
   low.rotation.z=m.lower;high.rotation.z=m.upper;
   wheel.rotation.z=state.wheel?.76:0;gate.rotation.y=state.latch?-Math.PI*.5:0;shoreGate.rotation.y=state.latch?Math.PI*.5:0;
  }};
