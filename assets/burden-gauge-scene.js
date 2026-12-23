@@ -1,3 +1,6 @@
+import {SILT} from './burden-gauge.js';
+import {mountMill} from './siltworks.js';
+import {foundryFeedback} from './gauge-foundry.js';
 import {mountGaugeRecordWorkbench} from './gauge-record-workbench.js';
 import {mountGaugePressureArt} from './gauge-pressure-feedback.js';
 import {mountFieldWorksiteStory} from './field-worksite-story.js';
@@ -15,7 +18,7 @@ export function buildBurdenGaugeScene(){
  const group=new T.Group();group.name='Burden Gauge | Assfall Steppes';
  const material=(color,roughness=.92,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const stone=[0x54443d,0x634e43,0x795b49,0x8b6f57,0x967755].map(c=>material(c));
- const dust=[0xc4a27b,0x9f7e60,0xa1896b,0xac8e6f,0xa88968,0x997454,0xb7936b].map(c=>material(c));
+ const dust=[0xc4a27b,0x9f7e60,0xa1896b,0xac8e6f,0xa88968,0x997454,0xb7936b,0xc69862,0xbe9062,0xc29772].map(c=>material(c));
  const iron=material(0x343c3a,.7,.5), copper=material(0xa2663e,.54,.55), brass=material(0xe2a955,.48,.55);
  const paint=material(0xddb06a), wood=material(0x564335), marking=material(0x5f2a20);
  const lamp=new T.MeshStandardMaterial({color:0xffcf78,emissive:0xffa64b,emissiveIntensity:.57});
@@ -58,13 +61,13 @@ export function buildBurdenGaugeScene(){
  const routeStrips=fieldPathArtEnabled()?new T.Group():group;
  if(routeStrips!==group){routeStrips.name='Stock scattered Gauge ground bars';group.add(routeStrips);}
  const stock={};const begin=(p=group)=>p.children.length, capture=(from,p=group)=>p.children.slice(from);
- box(0,-4.2,0,120,1,108,stone[0]);
+ box(0,SILT?-8.2:-4.2,0,120,1,108,stone[0]);
  GAUGE_SURFACES.forEach(({rect:[a,b,c,d],height,kind},i)=>{
-  const at=z=>typeof height==='function'?height(z):height;
+  if(SILT&&kind==="ascent")return;const at=z=>typeof height==='function'?height(z):height;
   const verts=[],ids=[];
   const cuts=kind==='descent'?[c,-8,4,d]:[c,d];
   for(let j=0;j<cuts.length;j++){
-   const z=cuts[j],y=at(z);verts.push(a,y,z,b,y,z,a,-3.7,z,b,-3.7,z);
+   const z=cuts[j],y=at(z);verts.push(a,y,z,b,y,z,a,SILT?-7.7:-3.7,z,b,SILT?-7.7:-3.7,z);
    if(j) {
     const q=(j-1)*4,n=j*4;
     ids.push(q,n,q+1,q+1,n,n+1,q,q+2,n,n,q+2,n+2,q+1,n+1,q+3,n+1,n+3,q+3);
@@ -84,14 +87,14 @@ export function buildBurdenGaugeScene(){
   for(let j=0;j<cuts.length-1;j++){flat.addGroup(j*18,6,0);flat.addGroup(j*18+6,12,1);}
   flat.addGroup((cuts.length-1)*18,12,1);
   attach(new T.Mesh(flat,[dust[i],stone[i%stone.length]]));
-  for(let j=0;j<8;j++){
+  for(let j=0;j<(SILT?0:8);j++){
    const x=a+.4+rnd()*(b-a-.8),z=c+.35+rnd()*(d-c-.7);
    box(x,at(z)+.008,z,.4+rnd()*1.3,.012,.06+rnd()*.18,stone[2+i%3],routeStrips).rotation.y=(rnd()-.5)*.6;
   }
  });
  const stockRocks=[],horizonRocks=[];const horizonFallback=new T.Group();horizonFallback.name="Prior Gauge horizon";group.add(horizonFallback);
  // Faceted talus and stratified retaining ledges soften the authored collision outline.
- const rubble=[[-21,4,15,'w'],[-12,10,15,'w'],[-18,-2,4,'w'],[-2,-18,-9,'n'],[-5,-9,-2,'n'],[5,-5,4,'w'],[-2,-11,-5,'w'],[4,-11,-5,'w'],[-17,-2,17,'n'],[17,-16,-11,'w'],[16.8,-10,6,'w'],[10,-12,17,'n']];
+ const rubble=SILT?[]:[[-21,4,15,'w'],[-12,10,15,'w'],[-18,-2,4,'w'],[-2,-18,-9,'n'],[-5,-9,-2,'n'],[5,-5,4,'w'],[-2,-11,-5,'w'],[4,-11,-5,'w'],[-17,-2,17,'n'],[17,-16,-11,'w'],[16.8,-10,6,'w'],[10,-12,17,'n']];
  for(const [axis,start,end,side] of rubble){
   for(let j=start+.5;j<end;j+=.95+rnd()*.51){
    const x=side==='w'?axis:j,z=side==='w'?j:axis;
@@ -122,7 +125,7 @@ export function buildBurdenGaugeScene(){
   box(x,y+.56,z,.15,1.12,.15,wood);box(x,y+1.04,z,.24,.19,.23,iron);
   box(x,y+1.12,z,.125,.15,.13,lamp);
  }
- const lampSpots=[[-19,0,5],[-13.2,0,3.6],[-7,0,3.55],[3.7,.6,-7.4],[.2,1.5,-12],[8,1.5,-15.6],[15.9,1.5,-12.25],[16,0,7.4],[-11.7,0,8.95]];
+ const lampSpots=[[-19,0,5],[-13.2,0,3.6],[-7,0,3.55],...(SILT?[]:[[2.96,1.5,-8.29],[.2,1.5,-12]]),[8,1.5,-15.6],[15.9,1.5,-12.25],[16,0,7.4],[-11.7,0,8.95]];
  start=begin();for(const p of lampSpots)post(...p);stock.lamps=capture(start);
  // Pipes never cross the platform at foot height.
  start=begin();
@@ -174,7 +177,7 @@ export function buildBurdenGaugeScene(){
  }
  for(const z of [-10.8,-7,-2,3,6])for(const x of [12.12,16.85])box(x,Math.max(0,Math.min(1.5,(4-z)/8))+.29,z,.12,.65,.12,iron);
  stock.rails=capture(start);
- if(organicFieldEnabled()){
+ if(!SILT&&organicFieldEnabled()){
   const edges=dressTerraceEdges(group,GAUGE_SURFACES,stone[2])||[];
   const toSlots=rocks=>rocks.map(o=>({x:o.position.x,z:o.position.z,y:o.position.y-o.scale.y*.82,s:Math.max(o.scale.x,o.scale.z)*1.8,w:o.scale.x*1.75,d:o.scale.z*1.75,height:o.scale.y*1.72,r:o.rotation.y}));
   const scrub=edges.map((p,i)=>({...p,s:p.s*.78,k:i%4===0?'leaves':'sedge'}));
@@ -186,16 +189,19 @@ export function buildBurdenGaugeScene(){
  dressGaugeMechanisms(group,low,high,wheel);
  dressFieldMaterials(group,[['gauge-dry-clay',stone,0xad9981],['gauge-swept-path',dust,0xffffff]]);
  const fieldAir=mountFieldAtmosphere(group,'gauge');
- const landscape=mountGaugeLandscape(group,GAUGE_SURFACES,horizonFallback);
- const routeArt=mountGaugeRouteArt(group,GAUGE_SURFACES,routeStrips);
+ const landscape=mountGaugeLandscape(group,SILT?GAUGE_SURFACES.filter(s=>s.kind!=="ascent"):GAUGE_SURFACES,horizonFallback);
+ const routeArt=SILT?null:mountGaugeRouteArt(group,GAUGE_SURFACES,routeStrips);
  const fixtures=mountGaugeFixtures(group,{relief,gate,shoreGate},stock,lampSpots);
  const worksiteStory=mountFieldWorksiteStory(group,"gauge",fixtures);
  const recordBench=mountGaugeRecordWorkbench(group,fixtures,worksiteStory);
+ const foundry=foundryFeedback(group,wheel);
+ const mill=SILT?mountMill(group,fixtures,stock):null;
  const pressureArt=mountGaugePressureArt(group);
- return {group,landscape,fixtures,routeArt,worksiteStory,recordBench,pressureArt,dispose(){recordBench?.dispose();pressureArt?.dispose();},update(time,state,slow=false,reliefAge=Infinity){
-  fieldAir?.update(time);
+ return {group,mill,landscape,fixtures,routeArt,worksiteStory,recordBench,pressureArt,dispose(){mill?.dispose();foundry.dispose();recordBench?.dispose();pressureArt?.dispose();},update(time,state,slow=false,reliefAge=Infinity){
+  fieldAir?.update(time);mill?.update(time,state.wheel,reliefAge,slow);
   const m=gaugeMotion(time,state,reliefAge);relief.position.y=slow?0:m.shake;pressureArt?.update(time,state,reliefAge,m,slow);
-  low.rotation.z=m.lower;high.rotation.z=m.upper;
-  wheel.rotation.z=state.wheel?.76:0;gate.rotation.y=state.latch?-Math.PI*.5:0;shoreGate.rotation.y=state.latch?Math.PI*.5:0;
+  // On the numbered relief face positive rotation moves toward zero.
+  low.rotation.z=group.userData.foundry&&state.wheel?-m.lower:m.lower;high.rotation.z=m.upper;
+  foundry.update(time,state.wheel,slow,reliefAge);gate.rotation.y=state.latch?-Math.PI*.5:0;shoreGate.rotation.y=state.latch?Math.PI*.5:0;
  }};
 }

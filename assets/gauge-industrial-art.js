@@ -36,7 +36,7 @@ export function mountGaugeFixtures(group,anchors,stock,spots){
   }).catch(e=>{console.warn('Keeping native Gauge '+key,e);return false;});
  }
  ready.pressure=gaugeMachineryV2Ready().then(async v2=>{
-  const [a,b,c]=v2?[v2.lowFixed,v2.highFixed,await model('gauge-conduit-fixed')]:await Promise.all(['gauge-low-fixed','gauge-high-fixed','gauge-conduit-fixed'].map(model));
+  const [a,b,c]=v2?[v2.lowFixed,v2.highFixed,v2.conduit||await model('gauge-conduit-fixed')]:await Promise.all(['gauge-low-fixed','gauge-high-fixed','gauge-conduit-fixed'].map(model));
   if(!attached(group))return false;
   for(const x of [a,b,c]){let n=0;x.traverse(o=>{if(o.isMesh)n++;});if(!n)throw Error('Empty pressure kit');}
   install(anchors.relief,a,'Modeled relief housing');install(group,b,'Modeled upper pressure pedestal');install(group,c,'Modeled pressure conduit');
@@ -47,6 +47,6 @@ export function mountGaugeFixtures(group,anchors,stock,spots){
  kit('return',['gauge-return-gate','gauge-shore-gate','gauge-return-rails'],[...stock.gate,...stock.shoreGate,...stock.rails],([a,b,c])=>{
   install(anchors.gate,a,'Modeled upper return gate');install(anchors.shoreGate,b,'Modeled shore gate');install(group,c,'Modeled return rails');
  });
- kit('lanterns',['gauge-paper-lantern'],stock.lamps,([a])=>lanternInstances(group,a,spots));
+ if(new URLSearchParams(globalThis.location?.search||'').get('fieldSiltworks')!=='1')kit('lanterns',['gauge-paper-lantern'],stock.lamps,([a])=>lanternInstances(group,a,spots));
  return {ready:Promise.all(Object.entries(ready).map(async([k,v])=>[k,await v])).then(Object.fromEntries),stock,anchors};
 }
