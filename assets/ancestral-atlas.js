@@ -1,8 +1,9 @@
-import {sluiceUnlocked} from './drowned-sluice.js?v=gauge-1';
+import {sluiceUnlocked} from './drowned-sluice.js?v=wick-1';
 import {gaugeUnlocked} from './burden-gauge.js';
+import {wickUnlocked} from './last-wick.js';
 import {bayouAtlasPlate} from './bayou-atlas-art.js';
 import {generateRealm,WATER,ROCK} from './realm-gen.js';
-import {ATLAS_LOCALES,normalizeAtlas,surveyArt,iconArt,stationNote} from './pootal-atlas.js?v=gauge-1';
+import {ATLAS_LOCALES,normalizeAtlas,surveyArt,iconArt,stationNote} from './pootal-atlas.js?v=wick-1';
 const regions = {
  hearth:{name:'A’jol', x:16,y:44, title:'The wayfarer’s tent', note:'A crayon chart kept in the tent. The red cross marks home. Follow the blue trail toward the boat.', art:'./assets/ajol/wayfarer-map-crayon.webp'},
  stillwater:{name:'Bayou Bazaar', x:33,y:55, title:'The Gullet', note:'Board from the Stillwater pier. Five counters line the open deck. The stairs at the eastern rail descend to the Lantern Hold.'},
@@ -88,7 +89,7 @@ function paintSurvey(canvas,r,selected){
 }
 export function createAncestralAtlas({onClose}={}){
  const dialog=document.createElement('dialog');dialog.className='folio-dialog';dialog.setAttribute('aria-labelledby','folio-heading');document.body.append(dialog);
- let station=false,region='',plate=-1,zoom=1,mark=-1,atlas={},live=null,from='hearth',below=false,previous=null,sluice={},gauge={},marked=[];
+ let station=false,region='',plate=-1,zoom=1,mark=-1,atlas={},live=null,from='hearth',below=false,previous=null,sluice={},gauge={},wick={},marked=[];
  const button=(key,value,label,attr='')=>`<button type="button" data-folio-${key}="${value}" ${attr}>${label}</button>`;
  const realmButton=(id,attr='')=>button('region',id,regions[id].name,attr);
  function draw(focus){
@@ -118,9 +119,9 @@ export function createAncestralAtlas({onClose}={}){
    controls+=button('zoom','-1','−',`aria-label="Zoom out" ${zoom<=1?'disabled':''}`)+`<output>${zoom*100}%</output>`+button('zoom','1','+',`aria-label="Zoom in" ${zoom>=3?'disabled':''}`);
   }
   dialog.innerHTML=`<header><div><small>THE ANCESTRAL ATLAS</small><h2 id="folio-heading">${entry?.name||'Survey of the Brown'}</h2></div>${button('close','','Close <kbd>M</kbd>')}</header>
-  <nav aria-label="Atlas pages">${entry?button('back','','← '+(plate>=0||station?'Regional survey':'World chart')):''}<i>${station?(site?.id==='wick'?'Proposed field station':'Permanent field station'):r?'Passage '+r.passage:region==='stillwater'?(below?'Lower deck · Lantern Hold':'Market deck · The Gullet'):entry?.title|| (wild?'Collected impressions':'World chart')}</i></nav>
+  <nav aria-label="Atlas pages">${entry?button('back','','← '+(plate>=0||station?'Regional survey':'World chart')):''}<i>${station?(site?.id==='wick'?'Permanent keeper’s hearth':'Permanent field station'):r?'Passage '+r.passage:region==='stillwater'?(below?'Lower deck · Lantern Hold':'Market deck · The Gullet'):entry?.title|| (wild?'Collected impressions':'World chart')}</i></nav>
   <div class="folio-frame" tabindex="0" aria-label="Scrollable map">${body}</div><div class="folio-controls">${controls}</div>
-  <p class="folio-note">${escAtlas(note)}</p>${site?`<aside class="folio-marginalia">${known?`<b>${site.name}</b> · ${escAtlas(site.purpose)} <blockquote>${escAtlas(stationNote(site,sluice,gauge))}</blockquote><i>${site.id!=='wick'?'Permanent field station.':'Charted site. Not yet traversable.'}</i>`:edges===1?'One torn inscription survives. A second edge will complete the station sketch.':'The field-station inscription is lost.'}</aside>`:''}
+  <p class="folio-note">${escAtlas(note)}</p>${site?`<aside class="folio-marginalia">${known?`<b>${site.name}</b> · ${escAtlas(site.purpose)} <blockquote>${escAtlas(stationNote(site,sluice,gauge,wick))}</blockquote><i>${site.id==='wick'?'Permanent keeper’s hearth.':'Permanent field station.'}</i>`:edges===1?'One torn inscription survives. A second edge will complete the station sketch.':'The field-station inscription is lost.'}</aside>`:''}
   <footer>Wayfarer’s collection <span>Current realm · ${regions[from]?.name||ATLAS_LOCALES.find(s=>s.id===from)?.name||'The Brown'}</span></footer>`;
   if(wild)dialog.querySelectorAll('canvas').forEach((c,i)=>paintSurvey(c,r||rs[i],mark));
   if(focus)(dialog.querySelector(focus)||dialog.querySelector('nav button')||dialog.querySelector('header button')).focus({preventScroll:true});
@@ -144,11 +145,12 @@ export function createAncestralAtlas({onClose}={}){
  });
  dialog.addEventListener('close',()=>{dialog.replaceChildren();live=null;onClose?.();if(previous?.isConnected)previous.focus({preventScroll:true});});
  return {get opened(){return dialog.open;},close:()=>dialog.close(),open(data={}){
-  if(dialog.open)return;previous=document.activeElement;atlas=normalizeAtlas(data.atlas);sluice=data.sluice||{};gauge=data.gauge||{};live=data.live;from=data.from||'hearth';
+  if(dialog.open)return;previous=document.activeElement;atlas=normalizeAtlas(data.atlas);sluice=data.sluice||{};gauge=data.gauge||{};wick=data.wick||{};live=data.live;from=data.from||'hearth';
   // Match the travel picker without turning Fragment access into collected scraps.
   marked=[
    (from==='sluice'||sluiceUnlocked(atlas,data.pootalKeys,data.storyStage))?'sluice':null,
-   (from==='gauge'||gaugeUnlocked(atlas,data.pootalKeys,data.storyStage))?'gauge':null
+   (from==='gauge'||gaugeUnlocked(atlas,data.pootalKeys,data.storyStage))?'gauge':null,
+   (from==='wick'||wickUnlocked(atlas,data.pootalKeys,data.storyStage))?'wick':null
   ].filter(Boolean);
   region='';station=false;plate=-1;mark=-1;zoom=1;below=false;draw();dialog.showModal();
  }};

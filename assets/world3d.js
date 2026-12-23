@@ -1,9 +1,11 @@
 import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
-import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=gauge-1';
-import { sluiceMethods } from './drowned-sluice-world.js?v=gauge-1';
+import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=wick-1';
+import { sluiceMethods } from './drowned-sluice-world.js?v=wick-1';
 import {gaugeCard,gaugeCanOccupy,gaugeGround,gaugeObjective,gaugeUnlocked,normalizeGauge} from './burden-gauge.js';
-import {gaugeMethods} from './burden-gauge-world.js';
-const isFieldSite=id=>id==='gauge'||id==='sluice';
+import {gaugeMethods} from './burden-gauge-world.js?v=wick-1';
+import {normalizeWick,wickCard,wickGround,wickObjective,wickUnlocked} from './last-wick.js';
+import {wickMethods} from './last-wick-world.js';
+const isFieldSite=id=>id==='gauge'||id==='sluice'||id==='wick';
 import { sluiceArrivalShot,advanceSluiceArrival } from './drowned-sluice-camera.js';
 import { guardianPhase, guardianStrikePattern, guardianPatternPoints, insideGuardianZones } from './guardian-encounters.js';
 import {normalizeAtlas,pendingScrap,collectScrap,atlasScrapTile} from './pootal-atlas.js';
@@ -92,6 +94,7 @@ const ZONES = {
     foes: [], hp: 0, safe: true, cols: 34, rows: 34
   },
   gauge:{id:'gauge',name:'The Burden Gauge',mood:'gauge',blurb:'High in the Assfall Steppes, one survey lamp still burns above a shaking terrace.',foes:[],hp:0,safe:true,cols:28,rows:25},
+  wick:{id:'wick',name:'Last Wick Refuge',mood:'wick',blurb:'Off the old cinder road in Emberpood, a keeper’s hearth is still warm. Nobody is sitting at it.',foes:[],hp:0,safe:true,cols:28,rows:25},
   sluice:{id:'sluice',name:'The Drowned Sluice',mood:'sluice',blurb:'In a quiet reach of Weeping Fjarts, an old keeper’s station stands across the troubled water.',foes:[],hp:0,safe:true,cols:28,rows:25},
   steppe: {
     procedural: true, id: 'steppe', name: 'Assfall Steppes', mood: 'overcast', mask: 'assets/map-steppe-bf.png', surface: 'assets/ground-steppe-authored.png',
@@ -135,7 +138,7 @@ class World3D extends HTMLElement {
       growthFocus: 'vitality', vitality: this.profile.vitality || 2, might: this.profile.might || 2, arcana: this.profile.arcana || 2, endurance: this.profile.endurance || 2,
       characterName: this.profile.name || 'The Wanderer', discipline: this.profile.discipline || 'knight',
       attackPower: 1, magicPower: 1, bossDefeated: false, bossBattle: false, bossHud: null, slowed: false, objective: 'Enter the Weeping Fjarts and survive your first hunt.',
-      bossKills: {}, pootalKeys: {}, story: normalizeStory(null), atlas:normalizeAtlas(), sluice:normalizeSluice(), gauge:normalizeGauge(), reachTruths:[], brownPity: 0, talentRanks: {}, talentPoints: 0, pressure: 0, kit: [], autoAttack: false, pootalDialog: null, bossDialog: null, interact: null,
+      bossKills: {}, pootalKeys: {}, story: normalizeStory(null), atlas:normalizeAtlas(), sluice:normalizeSluice(), gauge:normalizeGauge(), wick:normalizeWick(), reachTruths:[], brownPity: 0, talentRanks: {}, talentPoints: 0, pressure: 0, kit: [], autoAttack: false, pootalDialog: null, bossDialog: null, interact: null,
       log: `You wake at A'jol, ${this.profile.name || 'wanderer'}. Where all life begins — or began.`
     };
     this.resetMageCombat();
@@ -160,7 +163,7 @@ class World3D extends HTMLElement {
 
   disconnectedCallback() {
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.gaugeView=null;
+    this.releaseSluiceScene();this.releaseWickScene();this.gaugeView=null;
     cancelAnimationFrame(this._raf);
     this.ajolInterior?.dispose();
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
@@ -546,6 +549,7 @@ class World3D extends HTMLElement {
 
   walkable(x, y) {
     if(this.zone?.id==='gauge')return gaugeCanOccupy((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2,this.state.gauge);
+    if(this.zone?.id==='wick')return this.canOccupyWick((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
     if(this.zone?.id==='sluice')return this.canOccupySluice((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
     if (Number.isInteger(x) && Number.isInteger(y) && x > 0 && y > 0 && x < this.cols-1 && y < this.rows-1 && this.levelCollision?.has(`${x},${y}`)) return !this.levelCollision.get(`${x},${y}`);
     if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return false;
@@ -588,6 +592,7 @@ class World3D extends HTMLElement {
   tileAt(v) { return { x: Math.floor((v.x + this.w / 2) / TILE), y: Math.floor((v.z + this.h / 2) / TILE) }; }
   freeAt(vx, vz) {
     if(this.zone?.id==='gauge')return gaugeCanOccupy(vx,vz,this.state.gauge);
+    if(this.zone?.id==='wick')return this.canOccupyWick(vx,vz);
     if(this.zone?.id==='sluice')return this.canOccupySluice(vx,vz);
     if(this.ajolInterior||this.bayouBelow)return (this.ajolInterior||this.bayouBelow).canOccupy(vx,vz);
     const t=this.tileAt({x:vx,z:vz});
@@ -602,7 +607,7 @@ class World3D extends HTMLElement {
     }
     return this.walkable(t.x,t.y);
   }
-  groundY(v) { if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
+  groundY(v) { if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.zone?.id==='wick')return wickGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
 
   hubClearStep(obj,x,z) {
     if(this.ajolInterior||this.bayouBelow||obj!==this.playerObj)return true;
@@ -1423,7 +1428,7 @@ class World3D extends HTMLElement {
     if (this.editorMode || this.levelPreview || this.hubTour) return;
     try {
       const s = this.state;
-      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), prologue:s.prologue, atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), gauge:normalizeGauge(s.gauge), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
+      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), prologue:s.prologue, atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), gauge:normalizeGauge(s.gauge), wick:normalizeWick(s.wick), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
     } catch (_) {}
   }
 
@@ -1441,11 +1446,12 @@ class World3D extends HTMLElement {
       this.state.atlas=normalizeAtlas(d.atlas);
       this.state.sluice=normalizeSluice(d.sluice);
       this.state.gauge=normalizeGauge(d.gauge);
-      this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge);
+      this.state.wick=normalizeWick(d.wick);
+      this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge,this.state.wick);
       if(this.state.discipline==='mage')this.state.mageSchool=normalizeSchool(d.mageSchool);
       this._savedTalents={talentRanks:d.talentRanks||{}};
       // Passages are never kept: a reload inside one wakes in A’jol.
-      if(ZONES[d.zone]&&!ZONES[d.zone].procedural&&(d.zone==='gauge'?gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):d.zone==='sluice'?sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):realmUnlocked(d.zone,this.state.pootalKeys))){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
+      if(ZONES[d.zone]&&!ZONES[d.zone].procedural&&(d.zone==='wick'?wickUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):d.zone==='gauge'?gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):d.zone==='sluice'?sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):realmUnlocked(d.zone,this.state.pootalKeys))){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
     } catch (_) {}
   }
 
@@ -1652,7 +1658,7 @@ class World3D extends HTMLElement {
     if(this.hearthPortal.userData.runes)this.hearthPortal.userData.runes.emissiveIntensity=active?1.2:.08;
   }
 
-  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'?5:this.zone.id==='sluice'?6:8);}
+  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'||this.zone.id==='wick'?5:this.zone.id==='sluice'?6:8);}
   useClickedPootal(object){
     let node=object;
     while(node&&node!==this.hearthPortal)node=node.parent;
@@ -1671,11 +1677,13 @@ class World3D extends HTMLElement {
     if(card)choices.push(card);
     const gauge=from==='hearth'&&gaugeCard(this.state.atlas,this.state.pootalKeys,this.storyMM().stage);
     if(gauge)choices.push(gauge);
+    const wick=from==='hearth'&&wickCard(this.state.atlas,this.state.pootalKeys,this.storyMM().stage);
+    if(wick){choices.push(wick);void this.fetchWickArt();}
     const message=from==='hearth'?'Follow a charted waypoint, or let the Brown decide where you land. Attune with a shard or Lodestone to draw a Guardian near.'
       :isFieldSite(from)?'The station is tied to A’jol by a fixed passage. Return any time; your work here will remain.'
       :from==='stillwater'?'The Bayou Bazaar welcomes all who pass through. Return to A’jol whenever you wish.'
       :this.realm?.guardian&&!this.guardianDown?`Return to A’jol at any time. ${realmInfo(from).boss} still holds this domain.`:'Return to A’jol at any time. This passage will never open the same way again.';
-    this.state.pootalDialog={from,title:'Traverse the Brown',message,choices,atlas:this.state.atlas,sluice:this.state.sluice,gauge:this.state.gauge,pity:this.state.brownPity||0,fragments:fragmentsHeld(this.state.pootalKeys)};
+    this.state.pootalDialog={from,title:'Traverse the Brown',message,choices,atlas:this.state.atlas,sluice:this.state.sluice,gauge:this.state.gauge,wick:this.state.wick,pity:this.state.brownPity||0,fragments:fragmentsHeld(this.state.pootalKeys)};
     this.setPaused(true);
   }
   closePootal(){if(this._travelling)return;this.state.pootalDialog=null;this.setPaused(false);}
@@ -1684,7 +1692,7 @@ class World3D extends HTMLElement {
     if(id==='hearth'||!this.state.bossKills[id]||this.state.pootalKeys[id])return false;
     const info=realmInfo(id);if(!info)return false;
     this.state.pootalKeys[id]=true;
-    this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge);
+    this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge,this.state.wick);
     this.refreshPootal();this.saveProgress();
     const held=fragmentsHeld(this.state.pootalKeys);
     this.state.objective=held>=3?'All three Fragments are yours. Return to A’jol. Something waits beyond the fourth symbol.':'Return to A’jol through the awakened Pootal. The Brown runs deeper with every Fragment.';
@@ -1825,8 +1833,9 @@ class World3D extends HTMLElement {
   }
 
   async buildZone(zone, fromDir) {
+    this.wickKit=zone.id==='wick'?await this.fetchWickArt():null;
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.gaugeView=null;
+    this.releaseSluiceScene();this.releaseWickScene();this.gaugeView=null;
     if(this.ajolInterior)this.leaveAjolTent({quiet:true});
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
     if (this.zoneGroup) {
@@ -1862,7 +1871,7 @@ class World3D extends HTMLElement {
     const loader = new THREE.TextureLoader();
     if(isFieldSite(zone.id)){
       this._tex=null;this.type=new Uint8Array(this.cols*this.rows);this.height=new Float32Array(this.cols*this.rows);
-      if(zone.id==='gauge')this.mountGaugeScene();else this.mountSluiceScene();
+      if(zone.id==='gauge')this.mountGaugeScene();else if(zone.id==='wick')this.mountWickScene();else this.mountSluiceScene();
     }else if (procedural) {
       this.beginRealm(zone);
       this._tex = null;
@@ -1896,7 +1905,7 @@ class World3D extends HTMLElement {
       this.buildPootal(.23,.73);
       if(this.bayouMarket?.stairs){const {name,verb}=GULLET_STAIR_SPOTS[GULLET_STAIR_ID];this.addInteract(GULLET_STAIR_ID,name,verb,this.bayouMarket.stairs,1.70,()=>this.enterGulletHold());}
       for(const f of this.bayouMarket?.stalls||[])this.addInteract('bayou-'+f.id,f.name,f.id==='exchange'?'Read':'Browse',f.obj,f.radius,()=>this.dispatchEvent(new CustomEvent('bayou-market-open',{detail:f.id})));
-    }else if(zone.id==='gauge'){this.wireGaugeInteractions();}else if(zone.id==='sluice'){this.wireSluiceInteractions();}else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();this.buildAtlasScrap();}else this.buildPootal();
+    }else if(zone.id==='gauge'){this.wireGaugeInteractions();}else if(zone.id==='wick'){this.wireWickInteractions();}else if(zone.id==='sluice'){this.wireSluiceInteractions();}else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();this.buildAtlasScrap();}else this.buildPootal();
     if (procedural) this.buildRealmMinimap(); else this.removeRealmMinimap();
     // Leave character shadows intact, but exclude all static props and portal
     // details from the expensive second (shadow-map) render pass.
@@ -1908,6 +1917,7 @@ class World3D extends HTMLElement {
       if (!parent&&!o.userData?.hubHeroShadow) o.castShadow=false;
     });
     if(zone.id==='gauge')this.spawnGaugePlayer(this._travelling);
+    else if(zone.id==='wick')this.spawnWickPlayer(this._travelling);
     else if(zone.id==='sluice')this.spawnSluicePlayer();
     else if(fromDir==='pootal'){const t=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+(zone.id==='stillwater'?1:2))||this.pootalTile;this.spawn=t;this.playerObj.position.copy(this.worldPos(t.x,t.y));}
 
@@ -1920,6 +1930,7 @@ class World3D extends HTMLElement {
     }
     this.state.zone = zone.id;
     if(zone.id==='gauge'&&!this._travelling)this.state.log='You return to the Burden Gauge. The instruments and latch are where you left them.';
+    if(zone.id==='wick'&&!this._travelling)this.state.log='You return to Last Wick Refuge. The hearth is still warm.';
     if(zone.id==='sluice'&&!this._travelling)this.state.log='You step onto the Sluice bank. The keeper’s station is where you left it.';
     if(zone.id==='stillwater'&&!this._travelling)this.state.log='Stillwater Basin. Follow the lantern pier to the Gullet.';
     this.state.zoneName = this.realm?.blend ? `${zone.name} · ${ZONES[this.realm.blend]?.name||''} verge` : zone.name;
@@ -1929,7 +1940,7 @@ class World3D extends HTMLElement {
       this.resetMageCombat();
       this.state.flasks=this.state.flasksMax; this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
     }
-    this.state.objective=zone.id==='gauge'?gaugeObjective(this.state.gauge):zone.id==='sluice'?sluiceObjective(this.state.sluice):zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
+    this.state.objective=zone.id==='wick'?wickObjective(this.state.wick):zone.id==='gauge'?gaugeObjective(this.state.gauge):zone.id==='sluice'?sluiceObjective(this.state.sluice):zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
     this.lockOn = null;
     this.lockRing.visible = false;
     this.tellRing.material.opacity = 0;
@@ -1968,7 +1979,7 @@ class World3D extends HTMLElement {
   }
   async traversePootal(next,opts={}){
     const from=this.zone.id;
-    const allowed=next==='gauge'?from==='hearth'&&gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):next==='sluice'?from==='hearth'&&sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):isFieldSite(from)?next==='hearth':canTraverse(from,next,this.state.pootalKeys);
+    const allowed=next==='wick'?from==='hearth'&&wickUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):next==='gauge'?from==='hearth'&&gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):next==='sluice'?from==='hearth'&&sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):isFieldSite(from)?next==='hearth':canTraverse(from,next,this.state.pootalKeys);
     if(!ZONES[next]||!this.state.pootalDialog||!this.atPootal()||this._travelling||this.state.mode!=='roam'||(!opts.brown&&!allowed))return;
     const previous=this.zone,zone=ZONES[next];this._travelling=true;
     // A direct jump into a Guardian realm (tests, Realm Workshop links) keeps the older rules: Guardian unless slain.
@@ -1978,7 +1989,7 @@ class World3D extends HTMLElement {
       await this.buildZone(zone,'pootal');
       const r=this.realm;
       this.state.log=r?`${r.movement.omen} ${r.guardian?`${realmInfo(next).boss} stirs at the far end.`:'No Guardian answers here. Its ring holds a hoard instead.'}`:zone.blurb;
-      this.state.objective=next==='gauge'?gaugeObjective(this.state.gauge):next==='sluice'?sluiceObjective(this.state.sluice):next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
+      this.state.objective=next==='wick'?wickObjective(this.state.wick):next==='gauge'?gaugeObjective(this.state.gauge):next==='sluice'?sluiceObjective(this.state.sluice):next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
       this.storyObjective();
       this.useSluiceReport(previous);
       this.saveProgress();
@@ -2476,7 +2487,7 @@ class World3D extends HTMLElement {
     if(this.ajolInterior){this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);this.controls.update();return;}
     const t = this.playerObj.position.clone().add(new THREE.Vector3(0, 1.3, 0));
     this._sluiceArrival=null;
-    if(this.zone?.id==='gauge'){
+    if(this.zone?.id==='gauge'||this.zone?.id==='wick'){
       const portrait=(this.clientWidth||innerWidth)<(this.clientHeight||innerHeight);
       this.controls.target.copy(t).add(new THREE.Vector3(portrait?1.1:3.4,0,portrait?-.65:-2.8));
       this.camera.position.copy(t).add(new THREE.Vector3(-8,13,14));
@@ -2576,6 +2587,7 @@ class World3D extends HTMLElement {
     this._mood = m;
     const P = {
       gauge:{fog:0x514b4a,sun:0xffdba1,si:1.55,hemi:0xb7bac3,hi:1.03,exp:1.09,pos:[-12,23,10]},
+      wick:{fog:0x2f1e1a,sun:0xffd2a6,si:1.75,hemi:0x9b9cb4,hi:2.15,exp:1.22,pos:[-13,24,11]},
       sluice:{fog:0x203632,sun:0xffdfb6,si:1.65,hemi:0x9abdb0,hi:.96,exp:1.17,pos:[-16,29,8]},
       dusk: { fog: 0x101710, sun: 0xffcc82, si: 1.85, hemi: 0x8da48b, hi: 0.74, exp: 1.02, pos: [-30, 42, 14] },
       overcast: { fog: 0x292625, sun: 0xd8c4a0, si: 1.15, hemi: 0xb0a998, hi: 0.84, exp: 0.98, pos: [-8, 58, 18] },
@@ -2720,6 +2732,7 @@ class World3D extends HTMLElement {
     if (this.zone.id === 'hearth'){this.updateAjolDressing(time);updateAjolCamp(this.ajolCamp,time);tickAjolForge(this.ajolForge,this.camera,time);}
     if(this.zone.id==='stillwater')this.bayouMarket?.update?.(time);
     if(this.zone.id==='gauge'&&!document.hidden)this.updateGauge(dt);
+    if(this.zone.id==='wick'&&!document.hidden)this.updateWick(dt);
     if(this.zone.id==='sluice'&&!document.hidden)this.updateSluice(Math.max(0,Math.min(elapsed,.32)));
     this.updateCamera(dt);
     this.updatePopups(dt);
@@ -3223,7 +3236,7 @@ class World3D extends HTMLElement {
         const shift=focus.sub(this.controls.target).multiplyScalar(arrival.blend??k);
         this.camera.position.add(shift);this.controls.target.add(shift);return;
       }
-      if(this.zone?.id==='gauge'){
+      if(this.zone?.id==='gauge'||this.zone?.id==='wick'){
         const portrait=(this.clientWidth||innerWidth)<(this.clientHeight||innerHeight);
         const shift=focus.add(new THREE.Vector3(portrait?1.1:3.4,0,portrait?-.65:-2.8)).sub(this.controls.target).multiplyScalar(k);
         this.camera.position.add(shift);this.controls.target.add(shift);return;
@@ -3258,7 +3271,7 @@ class World3D extends HTMLElement {
   }
 }
 
-Object.assign(World3D.prototype,sluiceMethods,gaugeMethods);
+Object.assign(World3D.prototype,sluiceMethods,gaugeMethods,wickMethods);
 Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
 Object.assign(World3D.prototype,ajolPrologueMethods);
 Object.assign(World3D.prototype, mageMethods);
