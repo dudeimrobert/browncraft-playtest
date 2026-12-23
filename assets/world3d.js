@@ -1,4 +1,5 @@
 import {mountFieldHorizon} from './field-horizon-art.js';
+import { fjartsRockNestPlan, wantsFjartsRockNests } from './fjarts-rock-nest-plan.js';
 import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
 import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=wick-1';
 import { sluiceMethods } from './drowned-sluice-world.js?v=wick-1';
@@ -28,6 +29,10 @@ import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.11.0';
 import { captureLevel, applyProject, loadProject, setEntry, serializeEntry } from './level-project.js';
 import { REALMS, realmInfo, normalizeProgress, realmChoices, canTraverse, realmUnlocked, pootalChoices, rollTraverse, guardianChance, fragmentsHeld, GUARDIAN_REALMS } from './pootal-progression.js?v=2.11.0';
 import * as THREE from 'three';
+import {mountFjartsKraftWillow} from './fjarts-kraft-willow.js';
+import {mountFjartsMatureWillows} from './fjarts-mature-willows.js';
+import {mountFjartsPaperFlora} from './fjarts-paper-understory.js';
+import {mountFjartsBankFog} from './fjarts-bank-fog.js';
 import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -163,6 +168,10 @@ class World3D extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
+    this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
+    this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
+    this.fjartsKraftWillow?.dispose();this.fjartsKraftWillow=null;
     this.cancelShelteredRest();
     this.releaseSluiceScene();this.releaseWickScene();this.gaugeView?.dispose?.();this.gaugeView=null;
     this.fieldHorizon?.dispose();this.fieldHorizon=null;
@@ -700,12 +709,26 @@ class World3D extends HTMLElement {
     const geo = new THREE.PlaneGeometry(this.w, this.h, this.cols * 3, this.rows * 3);
     geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
+    const nests=this.fjartsRockNests;
+    const lifts=nests ? new Float32Array(p.count) : null;
+    let shaped=0;
     for (let i = 0; i < p.count; i++) {
       const g = this.gridOf(p.getX(i), p.getZ(i));
-      p.setY(i, this.hAt(g.x, g.y));
+      const lift=nests?.liftAt(g.x,g.y)||0;
+      if(lift>0){lifts[i]=lift;shaped++;}
+      p.setY(i, this.hAt(g.x, g.y)+lift);
     }
     geo.computeVertexNormals();
     if (this.realm) this.paintRealmTerrain(geo);
+    if(shaped){
+      // Same surface tile and UVs; a soft darkening settles the contact edge.
+      const colors=geo.attributes.color;
+      for(let i=0;i<p.count;i++)if(lifts[i]>0){
+        const n=Math.min(1,lifts[i]/.15);
+        colors.setXYZ(i,colors.getX(i)*(1-.12*n),colors.getY(i)*(1-.09*n),colors.getZ(i)*(1-.12*n));
+      }
+      this.zoneGroup.userData.fjartsFoldedVertices=shaped;
+    }
 
     const tex = surfaceTex.clone();
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -1836,6 +1859,10 @@ class World3D extends HTMLElement {
 
   async buildZone(zone, fromDir) {
     this.wickKit=zone.id==='wick'?await this.fetchWickArt():null;
+    this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
+    this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
+    this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
+    this.fjartsKraftWillow?.dispose();this.fjartsKraftWillow=null;
     this.cancelShelteredRest();
     this.releaseSluiceScene();this.releaseWickScene();this.gaugeView?.dispose?.();this.gaugeView=null;
     if(this.ajolInterior)this.leaveAjolTent({quiet:true});
@@ -1867,6 +1894,7 @@ class World3D extends HTMLElement {
     this.zoneGroup.name = 'zone-' + zone.id;
     this.scene.add(this.zoneGroup);
     this.water=null; this.waterBase=null; this.ambientFX=null; this.mistFX=null;
+    this.fjartsRockNests=null;
     this.realm = null; this.realmHazards = []; this.realmBursts = []; this.realmCaches = []; this.realmSeep = null; this.realmRunes = null; this.ajolFalls = null; this.ajolLanterns = null;
     this.locoSpeed = 0; this.locoPhase = 0;
     // Guardian realms are laid out afresh on every traverse. The Realm Workshop keeps the authored 2.6 scenes.
@@ -1878,6 +1906,10 @@ class World3D extends HTMLElement {
       if(zone.id==='gauge')this.mountGaugeScene();else if(zone.id==='wick')this.mountWickScene();else this.mountSluiceScene();
     }else if (procedural) {
       this.beginRealm(zone);
+      if(zone.id==='fords'&&wantsFjartsRockNests()){
+        const scrap=atlasScrapTile(this.realm,(x,y)=>this.walkable(x,y));
+        this.fjartsRockNests=fjartsRockNestPlan(this.realm,[scrap]);
+      }
       this._tex = null;
     } else {
       const maskTex = await loader.loadAsync(zone.mask || zone.map);
@@ -1899,7 +1931,13 @@ class World3D extends HTMLElement {
     if(!isFieldSite(zone.id)){
       if (zone.id === 'stillwater') this.buildStillwaterWater(); else this.buildWater();
       this.buildRealmHorizon();
-      if (procedural) this.buildRealmScenery(); else this.buildProps();
+      if (procedural) {
+        this.buildRealmScenery();
+        this.fjartsBankFog=mountFjartsBankFog(this);
+        try{this.fjartsPaperFlora=await mountFjartsPaperFlora(this);}catch(error){console.warn('Optional Fjarts paper flora unavailable',error);}
+        try{this.fjartsMatureWillows=await mountFjartsMatureWillows(this);}catch(error){console.warn('Optional mature Fjarts willows unavailable',error);}
+        try{this.fjartsKraftWillow=await mountFjartsKraftWillow(this);}catch(error){console.warn('Optional Fjarts willow unavailable',error);}
+      } else this.buildProps();
     }
     if(zone.id==='stillwater')this.buildStillwaterPier();
     await this.buildActors(fromDir);
@@ -2699,6 +2737,7 @@ class World3D extends HTMLElement {
       this.water.material.opacity = (this.zone.id === 'steppe' ? 0.52 : this.zone.id === 'ember' ? 0.62 : 0.74) + Math.sin(time * 0.55) * 0.03;
     }
     if (this.ambientFX) this.ambientFX.forEach((f,i)=>{ f.sp.position.y += Math.sin(time*f.speed+f.phase)*0.0018; f.sp.material.opacity = (this.zone.id === 'steppe' ? 0.08 : 0.16) + (Math.sin(time*(0.8+f.speed)+f.phase)+1)*0.18; });
+    this.fjartsBankFog?.update(time);
     if (this.mistFX) this.mistFX.forEach((m,i)=>{ m.sp.position.x += Math.sin(time*m.speed+m.phase)*0.002; m.sp.position.z += Math.cos(time*m.speed*0.8+m.phase)*0.002; m.sp.material.opacity = (this.zone.id === 'steppe' ? 0.04 : 0.08) + (Math.sin(time*m.speed+m.phase)+1)*0.025; });
     if (this.merchantBillboard?.userData?.billboard) {
       const dx = this.camera.position.x - this.merchantBillboard.position.x;
