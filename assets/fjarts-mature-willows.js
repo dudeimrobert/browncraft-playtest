@@ -1,7 +1,8 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 const URL_PATH=new URL('./models/scenery/fjarts-mature-willow.glb',import.meta.url).href;
 export async function mountFjartsMatureWillows(world){
- const flags=new URLSearchParams(globalThis.location?.search||'');
+ const flags=fieldFlags();
  if(world.zone?.id!=='fords'||world.editorMode||flags.get('paperMatureWillows')!=='1')return null;
  const host=world.zoneGroup,realm=world.realm;
  const old=host.children.filter(o=>o.isInstancedMesh&&o.name.startsWith('realm-willow-'));

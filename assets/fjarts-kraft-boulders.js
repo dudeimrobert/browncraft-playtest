@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -25,7 +26,7 @@ function boulderKit() {
 
 export async function dressFjartsBoulders(world, stock, placements) {
   if (world.realm?.id!=='fords' || !stock || !placements.length ||
-      new URLSearchParams(location.search).get('paperFjartsRocks')!=='1') return;
+      fieldFlags().get('paperFjartsRocks')!=='1') return;
   const zone=world.zoneGroup;
   try {
     const kit=await boulderKit();

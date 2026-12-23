@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GROUND,WATER,AREA} from './realm-gen.js';
 
@@ -82,7 +83,7 @@ const frag=`
     #include <colorspace_fragment>
   }`;
 export function mountFjartsBankFog(world){
-  const flags=new URLSearchParams(globalThis.location?.search||'');
+  const flags=fieldFlags();
   if(world.zone?.id!=='fords'||!world.realm||world.editorMode||world.levelPreview||flags.get('paperFjartsFog')!=='bank')return null;
   const r=world.realm,banks=planFjartsBankFog(r);
   if(!banks.length)return null;

@@ -1,8 +1,9 @@
+import {fieldFlags} from './field-art-flags.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const url=new URL('./models/scenery/bogkeeper-cardboard-v03.glb',import.meta.url);
 let cached;
-const requested=() => new URLSearchParams(globalThis.location?.search||'').get('paperFjartsChest')==='1';
+const requested=() => fieldFlags().get('paperFjartsChest')==='1';
 
 function modelSource(){
   if(!cached){

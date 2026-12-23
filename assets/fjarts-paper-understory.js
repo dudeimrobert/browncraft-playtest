@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GROUND,WATER,AREA} from './realm-gen.js';
 const reedURL=new URL('./models/scenery/fjarts-paper-reeds.glb',import.meta.url).href;
@@ -100,7 +101,7 @@ function lightReeds(){
   return g;
 }
 export async function mountFjartsPaperFlora(world){
-  const flags=new URLSearchParams(globalThis.location?.search||'');
+  const flags=fieldFlags();
   if(world.zone?.id!=='fords'||!world.realm||world.editorMode||flags.get(SAMPLE)!=='1')return null;
   const host=world.zoneGroup,realm=world.realm;
   const old=new Map(host.children.filter(o=>o.isInstancedMesh&&['realm-reeds','realm-shrooms'].includes(o.name)).map(o=>[o,o.visible]));

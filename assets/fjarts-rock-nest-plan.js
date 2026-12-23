@@ -1,8 +1,9 @@
+import {fieldFlags} from './field-art-flags.js';
 // A visual-only planting and contour plan in procedural realm grid units.
 import {GROUND,PATH,WATER,ROCK,AREA} from './realm-gen.js';
 const TAU=Math.PI*2;
 export function wantsFjartsRockNests(){
-  const flags=new URLSearchParams(globalThis.location?.search||'');
+  const flags=fieldFlags();
   return flags.get('paperFjartsRocks')==='1'&&flags.get('paperFjartsFlora')==='1'&&flags.get('paperFjartsRockNests')==='1';
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

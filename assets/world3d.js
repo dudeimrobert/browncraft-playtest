@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import {mountFieldHorizon} from './field-horizon-art.js';
 import { fjartsRockNestPlan, wantsFjartsRockNests } from './fjarts-rock-nest-plan.js';
 import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
@@ -19,6 +20,10 @@ import {buildGulletStairwell,makeGulletDryWaterGeometry,GULLET_STAIR_ID,GULLET_S
 import {makeBayouBelowScene} from './bayou-below-scene.js?v=2.12.8';
 import {buildAjolTentInterior} from './ajol-tent.js?v=ajol-prologue-1';
 import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
+import {mountAjolPaperGrove} from './ajol-paper-grove.js';
+import {mountAjolPaperTrees} from './ajol-paper-trees.js';
+import {mountAjolPaperReeds} from './ajol-paper-reeds.js';
+import {applyAjolPaperGround} from './ajol-paper-ground.js';
 import {buildAjolForge,tickAjolForge} from './ajol-forge.js?v=2.12.8';
 import {AJOL_YARD, AJOL_TARGETS, ajolToWorld, releaseAjolYard} from './ajol-layout.js';
 import {buildAjolTrainingYard,hitAjolTrainingDummy,tickAjolTrainingDummy} from './ajol-training.js';
@@ -172,6 +177,9 @@ class World3D extends HTMLElement {
     this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
     this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
     this.fjartsKraftWillow?.dispose();this.fjartsKraftWillow=null;
+    this.ajolPaperReeds?.dispose();this.ajolPaperReeds=null;
+    this.ajolPaperTrees?.dispose();this.ajolPaperTrees=null;
+    this.ajolPaperGrove?.dispose();this.ajolPaperGrove=null;
     this.cancelShelteredRest();
     this.releaseSluiceScene();this.releaseWickScene();this.gaugeView?.dispose?.();this.gaugeView=null;
     this.fieldHorizon?.dispose();this.fieldHorizon=null;
@@ -682,6 +690,11 @@ class World3D extends HTMLElement {
       color: 0xffffff
     });
 
+    const flags = fieldFlags();
+    if (!this.editorMode && !this.levelPreview && flags.get('paperGrove') === '1' && flags.get('paperGround') === 'soft') {
+      applyAjolPaperGround(mat, this.cols, this.rows);
+    }
+
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'terrain-ajol-stitched';
     mesh.receiveShadow = true;
@@ -1061,6 +1074,7 @@ class World3D extends HTMLElement {
   }
 
   buildAjolTreeInstances(spots) {
+    this.ajolPaperTreeSpots=spots;
     const prototype = this.cloneModelAsset('ajolTree', 1, {axis:'y'});
     if (!prototype) {
       spots.forEach(([x,y,r,i]) => this.placeAjolTreeModel(x,y,r,i));
@@ -1863,6 +1877,9 @@ class World3D extends HTMLElement {
     this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
     this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
     this.fjartsKraftWillow?.dispose();this.fjartsKraftWillow=null;
+    this.ajolPaperReeds?.dispose();this.ajolPaperReeds=null;
+    this.ajolPaperTrees?.dispose();this.ajolPaperTrees=null;
+    this.ajolPaperGrove?.dispose();this.ajolPaperGrove=null;
     this.cancelShelteredRest();
     this.releaseSluiceScene();this.releaseWickScene();this.gaugeView?.dispose?.();this.gaugeView=null;
     if(this.ajolInterior)this.leaveAjolTent({quiet:true});
@@ -2000,6 +2017,9 @@ class World3D extends HTMLElement {
       for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
         const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
       }
+      try{this.ajolPaperGrove=await mountAjolPaperGrove(this);}catch(error){console.warn('Optional A’jol paper grove unavailable',error);}
+      try{this.ajolPaperTrees=await mountAjolPaperTrees(this);}catch(error){console.warn('Optional A’jol paper trees unavailable',error);}
+      try{this.ajolPaperReeds=await mountAjolPaperReeds(this);}catch(error){console.warn('Optional A’jol paper reeds unavailable',error);}
     }
     if (fromDir === 'pootal'&&!isFieldSite(zone.id)) {const tile=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+2)||this.pootalTile;this.spawn=tile;this.playerObj.position.copy(this.worldPos(tile.x,tile.y));}
     this.storyAfterZone(zone);

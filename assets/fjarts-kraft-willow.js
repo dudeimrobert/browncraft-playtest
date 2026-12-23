@@ -1,8 +1,9 @@
+import {fieldFlags} from './field-art-flags.js';
 const URL_PATH=new URL('./models/scenery/fjarts-kraft-willow.glb',import.meta.url).href;
 export const FJARTS_WILLOW_REVIEW={seed:20261221,bank:[9,51],legacy:[11.17,48.70]};
 // One deterministic, local flora comparison. Never replace the existing batch.
 export async function mountFjartsKraftWillow(world){
- const flags=new URLSearchParams(globalThis.location?.search||'');
+ const flags=fieldFlags();
  if(world.zone?.id!=='fords'||world.realm?.seed!==FJARTS_WILLOW_REVIEW.seed||
     world.editorMode||flags.get('paperFjartsWillow')!=='1')return null;
  const host=world.zoneGroup;
