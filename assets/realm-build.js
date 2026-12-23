@@ -1,3 +1,5 @@
+import { dressBogkeeperChests } from './bogkeeper-chest.js';
+import { dressFjartsBoulders } from './fjarts-kraft-boulders.js';
 // Browncraft Alpha 2.7.0 — scene construction for procedural realms, the rune Pootal, and A'jol set dressing.
 export { GUARDIAN_BASE } from './guardian-encounters.js';
 import { guardianStats, GUARDIAN_PATTERNS } from './guardian-encounters.js';
@@ -146,7 +148,8 @@ export const realmMethods = {
     const std = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.02, ...o });
     const stone = id === 'steppe' ? 0x7e6c5b : id === 'ember' ? 0x4a3d36 : 0x56564f;
 
-    this.scatterKit('realm-boulders', new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: stone, roughness: 0.98, flatShading: true }), by.boulder || [], { lift: -0.25, squash: true, tilt: 0.5 });
+    const stockRocks = this.scatterKit('realm-boulders', new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: stone, roughness: 0.98, flatShading: true }), by.boulder || [], { lift: -0.25, squash: true, tilt: 0.5 });
+    if (id === 'fords') void dressFjartsBoulders(this, stockRocks, by.boulder || []);
 
     // Weeping Fjarts: the supplied willow, instanced. Emberpood: the supplied ember-cap, from sprout to landmark giant.
     const willows = [...(by.willow || []), ...(by.willowLow || []).map(p => ({ ...p, s: p.s * 0.72 }))];
@@ -294,6 +297,7 @@ export const realmMethods = {
 
   updateRealm(dt, time) {
     if (!this.realm) return;
+    for (const cache of this.realmCaches || []) cache.obj.userData.bogkeeper?.tick(dt);
     const p = this.playerObj.position, alive = this.state.mode !== 'dead', tier = this.realm.theme.tier;
     for (const h of this.realmHazards || []) {
       const d = Math.hypot(p.x - h.group.position.x, p.z - h.group.position.z);
@@ -373,6 +377,7 @@ export const realmMethods = {
       this.realmCaches.push(cache);
       this.addInteract(cache.id, cache.label, 'Search', obj, 3.4, () => this.searchCache(cache));
     });
+    if (r.id === 'fords') void dressBogkeeperChests(this,r,this.realmCaches);
     // Brown seep: one refill, about halfway to the Guardian.
     const seep = new THREE.Group(), stoneMat = new THREE.MeshStandardMaterial({ color: 0x5b564c, roughness: 1, flatShading: true });
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.5, 9), stoneMat); basin.position.y = 0.25; seep.add(basin);
@@ -394,9 +399,11 @@ export const realmMethods = {
   closeCache(id) {
     const cache = this.realmCaches?.find(c => c.id === id);
     if (!cache) return false;
+    if (cache.opened) return true;
     cache.opened = true;
     this.interactables = this.interactables.filter(i => i.id !== id);
-    if (cache.obj.userData.lid) { cache.obj.userData.lid.rotation.x = -1.9; cache.obj.userData.lock.material.emissiveIntensity = 0; }
+    if (cache.obj.userData.bogkeeper) cache.obj.userData.bogkeeper.open();
+    else if (cache.obj.userData.lid) { cache.obj.userData.lid.rotation.x = -1.9; cache.obj.userData.lock.material.emissiveIntensity = 0; }
     else cache.obj.scale.set(1, 0.45, 1);
     this.say(cache.kind === 'chest' ? 'The chest is empty now. Somebody packed it carefully, once.' : 'Nothing left in the pile but the smell.');
     return true;
