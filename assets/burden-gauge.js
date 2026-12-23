@@ -1,6 +1,7 @@
+import {fieldFlags} from './field-art-flags.js';
 // Authored Assfall field site. Rectangles are shared by scenery and collision.
 export const GAUGE_SPAWN=[-17,13], GAUGE_POOTAL=[-17,9];
-export const SILT=new URLSearchParams(globalThis.location?.search||'').get('fieldSiltworks')==='1';
+export const SILT=fieldFlags().get('fieldSiltworks')==='1';
 export const deckT=z=>Math.max(0,Math.min(1,(-z-1.6)/9.4));
 export const deckX=z=>.6+.72*Math.sin(Math.PI*deckT(z));
 export const deckY=z=>1.5*deckT(z)-.32*Math.sin(Math.PI*deckT(z));

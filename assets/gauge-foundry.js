@@ -1,7 +1,8 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 export function foundryFeedback(group,wheel){
  let previous,ctx;
- const opts=new URLSearchParams(location.search);
+ const opts=fieldFlags();
  const audio=opts.get('fieldGaugeSound')==='1';
  function unlock(){if(!audio||!group.parent||!window.AudioContext)return;ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume().catch(()=>{});}
  if(audio){window.addEventListener('pointerdown',unlock);window.addEventListener('keydown',unlock);}

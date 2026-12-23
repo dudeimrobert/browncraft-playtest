@@ -48,6 +48,6 @@ export function mountGaugeFixtures(group,anchors,stock,spots){
  kit('return',['gauge-return-gate','gauge-shore-gate','gauge-return-rails'],[...stock.gate,...stock.shoreGate,...stock.rails],([a,b,c])=>{
   install(anchors.gate,a,'Modeled upper return gate');install(anchors.shoreGate,b,'Modeled shore gate');install(group,c,'Modeled return rails');
  });
- if(new URLSearchParams(globalThis.location?.search||'').get('fieldSiltworks')!=='1')kit('lanterns',['gauge-paper-lantern'],stock.lamps,([a])=>lanternInstances(group,a,spots));
+ if(fieldFlags().get('fieldSiltworks')!=='1')kit('lanterns',['gauge-paper-lantern'],stock.lamps,([a])=>lanternInstances(group,a,spots));
  return {ready:Promise.all(Object.entries(ready).map(async([k,v])=>[k,await v])).then(Object.fromEntries),stock,anchors};
 }

@@ -29,6 +29,24 @@ export const gaugeMethods={
     if(r.text)this.say(r.text);
    });
   }
+  this.wireGaugeReceiver();
+ },
+ // Pump House 03's receiver is a prop. It never touches quests, gear or saves, and it starts off on every visit.
+ wireGaugeReceiver(){
+  const view=this.gaugeView,mill=view?.mill;if(!mill)return;
+  mill.ready.then(ok=>{
+   if(!ok||this.gaugeView!==view||this.zone.id!=='gauge'||!mill.receiver)return;
+   const [x,z]=[-4.42,-13.86],anchor=new T.Object3D();anchor.name='gauge-anchor-receiver';
+   anchor.position.set(x,gaugeGround(x,z),z);this.zoneGroup.add(anchor);
+   this.addInteract('gauge-receiver','the pump house receiver','Switch on',anchor,1.25,()=>{
+    if(this.gaugeView!==view||this.paused||this.state.mode!=='roam'||this.playerObj.position.distanceTo(anchor.position)>=1.25)return;
+    const on=mill.toggleReceiver(),it=this.interactables.find(i=>i.id==='gauge-receiver');
+    if(it)it.verb=on?'Switch off':'Switch on';
+    this.state.interact=null;this.updateInteract();
+    this.say(on?'The receiver hums. A green drawing settles on the screen.':'The drawing shrinks to a dot and goes dark.');
+   });
+   this.updateInteract();this.mark?.();
+  });
  },
  spawnGaugePlayer(entering){
   const [x,z]=entering?GAUGE_SPAWN:gaugeArrival(this.state.gauge);
