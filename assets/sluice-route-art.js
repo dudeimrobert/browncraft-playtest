@@ -1,8 +1,9 @@
 // Sluice-only swept mud path over the original bank tops. The geometry is
 // clipped to bank rectangles and excludes every boardwalk footprint.
 // Stock tracks stay visible until the new texture and mesh are ready.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const fieldPathEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldPathArt')==='1';
+export const fieldPathEnabled=()=>fieldFlags().get('fieldPathArt')==='1';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const attached=g=>{let p=g;while(p.parent)p=p.parent;return p.isScene;};

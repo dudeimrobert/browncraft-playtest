@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {keeperExteriorV3Enabled,verifyKeeperExteriorV3} from './sluice-keeper-exterior-v3.js';
@@ -35,7 +36,7 @@ function loadShell(useLOD,useV3){
  pending.set(key,task);return task;
 }
 export function dressKeeperShell(hut,old){
- const flags=new URLSearchParams(globalThis.location?.search||''),useLOD=flags.get('fieldKeeperShellLOD')==='1',useV3=keeperExteriorV3Enabled();
+ const flags=fieldFlags(),useLOD=flags.get('fieldKeeperShellLOD')==='1',useV3=keeperExteriorV3Enabled();
  if(flags.get('fieldPaperHut')!=='1'&&flags.get('fieldKeeperInterior')!=='1')return Promise.resolve(false);
  const report={state:'loading',mode:'stock',requestedLOD:useLOD,requestedV3:useV3};
  hut.userData.paperShellStatus=report;

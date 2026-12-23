@@ -3,8 +3,9 @@
 // Geometry (not alpha or a painted dry-looking water texture) clips BOTH
 // stock and mirrored water to the same wet footprint. All native occupancy,
 // interactions and moving shutter parent remain unchanged.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const sluiceDamV4Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceDamV4')==='1';
+export const sluiceDamV4Enabled=()=>fieldFlags().get('fieldSluiceDamV4')==='1';
 export const DAM_X=-2.69, WATER_Y=-.55, GATE_Z=2.54;
 const XMIN=-40,XMAX=40,ZMIN=-38,ZMAX=44,HALF=1.53;
 const rows=83;

@@ -1,9 +1,10 @@
 // A restrained valve-only paper droplet accent where the authored bypass outlet
 // meets the shallow root channel. Uses the same native branchPhase as runoff.
 // Art only: no interaction, collision, main channel flow, extra light or texture.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 
-export const runoffDropletsEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceRunoffDroplets')==='1';
+export const runoffDropletsEnabled=()=>fieldFlags().get('fieldSluiceRunoffDroplets')==='1';
 const count=6,fract=x=>x-Math.floor(x),tau=Math.PI*2;
 const hash=(i,j)=>fract(Math.sin((i+1)*91.79+(j+2)*33.24)*34123.472);
 function paperDrop(){

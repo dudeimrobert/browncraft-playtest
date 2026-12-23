@@ -1,6 +1,7 @@
+import {fieldFlags} from './field-art-flags.js';
 // Pass 39: the sound of stillness. Procedural sources, no downloads, no timers.
 // The Sluice's existing state machine owns the timing. Nothing here can unlock a puzzle.
-export const sluiceSoundLightEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceSoundLightV3')==='1';
+export const sluiceSoundLightEnabled=()=>fieldFlags().get('fieldSluiceSoundLightV3')==='1';
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const sites={
  river:[-1.0,2.5],runoff:[13.1,7.4],pressure:[-3.0,2.5],grove:[-15,-3],gate:[-3.4,2.5],latch:[6,10.5],drip:[12,0],timber:[-5.4,5.1],valve:[-7.1,7.8],brace:[-5,1.8]

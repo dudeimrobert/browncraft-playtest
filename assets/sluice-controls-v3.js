@@ -2,9 +2,10 @@
 // IDs, collision masks, motion parents, and save semantics.
 // V1 kits settle first; each V3 kit swaps atomically after every file in the
 // kit is present and valid. Partial/missing assets leave the prior kit intact.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-export const sluiceControlsV3Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceControlsV3')==='1';
+export const sluiceControlsV3Enabled=()=>fieldFlags().get('fieldSluiceControlsV3')==='1';
 let loader;
 const cache=new Map();
 const read=name=>{

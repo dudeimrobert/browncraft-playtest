@@ -1,9 +1,10 @@
+import {fieldFlags} from './field-art-flags.js';
 import {mountFieldContactArt} from './field-contact-art.js';
 // Small, noninteractive paper props tell the story of a once-working site.
 // When a specific underlying fixture kit is unavailable, leave it bare.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-const enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldWorksiteStory')==='1';
+const enabled=()=>fieldFlags().get('fieldWorksiteStory')==='1';
 const cache=new Map();let loader;
 function load(asset){
  loader??=new GLTFLoader();

@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 let cache,lodCache;
@@ -58,7 +59,7 @@ function nativeSlots(slots){
  return slots.length===35&&NEAR.every((p,i)=>p.every((v,j)=>slots[i]?.[j]===v))&&slots.every(p=>p.length===3&&p.every(Number.isFinite));
 }
 export function dressSluiceWillows(root,old,slots){
- const flags=new URLSearchParams(globalThis.location?.search||'');
+ const flags=fieldFlags();
  if(flags.get('fieldPaperTrees')!=='1')return;
  const requestLOD=flags.get('fieldWillowLOD')==='1'&&nativeSlots(slots);
  return source().then(async original=>{

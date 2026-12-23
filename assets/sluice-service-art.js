@@ -1,9 +1,10 @@
 // Authored wet-timber fixtures. Keep stock visuals unless the corresponding
 // complete GLB kit is attached; do not change movable native groups or colliders.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {sluiceGeneratedSignsEnabled} from './sluice-generated-signs.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-export const sluiceFixturesEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceFixtures')==='1';
+export const sluiceFixturesEnabled=()=>fieldFlags().get('fieldSluiceFixtures')==='1';
 let loader;const cache=new Map();
 const attached=g=>{let p=g;while(p.parent)p=p.parent;return p.isScene;};
 function read(name){

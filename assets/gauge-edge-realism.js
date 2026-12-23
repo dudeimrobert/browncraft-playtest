@@ -1,8 +1,9 @@
 // Optional visual-only erosion treatment for the existing Assfall terrace
 // edges. The authored decks, collision rectangles, terrain heights, puzzle
 // props and shortcut geometry are not changed.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const gaugeEdgeRealismEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugeEdgeRealism')==='1';
+export const gaugeEdgeRealismEnabled=()=>fieldFlags().get('fieldGaugeEdgeRealism')==='1';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fn=(t,k)=>.50*Math.sin(t*.74+k*.47)+.31*Math.cos(t*1.68-k*.63)+.19*Math.sin(t*3.07+k*.81);
 const low=(t,k)=>.57*Math.sin(t*.34+k*.22)+.43*Math.cos(t*.77-k*.49);

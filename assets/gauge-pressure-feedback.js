@@ -1,7 +1,8 @@
 // Optional localized dust shed by the shaking pressure tower. The existing
 // Gauge state, needle animation and wheel are the sole sources of truth.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const gaugePressureArtEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugePressureArt')==='1';
+export const gaugePressureArtEnabled=()=>fieldFlags().get('fieldGaugePressureArt')==='1';
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const fraction=x=>x-Math.floor(x);
 const rand=(i,j)=>fraction(Math.sin((i+1)*42.671+j*17.236)*31111.923);

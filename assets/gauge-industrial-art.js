@@ -1,10 +1,11 @@
 // Assfall authored worksite replacements. Leave the native dial, wheel, gate,
 // relief shake and collider ownership unchanged. Every group fails closed to
 // the corresponding original artwork without a partial kit.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {gaugeMachineryV2Ready} from './burden-gauge-mechanisms.js';
-export const gaugeFixturesEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugeFixtures')==='1';
+export const gaugeFixturesEnabled=()=>fieldFlags().get('fieldGaugeFixtures')==='1';
 const cache=new Map();let loader;
 function model(name){
  if(!loader)loader=new GLTFLoader();

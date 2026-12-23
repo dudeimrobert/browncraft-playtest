@@ -1,11 +1,12 @@
 // Optional Pass 34 shell + enclosed facade validation. Both authored in Blender.
 // No new collision/raycast sites or world anchor changes.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 const definitions={
  shell:{asset:'sluice-keeper-shell-v3',min:[-3.4671933651,-.0879999995,-4.5409998894],max:[3.4671933651,3.9142887592,.6549999714],triangles:16014,groups:10},
  front:{asset:'field-keeper-front-v3',min:[-2.9113790989,0,-.1049999967],max:[2.9049999714,2.7799999714,.4600000083],triangles:3032,groups:10}
 };
-export const keeperExteriorV3Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceKeeperExteriorV3')==='1';
+export const keeperExteriorV3Enabled=()=>fieldFlags().get('fieldSluiceKeeperExteriorV3')==='1';
 export function verifyKeeperExteriorV3(scene,kind){
  const d=definitions[kind];if(!d||!scene)throw new Error('Invalid keeper exterior V3 kind');
  scene.updateMatrixWorld(true);

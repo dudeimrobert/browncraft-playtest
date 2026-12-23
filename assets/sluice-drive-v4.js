@@ -1,9 +1,10 @@
 // Pass 41. Captive water-powered bypass and interlocking gate drive.
 // Decorative runtime only: the native world owns charge, gate motion,
 // reach truths, and traversal. No new collision or interaction IDs.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-export const sluiceDriveV4Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceDamV4')==='1';
+export const sluiceDriveV4Enabled=()=>fieldFlags().get('fieldSluiceDamV4')==='1';
 const files=['v4-sluice-drive-fixed','v4-sluice-drive-rotor','v4-sluice-drive-sprocket','v4-sluice-drive-clutch'];
 const cache=new Map();let loader;
 const get=name=>{

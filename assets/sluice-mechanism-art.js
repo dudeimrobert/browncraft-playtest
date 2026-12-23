@@ -1,11 +1,12 @@
 // Optional art-only swaps: native puzzle transform groups retain their motion.
 // Independent complete component kits. Do not hide stock until every model in
 // that kit has loaded, and do not attach a late model to a released scene.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 let loader;
 const caches=new Map();
-const enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceMechanisms')==='1';
+const enabled=()=>fieldFlags().get('fieldSluiceMechanisms')==='1';
 function fetchModel(name){
  if(!loader)loader=new GLTFLoader();
  if(!caches.has(name)){

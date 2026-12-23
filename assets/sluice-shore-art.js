@@ -2,10 +2,11 @@
 // Floor rectangles, original slot dimensions, nail locations and puzzle
 // collision stay exactly as authored. The old meshes are hidden only once
 // their respective complete art kit has loaded.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sluiceBoardwalkV3Enabled,roundedSluiceBank,fittedPlank,mountUnderdeck} from './sluice-boardwalk-v3.js';
-export const sluiceShoreEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldShorelineArt')==='1';
+export const sluiceShoreEnabled=()=>fieldFlags().get('fieldShorelineArt')==='1';
 const TAU=Math.PI*2;
 const attached=g=>{let root=g;while(root.parent)root=root.parent;return root.isScene;};
 let modelPromise,modelV3Promise;

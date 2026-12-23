@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {buildBurdenGaugeScene} from './burden-gauge-scene.js';
 import {GAUGE_SPAWN,GAUGE_POOTAL,GAUGE_SPOTS,gaugeGround,gaugeArrival,normalizeGauge,gaugeObjective,gaugeStep} from './burden-gauge.js';
-import {missingMinuteReachTruths} from './drowned-sluice.js?v=gauge-1';
+import {missingMinuteReachTruths} from './drowned-sluice.js?v=wick-1';
 
 export const gaugeMethods={
  mountGaugeScene(){
@@ -23,7 +23,7 @@ export const gaugeMethods={
      this.state.gauge=r.state;
      if(id==='wheel')this.gaugeReliefTime=this.gaugeTime;
      this.state.objective=gaugeObjective(r.state);
-     this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,r.state);
+     this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,r.state,this.state.wick);
      this.saveProgress();
     }
     if(r.text)this.say(r.text);

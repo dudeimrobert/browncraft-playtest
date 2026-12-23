@@ -1,11 +1,16 @@
 # Browncraft Dev Log
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 Current live build: Alpha 2.13.0 · The Drowned Sluice
 Staging: Retro Soft, playable A’jol prologue, illustrated Bazaar deck maps, and Burden Gauge
-Next campaign milestone: Last Wick Refuge
+Local build awaiting review: Last Wick Refuge
+Next campaign milestone: the Underwell finale
 
 This is the running record of where Browncraft stands. It is updated with every release: pending work moves to Released, and new work is added to Pending. Full detail for each release is in that version's ALPHA_<version>_NOTES.md, inside its folder under BROWNCRAFT/_Alpha. The Google Doc "Browncraft Dev Log" in BROWNCRAFT/_Alpha is the live copy.
+
+## Dec. 22 local build · Last Wick Refuge
+
+Walkable Emberpood field site on a fixed route from A’jol. Watch the draught lamps, shut the vent, carry the last spore tray between surges, read the hearth tally and light the cinder road home. Heat never damages. Checkpoints save per character and the tally counts as one Emberpood reach. A Blender art pass on Dec. 23 replaced the block geometry with a modeled kit. See LAST_WICK_REFUGE_NOTES.md.
 
 ## Dec. 21 staging · Retro Soft
 

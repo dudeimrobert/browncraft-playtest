@@ -2,8 +2,9 @@
 // Only geometry below the unchanged y=0 walk plane is added. Native floor
 // rectangles, collision, puzzle IDs, old support posts and stock fallbacks
 // remain untouched.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const sluiceBoardwalkV3Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceBoardwalkV3')==='1';
+export const sluiceBoardwalkV3Enabled=()=>fieldFlags().get('fieldSluiceBoardwalkV3')==='1';
 const TAU=Math.PI*2,fract=n=>n-Math.floor(n);
 const random=(i,s)=>fract(Math.sin(i*127.1+s*311.7)*43758.5453123);
 const noop=()=>{};

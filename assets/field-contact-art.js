@@ -1,8 +1,9 @@
 // Optional floor-hugging occlusion under specific authored props. No lights,
 // global shadows, textures, extra collision, or modification of GLB bounds.
 // One tiny alpha-feathered geometry per prop, following its own native parent.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-const enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldContactArt')==='1';
+const enabled=()=>fieldFlags().get('fieldContactArt')==='1';
 // Authored contact areas measured against Blender component footprints, in
 // prop-local metres. [cx,cz,rx,rz,angle,roundness,alpha].
 // Multi-island repair wrap uses separate offcut, rolled bundle, and cord marks.

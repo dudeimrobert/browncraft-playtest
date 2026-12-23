@@ -1,10 +1,11 @@
 // Pass 37: deep paper swamp, using reduced meshes derived from approved
 // mature willow plus two bespoke Blender-made abandoned structures.
 // Pure scenery: no collision flags, quest state, or interaction anchors.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {populateOrganicField,organicFieldEnabled} from './field-organic-land.js';
-export const sluiceDepthV3Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceDepthV3')==='1';
+export const sluiceDepthV3Enabled=()=>fieldFlags().get('fieldSluiceDepthV3')==='1';
 const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
 const SCENERY_RECTS=[[-20,-8,-2,13],[-8,-3,0,5],[-10,-5,5,9],[5,19,-5,13],[-3,5,1,4],[-8,5,9,12]];
 const rdist=(x,z,[a,b,c,d])=>Math.hypot(Math.max(a-x,0,x-b),Math.max(c-z,0,z-d));

@@ -1,11 +1,12 @@
 // Pass 30 - independent removable visual upgrade. No collision or quest mutation.
 // Use in conjunction with the existing Pass 22 Sluice mechanisms. If any GLB
 // cannot load, keep that entire previous kit, including the original lift rod.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const names=['sluice-v3-lift-frame','sluice-v3-lift-shutter','sluice-v3-lift-pulley','sluice-v3-lift-counterweight'];
 const cache=new Map();let loader;
-export const sluiceGateV3Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceGateV3')==='1';
+export const sluiceGateV3Enabled=()=>fieldFlags().get('fieldSluiceGateV3')==='1';
 function get(name){
  if(!cache.has(name)){
   loader??=new GLTFLoader();

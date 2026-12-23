@@ -1,7 +1,8 @@
 // Pass 41: sign and lore art sourced only from actual ImageGen raster
 // textures. This module mounts their texture faces; it does not draw lettering.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const sluiceGeneratedSignsEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceGeneratedSigns')==='1';
+export const sluiceGeneratedSignsEnabled=()=>fieldFlags().get('fieldSluiceGeneratedSigns')==='1';
 const dir='./models/scenery/sluice-generated-signs/';
 const keys={'WATCH THE FEED':'watch-feed','BYPASS':'bypass','SERVICE WALK':'service','KEEPER’S HUT':'keeper'};
 const paths=(key)=>new URL(dir+key+'.jpg',import.meta.url).href;

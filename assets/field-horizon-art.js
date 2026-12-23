@@ -1,5 +1,6 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const fieldHorizonEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldHorizonArt')==='1';
+export const fieldHorizonEnabled=()=>fieldFlags().get('fieldHorizonArt')==='1';
 const palette={sluice:{name:'sluice-mist',color:0x4e6b60,near:18,far:60},gauge:{name:'gauge-dust',color:0x846e53,near:19,far:64}};
 export async function mountFieldHorizon(world,zoneGroup,kind){
  if(!fieldHorizonEnabled()||!palette[kind])return null;

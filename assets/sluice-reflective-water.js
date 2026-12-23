@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 
@@ -63,7 +64,7 @@ const shader={
  `
 };
 export function mountSluiceWater(group,stock,sourceTexture){
- const flags=new URLSearchParams(globalThis.location?.search||'');
+ const flags=fieldFlags();
  const enabled=flags.get('fieldReflectiveWater'),eastward=flags.get('fieldSluiceDamV4')==='1';
  if(enabled!=='1'&&enabled!=='texture')return null;
  let disposed=false,mirror=null,albedo=null,wash=null,mode='loading',phase=0,moving=1,surge=0;

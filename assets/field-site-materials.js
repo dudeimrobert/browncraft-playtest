@@ -1,5 +1,6 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-const flag=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldPaperMaterials')==='1';
+const flag=()=>fieldFlags().get('fieldPaperMaterials')==='1';
 export function dressFieldMaterials(scene,assignments,project=false){
  if(!flag())return;
  const loader=new T.TextureLoader(),created=[];

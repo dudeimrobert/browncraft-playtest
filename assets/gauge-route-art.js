@@ -1,8 +1,9 @@
 // Subtle feathered Assfall work trails. This is a visual-only overlay on the
 // authored gauge terrain; no route, groundY, collision, or RNG state change.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 
-export const fieldPathArtEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldPathArt')==='1';
+export const fieldPathArtEnabled=()=>fieldFlags().get('fieldPathArt')==='1';
 
 // Work routes meet the actual path spots and run between the native surface
 // transitions. The return path is not enabled as gameplay by this artwork.

@@ -1,12 +1,13 @@
 // Optional Assfall field scenery. New geological shapes and dry variants of
 // approved trees are kept outside every authored walk surface (including the
 // locked shortcut). No changes to gaugeGround/collision/puzzle.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {gaugeRoundedTerracesEnabled,roundedTerraceStrata} from './gauge-rounded-terraces.js';
 import {gaugeEdgeRealismEnabled,scallopedTerraceStrata} from './gauge-edge-realism.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-export const gaugeLandscapeEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugeLandscape')==='1';
-export const gaugeRefinedCliffsEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugeCliffsRefined')==='1';
+export const gaugeLandscapeEnabled=()=>fieldFlags().get('fieldGaugeLandscape')==='1';
+export const gaugeRefinedCliffsEnabled=()=>fieldFlags().get('fieldGaugeCliffsRefined')==='1';
 let loader;const cache=new Map(),tau=Math.PI*2;
 const hash=(i,k=0)=>{const n=Math.sin(i*127.1+k*311.7)*43758.5453;return n-Math.floor(n);};
 const attached=g=>{let root=g;while(root.parent)root=root.parent;return root.isScene;};

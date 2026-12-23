@@ -1,8 +1,9 @@
+import {fieldFlags} from './field-art-flags.js';
 // A diverted head of water drives the interlocked lifting train.
 // The native Missing Minute stops the feed before shaking the gate.
 // No new persistent fields: an interrupted unfinished charge is safely
 // restarted on return; a completed lift retains its original save bit.
-export const sluiceDamEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceDamV4')==='1';
+export const sluiceDamEnabled=()=>fieldFlags().get('fieldSluiceDamV4')==='1';
 const CYCLE=8,STOP=1.65,RESUME=3.55,PERIOD=CYCLE-(RESUME-STOP);
 export const CHARGE_SECONDS=2.6, LIFT_SECONDS=.72;
 function flowIntegral(time){

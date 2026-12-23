@@ -1,8 +1,9 @@
 // Native route is unchanged. This art-only sculpted perimeter wraps the actual
 // union of occupied surfaces in a descending rounded clay shoulder, with
 // true curved outer corner arcs instead of intersecting rectangular strips.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const gaugeRoundedTerracesEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugeRoundedTerraces')==='1';
+export const gaugeRoundedTerracesEnabled=()=>fieldFlags().get('fieldGaugeRoundedTerraces')==='1';
 const at=(s,z)=>typeof s.height==='function'?s.height(z):s.height;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1];

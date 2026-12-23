@@ -1,7 +1,8 @@
 // Art-only replacement of native Sluice hard rectangular current marks.
 // Motion uses the native phase; no independent clock or story interpretation.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const currentFeedbackEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceCurrentFeedback')==='1';
+export const currentFeedbackEnabled=()=>fieldFlags().get('fieldSluiceCurrentFeedback')==='1';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fract=x=>x-Math.floor(x);
 const hash=(i,j)=>fract(Math.sin(i*73.91+j*31.37+12.90)*19453.287);

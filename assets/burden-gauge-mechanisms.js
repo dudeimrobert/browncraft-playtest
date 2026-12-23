@@ -1,9 +1,10 @@
 // Authored mechanisms: native pointer and wheel transforms remain authoritative.
 // V2 is an optional coherent upgrade; failed V2 downloads restore the existing V1 kit.
+import {fieldFlags} from './field-art-flags.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 let cache, v2Cache;
 const path=name=>new URL('./models/scenery/gauge-'+name+'.glb',import.meta.url).href;
-const flags=()=>new URLSearchParams(globalThis.location?.search||'');
+const flags=()=>fieldFlags();
 export const gaugeMachineryV2Enabled=()=>flags().get('fieldGaugeMachineryV2')==='1'&&flags().get('paperGaugeMechanisms')==='1'&&flags().get('fieldGaugeFixtures')==='1';
 function load(name){
  return new GLTFLoader().loadAsync(path(name)).then(g=>{

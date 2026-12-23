@@ -1,9 +1,10 @@
 // Pass 36. Art-only Sluice materials; only touches stock material identities.
 // The dedicated GLB materials (gate, controls, planks, house and foliage) are
 // deliberately excluded. Material identity and collision geometry remain intact.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 export const sluiceMaterialV3Enabled=()=>{
- const f=new URLSearchParams(globalThis.location?.search||'');
+ const f=fieldFlags();
  return f.get('fieldPaperMaterials')==='1'&&f.get('fieldSluiceMaterialsV3')==='1';
 };
 const attached=o=>{while(o.parent)o=o.parent;return !!o.isScene;};

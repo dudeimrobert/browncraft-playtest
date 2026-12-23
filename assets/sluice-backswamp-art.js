@@ -1,7 +1,8 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {populateOrganicField} from './field-organic-land.js';
-export const backswampEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldBackswampFoliage')==='1';
+export const backswampEnabled=()=>fieldFlags().get('fieldBackswampFoliage')==='1';
 // Art-only companion planting for the Pass 12 authored backswamp banks.
 // Slots are written in the bank mesh's local space, which shares the authored
 // Sluice root's coordinates before the static terrain is batched.

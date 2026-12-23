@@ -1,3 +1,4 @@
+import {fieldFlags} from './field-art-flags.js';
 import {loadFieldPaperScenes} from './field-shared-kit.js';
 import {dressBrazierFlame} from './field-site-atmosphere.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -5,7 +6,7 @@ let pending;
 const get=()=>{
   if(!pending){const loader=new GLTFLoader();
     const base=n=>new URL('./models/scenery/'+n+'.glb',import.meta.url).href;
-    const optIn=new URLSearchParams(globalThis.location?.search||'').get('fieldSharedKit')==='1';
+    const optIn=fieldFlags().get('fieldSharedKit')==='1';
     pending=loadFieldPaperScenes(loader,{shared:base('field-cardboard-shared-kit'),frame:base('field-cardboard-pootal'),brazier:base('field-cardboard-brazier')},optIn).then(scenes=>scenes.map(scene=>{
       scene.traverse(o=>{if(o.isMesh)o.userData.modelAsset='field-paper-props';});return scene;
     })).catch(e=>{pending=null;throw e;});}
@@ -13,7 +14,7 @@ const get=()=>{
 };
 export async function dressFieldPootal(world,group,body,legacy){
   if(!['gauge','sluice'].includes(world.zone?.id)||world.editorMode||
-    new URLSearchParams(globalThis.location?.search||'').get('fieldPaperProps')!=='1')return;
+    fieldFlags().get('fieldPaperProps')!=='1')return;
   const host=world.zoneGroup;
   const report={state:"loading",stock:legacy.length};group.userData.fieldPaperPropsStatus=report;
   try{

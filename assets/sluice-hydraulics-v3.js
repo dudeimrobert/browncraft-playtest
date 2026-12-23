@@ -2,8 +2,9 @@
 // No changes to the water mirror, collision, interaction, lore flags, or save state.
 // Drawn-paper wash, foam, debris and outlet curtain; one small deterministic texture
 // per stroke kind and four bounded batches. No requests or extra reflection passes.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const sluiceHydraulicsV3Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceHydraulicsV3')==='1';
+export const sluiceHydraulicsV3Enabled=()=>fieldFlags().get('fieldSluiceHydraulicsV3')==='1';
 const TAU=Math.PI*2,Y=-.535;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const frac=x=>x-Math.floor(x);

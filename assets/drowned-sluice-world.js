@@ -6,7 +6,7 @@ import {keeperWorldMethods,wireKeeperDoor} from './sluice-keeper-world.js';
 import {buildDrownedSluiceScene} from './drowned-sluice-scene.js';
 import {createDrownedSluiceAudio} from './drowned-sluice-audio.js';
 import {createSluiceSoundV3} from './sluice-sound-v3.js';
-import {SLUICE_SPOTS,SLUICE_PORTAL,SLUICE_SPAWN,normalizeSluice,sluiceObjective,sluiceCanOccupy,applySluiceAction,sluiceAnimation,cisternLead,missingMinuteReachTruths} from './drowned-sluice.js?v=gauge-1';
+import {SLUICE_SPOTS,SLUICE_PORTAL,SLUICE_SPAWN,normalizeSluice,sluiceObjective,sluiceCanOccupy,applySluiceAction,sluiceAnimation,cisternLead,missingMinuteReachTruths} from './drowned-sluice.js?v=wick-1';
 export const sluiceMethods={
  ...keeperWorldMethods,
  mountSluiceScene(){
@@ -58,7 +58,7 @@ export const sluiceMethods={
      if(action==='gate')c.opening=0;
      if(action==='latch')c.latchOpening=0;
      this.state.objective=sluiceObjective(result.state);
-     this.state.reachTruths=missingMinuteReachTruths(result.state,this.state.pootalKeys,this.state.gauge);
+     this.state.reachTruths=missingMinuteReachTruths(result.state,this.state.pootalKeys,this.state.gauge,this.state.wick);
      this.saveProgress();
    }
    if(result.text)this.say(result.text);
@@ -83,9 +83,13 @@ export const sluiceMethods={
  useSluiceReport(previous){
    if(this.zone.id!=='hearth'||this.storyMM().stage!=='complete')return;
    const s=this.state.sluice,keys=this.state.pootalKeys;
-   if(cisternLead(s,keys,this.state.gauge)){
-     this.state.objective='Two reaches point to the old Cistern beneath A’jol. Keep the Guardian Fragments; the entrance is not open.';
-     if(previous&&previous.id!=='hearth')this.state.log='Trainer: Two reaches, one source. The old Cistern sits below these stones.';
+   if(cisternLead(s,keys,this.state.gauge,this.state.wick)){
+     const all=missingMinuteReachTruths(s,keys,this.state.gauge,this.state.wick).length===3;
+     this.state.objective=(all?'All three reaches':'Two reaches')+' point to the old Cistern beneath A’jol. Keep the Guardian Fragments; the entrance is not open.';
+     if(previous&&previous.id!=='hearth')this.state.log=(all?'Trainer: Three reaches, one source.':'Trainer: Two reaches, one source.')+' The old Cistern sits below these stones.';
+    }else if(this.state.wick?.tally){
+     this.state.objective='Last Wick Refuge accounts for one reach. Look for an independent clue in another.';
+     if(previous?.id==='wick')this.state.log='Trainer: You shut the vent and it answered anyway. Then it was never the vent. Keep looking beyond Emberpood.';
     }else if(this.state.gauge?.board){
      this.state.objective='The Burden Gauge accounts for one reach. Look for an independent clue in another.';
      if(previous?.id==='gauge')this.state.log='Trainer: The terrace settled, but the needle climbed. Keep looking beyond Assfall.';

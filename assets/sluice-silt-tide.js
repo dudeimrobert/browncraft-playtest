@@ -1,8 +1,9 @@
 // Art-only, localized sediment/soft contact tint on existing reflected water.
 // No ground or collision changes, new scene geometry, new draws or animation.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 
-const enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceSiltTide')==='1';
+const enabled=()=>fieldFlags().get('fieldSluiceSiltTide')==='1';
 const N=320, X0=-40, Z0=-38, W=80, D=82, REACH=1.6, WATER=-.55;
 const attached=o=>{while(o.parent)o=o.parent;return o.isScene;};
 

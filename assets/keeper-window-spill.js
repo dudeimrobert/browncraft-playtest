@@ -1,7 +1,8 @@
 // Art-only, two small matte pools matching the actual facade glazing.
 // No extra scene lights or new texture/surface interaction.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-const enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldKeeperWindowSpill')==='1';
+const enabled=()=>fieldFlags().get('fieldKeeperWindowSpill')==='1';
 export function mountKeeperWindowSpill(hut){
  if(!enabled()||!hut?.parent||!hut.children.some(c=>c.name==='Enclosed keeper house facade'))return null;
  const prior=hut.getObjectByName('Keeper | feathered wax-window spill');

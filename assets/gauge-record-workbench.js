@@ -1,9 +1,10 @@
 // Scenic-only paired stonecutter side stands. Keep the native record board,
 // existing tray, collider, interaction anchor and puzzle untouched.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GAUGE_FIXTURES,gaugeGround} from './burden-gauge.js';
-const enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugeRecordBench')==='1';
+const enabled=()=>fieldFlags().get('fieldGaugeRecordBench')==='1';
 const attached=o=>{while(o.parent)o=o.parent;return o.isScene;};
 const pos=[10,1.5,-15.65], pad=.002;
 function release(source){

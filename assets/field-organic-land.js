@@ -1,6 +1,7 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-export const organicFieldEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldOrganicLand')==='1';
+export const organicFieldEnabled=()=>fieldFlags().get('fieldOrganicLand')==='1';
 const tau=Math.PI*2,fract=n=>n-Math.floor(n),h=(i,k=0)=>fract(Math.sin(i*12.9898+k*78.233)*43758.5453);
 function meshFrom(pts,indices,m,name){
  const geo=new T.BufferGeometry();
@@ -54,7 +55,7 @@ export function dressTerraceEdges(parent,surfaces,stone){
 }
 let cache,gaugeRockLODCache;
 const gaugeRockLODNames=['02_Willow_Shelf','03_Split_Kraft','06_Ferry_Skipper'];
-const gaugeRockLODEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldGaugeRockLOD')==='1';
+const gaugeRockLODEnabled=()=>fieldFlags().get('fieldGaugeRockLOD')==='1';
 const triCount=g=>(g.index?.count??g.getAttribute('position')?.count??0)/3;
 const exactBounds=(a,b)=>a.min.distanceTo(b.min)<1e-5&&a.max.distanceTo(b.max)<1e-5;
 function finiteAttribute(attr,count,size){

@@ -1,5 +1,6 @@
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
-export const fieldAtmosphereEnabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldAtmosphere')==='1';
+export const fieldAtmosphereEnabled=()=>fieldFlags().get('fieldAtmosphere')==='1';
 const reduce=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
 const rnd=(i,j=0)=>{const n=Math.sin(i*91.231+j*21.781)*42398.158;return n-Math.floor(n);};
 function cloudField(parent,items,kind){

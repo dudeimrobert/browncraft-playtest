@@ -1,6 +1,7 @@
 // Pass 38: small read-only finds. Keep them outside the walking/collision routes;
 // native interactions use nearby bank approach points, never the scenery meshes.
 // No save, inventory, reach-truth, objective or reward mutations.
+import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
 import {sluiceGeneratedSignsEnabled,loadGeneratedDiscoveryTexture} from './sluice-generated-signs.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -15,7 +16,7 @@ export const SLUICE_DISCOVERIES=Object.freeze([
  Object.freeze({key:'evacuation',name:'the evacuation notice',pos:[16.70,0,12.38],anchor:[16.70,0,11.33],yaw:Math.PI,w:1.04,h:.82,y:1.20,radius:1.02,kind:'notice',
   clue:'EVACUATE — WEST LANDING. Leave the service way clear. No waiting at the flood gate. The arrow has been drawn over several times.'})
 ]);
-export const sluiceStoryV3Enabled=()=>new URLSearchParams(globalThis.location?.search||'').get('fieldSluiceStoryV3')==='1';
+export const sluiceStoryV3Enabled=()=>fieldFlags().get('fieldSluiceStoryV3')==='1';
 
 const shapePts=[[-.5,-.44],[-.46,-.50],[-.34,-.46],[-.22,-.49],[-.09,-.45],[.07,-.5],[.21,-.47],[.36,-.49],[.5,-.42],[.47,-.28],[.5,-.15],[.46,.03],[.50,.17],[.46,.33],[.48,.46],[.32,.49],[.21,.46],[.04,.50],[-.12,.47],[-.28,.49],[-.44,.45],[-.5,.32],[-.47,.17],[-.5,.01],[-.46,-.18],[-.5,-.31]];
 const tagPts=[[-.5,-.36],[-.36,-.5],[.34,-.5],[.5,-.36],[.5,.31],[.35,.47],[-.33,.47],[-.5,.3]];
