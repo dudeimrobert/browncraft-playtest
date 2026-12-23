@@ -191,7 +191,7 @@ function floraSlots(surfaces){
 }
 export function mountGaugeLandscape(group,surfaces,horizonFallback){
  if(!gaugeLandscapeEnabled())return null;
- const rid=ridges(surfaces),banks=cutbanks(surfaces),plants=floraSlots(surfaces);
+ const rid=ridges(surfaces),banks=cutbanks(surfaces).filter(q=>!surfaces.some(s=>s.kind==="mill")||q.z< -9||q.z> -1||q.x< -9||q.x>11),plants=floraSlots(surfaces);
  const names=['gauge-ridge-a','gauge-ridge-b','gauge-ridge-c','gauge-cutbank'],requested=gaugeRefinedCliffsEnabled();
  // Refined four-part kit loads atomically. A missing or malformed single
  // part restores the already approved Pass07 art and original strata.
@@ -225,7 +225,7 @@ export function mountGaugeLandscape(group,surfaces,horizonFallback){
    // Enforce actual variant footprint rather than assumed proportions.
    node.updateWorldMatrix(true,true);
    const bounds=new T.Box3().setFromObject(node),size=bounds.getSize(new T.Vector3());
-   const q=slots.filter(p=>p.v===i&&clears(surfaces,actualBounds(bounds,p)));
+   const q=slots.filter(p=>(!surfaces.some(s=>s.kind==="pumprock")||p.z< -12||p.z>1||p.x< -16||p.x>13)&&p.v===i&&clears(surfaces,actualBounds(bounds,p)));
    batches(layer,node,q,'Assfall dry '+type+' '+i);
    kept[type==='tree'?'trees':'scrub']+=q.length;kept.slots.push(...q.map(p=>({...p,actualBounds:actualBounds(bounds,p)})));
   }

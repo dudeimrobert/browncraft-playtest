@@ -135,23 +135,26 @@ export function roundedTerraceStrata(root,surfaces,cutbank){
  const stats={loops:loops.length,samples:0,convexCorners:0,edges:0,triangles:0,capTriangles:0,excludedSpans:0,degenerate:0,routeRejected:0,capUsesFloor:!!floor.userData.fieldPaper,style:'union perimeter rounded shoulder and layered clay'};
  for(const loop of loops){
   for(let i=0;i<loop.length;i++){const p=loop[(i+loop.length-1)%loop.length],q=loop[i],a=normal(p.a,p.b),b=normal(q.a,q.b);if(a[0]*b[1]-a[1]*b[0]>.5)stats.convexCorners++;}
+  const eroded=surfaces.some(q=>q.kind==='pumprock');
   const samples=buildSamples(loop,surfaces);stats.samples+=samples.length;
   const scope=(k,rows)=>{
    const b=batch[k],offset=b.p.length/3,n=rows.length;
    for(const s of samples){
-    const height=at(surfaces[s.si],s.z),noise=.56*Math.sin(s.x*.72+s.z*.43)+.25*Math.cos(s.x*.35-s.z*1.17)+.19*Math.sin(s.x*1.89+s.z*1.46),slow=Math.sin(s.x*.31+s.z*.34),width=1.1+.14*slow+.08*noise;
+    const height=at(surfaces[s.si],s.z),noise=.56*Math.sin(s.x*.72+s.z*.43)+.25*Math.cos(s.x*.35-s.z*1.17)+.19*Math.sin(s.x*1.89+s.z*1.46),slow=Math.sin(s.x*.31+s.z*.34),width=eroded?Math.max(.39,1.03+.4*slow+.42*noise+.19*Math.sin(2.16*s.x+1.55*s.z)+.095*Math.cos(2.66*s.z-.87*s.x)):1.1+.14*slow+.08*noise;
+    // Keep the two approaches free of the visual shoulder, even below the bridge.
+    const apron=eroded&&Math.abs(s.x-.6)<1.47&&(Math.abs(s.z+1.6)<.03||Math.abs(s.z+11)<.03);
     for(let j=0;j<n;j++){
      const [rad,row,tone]=rows[j];
-     const max=Math.max(.0,Math.min(Infinity,s.limit*(k==='top'?.32:.39))),radius=Math.min(rad*width,max);
+     const max=Math.max(.0,Math.min(Infinity,s.limit*(k==='top'?.32:.39))),radius=Math.min(rad*(apron?.25:width)*(eroded&&k==="wall"?1+.085*Math.sin(13*row+noise)*Math.sin(row*3.14159):1),max);
      // Crest has the same limit on both sides of material split.
      const reach=k==='wall'&&j===0?Math.min(radius,s.limit*.32):radius;
      const x=s.x+s.v[0]*reach,z=s.z+s.v[1]*reach;
      // Continuous row elevations shared by top and wall; material seam sits
      // at the rounded crest, not the native rectangular outline.
-     const span=Math.max(.38,height+3.70-.40),sag=k==='wall'?.05*noise*Math.sin(Math.PI*row):0;
+     const span=Math.max(.38,height+(surfaces.some(q=>q.kind==="pumprock")?7.7:3.70)-.40),sag=k==='wall'?(eroded?.31:.05)*noise*Math.sin(Math.PI*row):0;
      const y=k==='top'?height+row:height-.40-span*row+sag;
      b.p.push(x,y,z);b.u.push(k==='top'?x/4:s.d/4,k==='top'?z/4:y/3.8);
-     const t=tone*(1+(k==='wall'?.075:.026)*noise);
+     const t=tone*(1+(k==='wall'?(eroded?.154:.075):(eroded?.068:.026))*noise);
      if(k==='top'&&j===0)b.c.push(1,1,1);else b.c.push(t,t*(k==='top'?.99:.94),t*(k==='top'?.95:.86));
     }
    }
