@@ -5,6 +5,7 @@ import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
 import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=expand-1';
 import { sluiceMethods } from './drowned-sluice-world.js?v=expand-1';
 import {gaugeCard,gaugeCanOccupy,gaugeGround,gaugeObjective,gaugeUnlocked,normalizeGauge} from './burden-gauge.js';
+import {loadPootalGate} from './pootal-gate.js';
 import {gaugeMethods} from './burden-gauge-world.js?v=expand-1';
 import {normalizeWick,wickCard,wickGround,wickObjective,wickUnlocked} from './last-wick.js';
 import {wickMethods} from './last-wick-world.js';
@@ -326,6 +327,7 @@ class World3D extends HTMLElement {
   }
 
   async loadModelAssets() {
+    const gate = loadPootalGate(this.gltfLoader).then(kit => { this.pootalGateKit = kit; });
     const specs = {
       willow: 'assets/models/willow_tree_optimized.glb',
       ajolTree: 'assets/models/fantasy-x-tree-08.glb',
@@ -368,6 +370,7 @@ class World3D extends HTMLElement {
         console.warn(`Browncraft: optional model failed to load: ${key}`, err);
       }
     }));
+    await gate;
   }
 
   async loadTextureAssets() {
@@ -1689,7 +1692,7 @@ class World3D extends HTMLElement {
   }
 
   refreshPootal() {
-    if(!this.hearthPortal)return;
+    if(!this.hearthPortal||this.hearthPortal.userData.gate)return;
     const active=true;
     const {disc,inner}=this.hearthPortal.userData;
     disc.material.color.setHex(active?0x59321c:0x201c18);
@@ -1887,6 +1890,7 @@ class World3D extends HTMLElement {
     if(this.ajolInterior)this.leaveAjolTent({quiet:true});
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
     this.fieldHorizon?.dispose();this.fieldHorizon=null;
+    this.hearthPortal?.userData.gate?.dispose();
     if (this.zoneGroup) {
       this.scene.remove(this.zoneGroup);
       this.zoneGroup.traverse(o => {
@@ -2785,7 +2789,9 @@ class World3D extends HTMLElement {
       this.updateInteract();
     }
     if(!this.hubTour)this.updateStory(dt, time);
-    if (this.hearthPortal) {
+    const gate = this.hearthPortal?.userData.gate;
+    if (gate) gate.update(time, this.playerObj ? this.playerObj.position.distanceTo(this.hearthPortal.position) : 0);
+    else if (this.hearthPortal) {
       this.hearthPortal.userData.disc.material.emissiveIntensity = 0.95 + Math.sin(time*3)*.2;
       this.hearthPortal.userData.disc.rotation.z = time * 0.12;
       this.hearthPortal.userData.inner.rotation.z = time * 0.2;

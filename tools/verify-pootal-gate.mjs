@@ -1,0 +1,25 @@
+// The teaser gate: file budget, size against the older Pootal, rune channel, wiring and fallback.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+const at=p=>new URL('../'+p,import.meta.url),read=p=>fs.readFileSync(at(p),'utf8');
+const b=fs.readFileSync(at('assets/models/pootal-gate.glb')),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n));
+assert(b.length<2.5e6,'gate stays under 2.5 MB');assert(fs.statSync(at('assets/models/pootal-gate-flow.webp')).size<3e5);
+assert.equal(g.meshes.length,1);assert.equal(g.meshes[0].primitives.length,1,'one draw for all the stone');
+const p=g.meshes[0].primitives[0],pos=g.accessors[p.attributes.POSITION],tris=g.accessors[p.indices].count/3;
+assert(tris<14000,'triangle budget');assert.equal(g.materials[0].emissiveTexture.texCoord,1,'runes use their own channel');
+assert.equal(g.images.length,3,'colour, normal and runes are all present');
+const {GATE,buildPootalGate}=await import('../assets/pootal-gate.js'),s=GATE.scale;
+assert(Math.abs(GATE.opening*s-2.4*.86)<.05,'opening matches the older Pootal');
+assert(pos.max[1]*s<6.27&&pos.max[0]*s<4&&pos.min[0]*s>-4&&pos.max[2]*s<2.95,'stands inside the older footprint, apart from half a metre of steps');
+const m=new T.MeshStandardMaterial({emissiveMap:new T.Texture()}),kit={geometry:new T.BoxGeometry(),material:m,flow:new T.Texture(),disc:new T.CircleGeometry(1),flame:new T.PlaneGeometry()};
+const gate=buildPootalGate(kit,'ember'),u=gate.userData.gate;
+assert(gate.userData.isPootal);let lights=0;gate.traverse(o=>{if(o.isLight)lights++;if(o.isMesh){assert.equal(o.userData.modelAsset,'pootalGate','shared art is never disposed with a zone');assert.notEqual(o.material,m,'each gate owns its materials');}});assert.equal(lights,1);
+let t=0;const run=(near,sec)=>{for(let i=0;i<sec*30;i++)u.update(t+=1/30,near);return u.uniforms.ignite.value;};
+assert.equal(run(40,2),0,'runes rest while the player is far');const mid=run(6,1);assert(mid>.3&&mid<.8,'runes climb the ring');assert.equal(run(6,2),1);assert(run(40,1)<1);
+let gone=0;gate.traverse(o=>o.isMesh&&o.material.addEventListener('dispose',()=>gone++));u.dispose();assert.equal(gone,4,'a zone change releases this gate’s materials');
+assert(/gl_FrontFacing\?at\.x:-at\.x\)\+log\(rn\+\.05\)\*1\.5-time/.test(read('assets/pootal-gate.js')),'the opening turns counterclockwise from both sides');
+const world=read('assets/world3d.js'),build=read('assets/realm-build.js');
+assert(/if \(this\.pootalGateKit\) return buildPootalGate/.test(build)&&/void dressFieldPootal/.test(build),'older Pootal remains as the fallback');
+assert(/hearthPortal\?\.userData\.gate\?\.dispose/.test(world)&&/await gate;/.test(world));
+console.log(`PASS: Pootal gate, ${tris} triangles, ${(b.length/1e6).toFixed(2)} MB, rune sweep, footprint, fallback.`);

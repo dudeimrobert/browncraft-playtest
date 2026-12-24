@@ -1,4 +1,5 @@
 import {dressFieldPootal} from './field-paper-props.js';
+import {buildPootalGate} from './pootal-gate.js';
 import { dressBogkeeperChests } from './bogkeeper-chest.js';
 import { dressFjartsBoulders } from './fjarts-kraft-boulders.js';
 // Browncraft Alpha 2.7.0 — scene construction for procedural realms, the rune Pootal, and A'jol set dressing.
@@ -482,6 +483,8 @@ export const realmMethods = {
   // ----------------------------------------------------------- rune Pootal
   // Massive carved ring, glowing runes, a stepped dais, and two braziers: the Pootal of the title art and the lore bible.
   buildRunePootal() {
+    // The teaser gate stands in every realm. Everything below is the fallback if its files do not load.
+    if (this.pootalGateKit) return buildPootalGate(this.pootalGateKit, this.zone?.id);
     const group = new THREE.Group(), zone = this.zone?.id || 'hearth';
     const stone = new THREE.MeshStandardMaterial({ color: POOTAL_STONE[zone] || POOTAL_STONE.hearth, roughness: 0.96, flatShading: true });
     const dark = new THREE.MeshStandardMaterial({ color: 0x6a6456, roughness: 1, flatShading: true });
