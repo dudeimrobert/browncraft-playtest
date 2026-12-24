@@ -63,5 +63,5 @@ if(G?.YARD){
 // The realm asks for clear ground while it loads, before the player exists. This once stopped the Sluice loading.
 {const {sluiceMethods}=await import('../assets/drowned-sluice-world.js');const w={...sluiceMethods,sluiceBedView:{},sluiceBed:false,state:{sluice:normalizeSluice({})}};
  yes(w.canOccupySluice(SLUICE_SPAWN.x,SLUICE_SPAWN.z),'Sluice loads with no player yet');no(w.canOccupySluice(4,17),'no player, no bed');}
-yes(WICK_YARD.solids.length===8);
+yes(WICK_YARD.solids.length===9);
 console.log(`PASS: field expansion, ${checks} route and rule checks. Walkable dry bed ${Math.round(bedCells/16)} m2.`);

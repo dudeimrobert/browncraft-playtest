@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {createKit,clearInstances,carve} from './expansion-kit.js';
 import {asset} from './siltworks.js';
+import {detailBellows,detailSiltworks,detailTailrace,detailPumpRoom,detailKeeperTable} from './expansion-details.js';
 import {bellowsTarget,spanY,GAUGE_YARD,GAUGE_YARD_PUMP,BED_FLOOR,SLUICE_BED,rampY} from './field-expansion.js';
 const HALF=Math.PI/2,TAU=Math.PI*2,clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);};
 
@@ -55,7 +56,7 @@ export function mountBellowsYard(group){
  const wick=glow(0xffc25a,1.2);for(const [x,z] of [[21.2,3.2],[28.6,3.2],[36.5,3.3],[21.2,-9.2]])k.lamp(woodD,iron,wick,x,Y,z,1.5);
  const puffGeo=k.own(new T.IcosahedronGeometry(1,1)),puffMat=k.own(new T.MeshStandardMaterial({color:0x8a6540,roughness:1,transparent:true,opacity:.62,depthWrite:false})),N=30,puffs=new T.InstancedMesh(puffGeo,puffMat,N),O=new T.Object3D();puffs.frustumCulled=false;puffs.raycast=()=>{};puffs.name='The Brown, rising from the spines';k.root.add(puffs);
  const heat=k.light(0xff7a2c,8,13,26,Y+1.6,1.2);k.light(0xffb868,7,10,32,Y+3.4,2.6);
- k.finish();
+ detailBellows(k,{Y,pleats,board,fire});k.finish();
  let open=.34,last=null,plume=0;
  const pose=()=>{const L=1.5+open*3;for(let i=0;i<11;i++){const t=i/10,g=pleats[i];g.position.set(x0+.15+t*L,Y+1.45+t*.6,BZ);g.scale.x=L/10/.34*1.04;}
   const bx=x0+.4+L;board.position.set(bx,Y+2.05,BZ);rocker.rotation.z=-.16+open*.3;const tip=33+2.6*Math.cos(rocker.rotation.z);link.position.set((bx+.2+Math.min(tip,bx+.6))/2,Y+4.1,BZ);link.scale.y=1.1;drum.rotation.x=open*4.2;};
@@ -126,7 +127,7 @@ export function mountSiltworksYard(group){
  const uni={tm:{value:0}},stream=k.own(new T.ShaderMaterial({uniforms:uni,vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 p;uniform float tm;void main(){float e=smoothstep(2.6,1.5,abs(p.x-21.+.35*sin(p.z*.35)));float w=sin(p.x*7.+sin(p.z*1.7-tm*2.)*1.4)+sin(p.z*2.1-tm*3.+p.x*2.);vec3 c=mix(vec3(.12,.17,.12),vec3(.17,.42,.44),e)+smoothstep(1.35,2.,w)*e*vec3(.10,.15,.14);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
  const pl=new T.Mesh(k.own(new T.PlaneGeometry(6.4,46)),stream);pl.rotation.x=-HALF;pl.position.set(21,-5.6,-3);pl.raycast=()=>{};k.root.add(pl);
  for(let i=0;i<40;i++)rock(rnd()<.6?brick:stoneD,(i%2?18.6:23.6)+(rnd()-.5)*.7,-5.3+rnd()*.7,-25+rnd()*44,.4+rnd()*.5,.8);
- k.light(0xff8a3a,16,10,38.3,Y+1.6,-9.8);k.light(0xffb868,9,9,29.7,Y+2.1,-8.6);k.finish();const machines=dressYardWithPass29(k,group);
+ k.light(0xff8a3a,16,10,38.3,Y+1.6,-9.8);k.light(0xffb868,9,9,29.7,Y+2.1,-8.6);detailSiltworks(k,{Y});k.finish();const machines=dressYardWithPass29(k,group);
  // Ridges and scrub that stood on this ground fold away as their models arrive.
  const rects=[[17.4,48,-22,8]];let next=0;
  return {root:k.root,update(time){if(time>next&&next<30){next=time+.5;clearInstances(group,rects,o=>/^Assfall (ridge|dry|cutbank)/.test(o.name)&&(!/cutbank/.test(o.name)));}
@@ -138,7 +139,7 @@ const PIT=SLUICE_BED.map(([a,b,c,d])=>[a-.95,b+.95,c-.95,d+.95]);PIT.push([-1.75
 const inPit=(x,z)=>Math.max(...PIT.map(([a,b,c,d])=>Math.min(x-a,b-x,z-c,d-z)));
 export function mountSluiceBed(group){
  const k=createKit('Drowned Sluice | dry tailrace'),{mat,glow,box,cyl,rock,beam,tube,rnd,part,put}=k;group.add(k.root);
- const dry=new T.Group();dry.name='Dry tailrace dressing';k.root.add(dry);
+ const dry=new T.Group();dry.name='Dry tailrace dressing';dry.userData.still=true;k.root.add(dry);
  const wood=mat('wood',0xffffff),woodD=mat('wood',0x9a7a60),wet=mat('wet',0xffffff),moss=mat('moss',0xffffff),bark=mat('wet',0xb58a64),barkD=mat('wet',0x86613f),iron=mat('rust',0x7a6a60),red=mat('kraft',0xc4553a),cream=mat('kraft',0xf3e4c0),stone=mat('clay',0x97a08f),stoneD=mat('clay',0x707a6c),rope=mat('kraft',0xcbb084),fire=glow(0xffc05a,1.4),mud=mat('peat',0xd9c19a,{side:T.DoubleSide,vertexColors:true}),reed=mat('moss',0xb7bf6b);
  // The pit. A finer sheet than the dam's bed, sinking to the walkable floor.
  const X0=-2,X1=18.6,Z0=3.6,Z1=23.4,nx=68,nz=66,pos=[],col=[],ix=[];
@@ -177,11 +178,11 @@ export function mountSluiceBed(group){
  for(const [x,z] of [[10.4,6.3],[17.1,8.2]])for(let i=0;i<7;i++){const a=i*.9+.3,l=.75+rnd()*.5;tube(i%2?bark:barkD,[[x,.9,z],[x+Math.cos(a)*l*.6,.32,z+Math.sin(a)*l*.6],[x+Math.cos(a)*l*1.25,-.04,z+Math.sin(a)*l*1.25]],.13,12,7);}
  const c=k.curve(A);for(let i=0;i<40;i++){const p=c.getPoint(.1+rnd()*.8);k.ball(moss,p.x+(rnd()-.5)*.6,p.y+.32+rnd()*.12,p.z+(rnd()-.5)*.7,.16+rnd()*.2,.09+rnd()*.07,.16+rnd()*.2,6);}
  for(let i=0;i<12;i++){const p=c.getPoint(.22+i*.05);beam(reed,[p.x,p.y-.3,p.z+(rnd()-.5)*.5],[p.x+(rnd()-.5)*.2,p.y-.75-rnd()*.55,p.z+(rnd()-.5)*.6],.022,4);}
- k.light(0xffb964,8,8,-1.9,1.9,14.6);k.finish();
+ k.light(0xffb964,8,8,-1.9,1.9,14.6);const bedLamp=k.light(0xffbd70,22,11,6.4,BED_FLOOR+2.3,17.6);detailTailrace(k,{F:BED_FLOOR,dry,inPit,arch:A});k.finish();
  // Under the service crossing the deck hides the player, so a ring shows through it.
  const ring=new T.Mesh(k.own(new T.RingGeometry(.5,.6,36)),k.own(new T.MeshBasicMaterial({color:0xffd489,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false})));ring.name='Dry tailrace | position ring';ring.rotation.x=-Math.PI/2;ring.renderOrder=20;ring.visible=false;ring.raycast=()=>{};k.root.add(ring);
  let next=0;
- return {root:k.root,update(time,state,at,below){const shut=!state.gate;
+ return {root:k.root,update(time,state,at,below){const shut=!state.gate;bedLamp.intensity=shut?22:0;
   const hid=!!(below&&at&&at.x<3.4&&at.z<14.6),o=ring.material.opacity+((hid?.85:0)-ring.material.opacity)*.12;ring.material.opacity=o;ring.visible=o>.02;if(at&&ring.visible)ring.position.set(at.x,BED_FLOOR+.06,at.z);
   const scraps=group.getObjectByName('Sluice | trapped waterline cardboard scraps');if(scraps)scraps.visible=!shut;
   if(time>=next&&next<30){next=time+.5;clearInstances(group,[[-9.9,-1.5,12.2,14.4]],o=>/^Organic field/.test(o.name));}
@@ -217,13 +218,13 @@ export function buildPumpRoom(mill){
  for(let i=0;i<9;i++)box(cream,-.9+rnd()*2.2,.012,.2+rnd()*2.6,.3,.012,.22,rnd()*3);
  // Threshold and the ledge outside.
  box(woodD,0,-.02,D+.2,1.7,.12,.7);box(mat('path',0xb89c78),0,-.2,D+1.3,5.4,.2,2.4);
- for(const [x,y,z,c,i,d] of [[0,3.3,-.6,0xffe2bd,15,9],[1.7,2.05,-2.8,0xffbe66,5,4],[3.7,1.5,-2.7,0xff9d42,4,3.4],[-2.6,2.8,-.4,0xd7f0e6,6,5],[0,2.8,3.4,0xfff0d2,8,6]])k.light(c,i,d,x,y,z);
+ for(const [x,y,z,c,i,d] of [[0,3.3,-.6,0xffe2bd,26,10],[1.7,2.05,-2.8,0xffbe66,5,4],[3.7,1.5,-2.7,0xff9d42,4,3.4],[-2.6,2.8,-.4,0xd7f0e6,6,5],[0,2.8,3.4,0xfff0d2,8,6]])k.light(c,i,d,x,y,z);
  // The approved sheet, pinned over the desk. Blank paper if the file is missing.
  const paper=k.own(new T.MeshBasicMaterial({color:0xd3a566})),sheet=new T.Mesh(k.own(new T.PlaneGeometry(.935,1.17)),paper);sheet.position.set(3.0,1.78,-D+.03);sheet.name='Night shift log';k.root.add(sheet);
  let gone=false;new T.TextureLoader().loadAsync(new URL('./models/scenery/gauge-generated-signs/pump03-night-shift-log.jpg',import.meta.url).href).then(t=>{if(gone){t.dispose();return;}k.own(t);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;paper.map=t;paper.color.set(0xffffff);paper.needsUpdate=true;}).catch(()=>{});
  // The screen shows the hut receiver's own picture. One receiver, one switch.
  const panel=mill?.receiver,screen=panel?new T.Mesh(k.own(new T.PlaneGeometry(.678,.51)),panel.material):null;if(screen){screen.position.set(1.86,1.34,-2.505);k.root.add(screen);}
- k.finish();
+ detailPumpRoom(k);k.finish();
  return {group:k.root,screen,update(time){const s=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;spin[0].rotation.z=s?0:Math.sin(time*.4)*.06;mill?.tickReceiver?.(s);},dispose(){gone=true;k.dispose();}};
 }
 
@@ -240,5 +241,5 @@ export function dressKeeperRoom(group){
  for(const [x,z] of [[4.35,3.35],[4.5,3],[3.9,3.6]])for(let i=0;i<6;i++)beam(reed,[x+(rnd()-.5)*.16,0,z+(rnd()-.5)*.16],[x+(rnd()-.5)*.55,.7+rnd()*.5,z+(rnd()-.5)*.5],.018,5);
  // Boardwalk outside the door.
  k.boards([wood,woodD],[-.95,.95,4.05,7.2],-.06,'x',.38,.1);for(const x of [-1.05,1.05])for(const z of [4.7,6.3])cyl(woodD,x,.18,z,.12,.9,.11,10);put(new T.PlaneGeometry(16,6),mat(null,0x263c36,{roughness:.3}),0,-.32,7.2,-HALF);
- k.finish();return ()=>k.dispose();
+ detailKeeperTable(k);k.finish();return ()=>k.dispose();
 }

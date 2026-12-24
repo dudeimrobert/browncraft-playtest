@@ -9,8 +9,18 @@ Branch staging/field-sites-expanded, on top of staging r2 c31b2ac. Not live. Add
 - Drowned Sluice. A plank walk and steps lead down to the dry riverbed before the gate opens. It runs under the service crossing. It floods and closes when the gate opens. A root arch stands over the far path.
 - Keeper's House. A chart table near the door.
 
+## Detail pass (J-016, 2026-12-24)
+- Every piece has softened edges, a slight colour change from piece to piece and contact shading baked in when the area loads. These add no draw calls.
+- Bellows yard: exposed brick, iron hoops, ladder, laced and bound pleats, fuel stack, sacks, tools, new wicks hung at the doorway, posts and chain along the drop.
+- Siltworks yard: brick courses, lit windows, ladle, cooling bars, roof vent, gate wheels on the pools, cattails, lily pads, sample jars, barrels and a rope rail.
+- Riverbed: lifted mud, standing water, bank roots, net and a lit lamp on the skiff, anchor and chain, broken crate, mussels. The arch has shelf fungus, ferns and small lit caps.
+- Pump House 03: panelled walls, flanged pipes, pressure dials, jar shelf, spanners, desk papers, a mat and wiring. The approved log is unobstructed.
+- Keeper's table: dividers, lens, candle, rolled charts, pins and thread, notebooks, a crate and boots.
+- Four small collision areas were added for the new props. The walkable bed is now about 99 square metres.
+- The detail code is in assets/expansion-details.js. There is no new lettering or player text.
+
 ## Changes from the approved plans
-- The riverbed is about 104 square metres, not 395. The real r2 dam holds deep water on the Pootal side, so the dry side is smaller than the plan assumed.
+- The riverbed is about 99 square metres, not 395. The real r2 dam holds deep water on the Pootal side, so the dry side is smaller than the plan assumed.
 - The two plain settling tanks in the Siltworks yard became one Pass 29 pump tower.
 - A pale ring shows the player's position under the service crossing, because the deck hides them.
 

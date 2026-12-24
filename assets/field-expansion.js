@@ -12,7 +12,7 @@ const near=(cx,cz,r,x,z)=>Math.hypot(x-cx,z-cz)<r;
 // ---- Last Wick Refuge: the Great Bellows yard, beside the refuge.
 export const WICK_YARD={rect:[20,37.2,-10,4],door:[-.1,2.1],kiln:[26,-4.4,3.45],
  // The wall either side of the doorway, hatch, coal box, bellows, hose, rope drum, courtyard table.
- solids:[[20,20.35,-10,-.1],[20,20.35,2.1,4],[24.8,27.2,-1.2,-.35],[21.9,23.2,-3.1,-2.1],[29.7,35.4,-7.9,-1.3],[29,34.9,-2.9,.75],[34.3,36.6,.75,2.25],[11.6,14.4,.35,2.05]]};
+ solids:[[20,20.35,-10,-.1],[20,20.35,2.1,4],[24.8,27.2,-1.2,-.35],[21.9,23.2,-3.1,-2.1],[29.7,35.4,-7.9,-1.3],[29,34.9,-2.9,.75],[34.3,36.6,.75,2.25],[29.4,33.6,-10,-8.95],[11.6,14.4,.35,2.05]]};
 export const wickYardFloor=(x,z)=>inside(WICK_YARD.rect,x,z);
 export const wickYardSolid=(x,z)=>near(...WICK_YARD.kiln,x,z)||WICK_YARD.solids.some(r=>inside(r,x,z));
 // How far the bellows stands open, 0 shut to 1 wide. It follows the heat clock that already runs the flues.
@@ -30,7 +30,7 @@ export const spanY=x=>1.5+.55*Math.sin(Math.PI*clamp((x-17)/8));
 export const GAUGE_YARD_PUMP=[40.7,-4,.82];                                      // x, z, scale of the second pump tower
 export const GAUGE_YARD_TANKS=[];                                                  // replaced by the pump tower
 // Foundry, its shed and hopper, mould stack, pools, awning posts and bench, return pipe.
-export const GAUGE_YARD_SOLIDS=[[39.05,42.4,-6.5,-1.5],[33.8,42.8,-16.3,-10.85],[31.9,34.2,-16.2,-12.6],[35,36.9,-11,-10.3],[27.8,37,-7.5,-.3],[27.5,27.9,-10.8,-10.4],[31.6,32,-10.8,-10.4],[27.5,27.9,-8.9,-8.5],[31.6,32,-8.9,-8.5],[28.3,31.1,-10.1,-9.1],[25,40.8,2,3]];
+export const GAUGE_YARD_SOLIDS=[[41.2,43.5,-10.9,-9.3],[39.05,42.4,-6.5,-1.5],[33.8,42.8,-16.3,-10.85],[31.9,34.2,-16.2,-12.6],[35,36.9,-11,-10.3],[27.8,37,-7.5,-.3],[27.5,27.9,-10.8,-10.4],[31.6,32,-10.8,-10.4],[27.5,27.9,-8.9,-8.5],[31.6,32,-8.9,-8.5],[28.3,31.1,-10.1,-9.1],[25,40.8,2,3]];
 export const gaugeYardSolid=(x,z)=>GAUGE_YARD_TANKS.some(t=>near(...t,x,z))||GAUGE_YARD_SOLIDS.some(r=>inside(r,x,z));
 
 // ---- Drowned Sluice: a walkable dry tailrace. It lies east of the dam, so it is dry only while the gate is shut.
@@ -38,7 +38,7 @@ export const BED_FLOOR=-2.7;
 export const SLUICE_BANKWAY=[[-9.6,-2,12.35,13.95],[-2.3,-.2,12.35,13.95]];      // plank walk over the headwater, landing on the levee
 export const SLUICE_RAMP=[-1.7,-.2,13.6,18.2];                                     // steps down, along the levee
 export const SLUICE_BED=[[-.2,12.6,15,22],[12.6,17.3,15,18],[-1.7,-.2,17.9,22],[-.2,2.5,4.9,15.2]];
-export const SLUICE_BED_SOLIDS=[[5.3,9.9,17.7,20.1],[3.35,3.85,15.95,16.45]];      // skiff, flood marker
+export const SLUICE_BED_SOLIDS=[[15.8,17.3,15,16],[6.6,8.7,20.2,22],[5.3,9.9,17.7,20.1],[3.35,3.85,15.95,16.45]];      // skiff, flood marker
 export const SLUICE_ARCH=[[10.4,6.3,.75],[17.1,8.2,.75]];                          // the root's two feet
 export const RAMP_FLIP=16.2;
 export const rampY=z=>BED_FLOOR*clamp((z-14)/(17.7-14));
