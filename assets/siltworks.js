@@ -2,7 +2,8 @@ import {deckX,deckY,YARD} from './burden-gauge.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const active=new Map();
-function asset(name){
+// Shared with the Siltworks yard, so both sides of the stream use the same models.
+export function asset(name){
  if(!active.has(name))active.set(name,new GLTFLoader().loadAsync(new URL('./models/scenery/'+name+'.glb',import.meta.url).href).then(r=>r.scene).catch(e=>{active.delete(name);throw e}));
  return active.get(name).then(o=>o.clone(true))
 }

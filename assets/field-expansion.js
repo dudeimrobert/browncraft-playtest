@@ -27,9 +27,10 @@ export function bellowsTarget(view){
 export const GAUGE_YARD={rect:[25,43.5,-17,3],height:1.5};
 export const GAUGE_SPAN={rect:[16.6,25.4,-15.2,-12.8]};
 export const spanY=x=>1.5+.55*Math.sin(Math.PI*clamp((x-17)/8));
-export const GAUGE_YARD_TANKS=[[40.4,-6.2,1.55],[40.4,-1.6,1.55]];
+export const GAUGE_YARD_PUMP=[40.7,-4,.82];                                      // x, z, scale of the second pump tower
+export const GAUGE_YARD_TANKS=[];                                                  // replaced by the pump tower
 // Foundry, its shed and hopper, mould stack, pools, awning posts and bench, return pipe.
-export const GAUGE_YARD_SOLIDS=[[33.8,42.8,-16.3,-10.85],[31.9,34.2,-16.2,-12.6],[35,36.9,-11,-10.3],[27.8,37,-7.5,-.3],[27.5,27.9,-10.8,-10.4],[31.6,32,-10.8,-10.4],[27.5,27.9,-8.9,-8.5],[31.6,32,-8.9,-8.5],[28.3,31.1,-10.1,-9.1],[25,40.8,2,3]];
+export const GAUGE_YARD_SOLIDS=[[39.05,42.4,-6.5,-1.5],[33.8,42.8,-16.3,-10.85],[31.9,34.2,-16.2,-12.6],[35,36.9,-11,-10.3],[27.8,37,-7.5,-.3],[27.5,27.9,-10.8,-10.4],[31.6,32,-10.8,-10.4],[27.5,27.9,-8.9,-8.5],[31.6,32,-8.9,-8.5],[28.3,31.1,-10.1,-9.1],[25,40.8,2,3]];
 export const gaugeYardSolid=(x,z)=>GAUGE_YARD_TANKS.some(t=>near(...t,x,z))||GAUGE_YARD_SOLIDS.some(r=>inside(r,x,z));
 
 // ---- Drowned Sluice: a walkable dry tailrace. It lies east of the dam, so it is dry only while the gate is shut.

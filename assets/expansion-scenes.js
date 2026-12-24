@@ -2,7 +2,8 @@
 // No lettering and no drawn art in here. Signs stay with ImageGen.
 import * as T from 'three';
 import {createKit,clearInstances,carve} from './expansion-kit.js';
-import {bellowsTarget,spanY,GAUGE_YARD,GAUGE_YARD_TANKS,BED_FLOOR,SLUICE_BED,rampY} from './field-expansion.js';
+import {asset} from './siltworks.js';
+import {bellowsTarget,spanY,GAUGE_YARD,GAUGE_YARD_PUMP,BED_FLOOR,SLUICE_BED,rampY} from './field-expansion.js';
 const HALF=Math.PI/2,TAU=Math.PI*2,clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);};
 
 export function mountBellowsYard(group){
@@ -67,6 +68,21 @@ export function mountBellowsYard(group){
  },dispose(){puffs.dispose();cuts.forEach(c=>c.dispose());k.dispose();}};
 }
 
+// The yard's pump tower, water wheel and relief valve are Pass 29's own models, cloned. Clones share geometry and textures.
+function dressYardWithPass29(k,group){
+ const site=new T.Group();site.name='Siltworks yard | Pass 29 machinery';k.root.add(site);let rotor=null,dead=false;
+ const [x,z,s]=GAUGE_YARD_PUMP,Y=GAUGE_YARD.height,pump=new T.Group();pump.position.set(x,Y,z);pump.rotation.y=-HALF;pump.scale.setScalar(s);site.add(pump);
+ const local=new T.Group();local.position.set(-7.1,-Y,10.6);pump.add(local);
+ const shadows=o=>o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.raycast=()=>{};}});
+ const pour=k.own(new T.MeshStandardMaterial({color:0x8fd0d6,roughness:.3,emissive:0x1f4f55,emissiveIntensity:.5}));
+ for(let i=0;i<3;i++){const c=new T.CatmullRomCurve3([[7.95+i*.62,4.12,-9.75],[7.95+i*.62,4.1,-9.25],[8+i*.6,3.7,-8.98],[8.05+i*.55,3.2,-8.94]].map(v=>new T.Vector3(...v)));local.add(new T.Mesh(k.own(new T.TubeGeometry(c,14,.085,7)),pour));}
+ [0x8a4b26,0x7c9a35,0x35a3a5].forEach((c,i)=>{const d=new T.Mesh(k.own(new T.CircleGeometry(.344,32)),k.own(new T.MeshStandardMaterial({color:c,roughness:.4,emissive:c,emissiveIntensity:.35})));d.position.set(5.95,3.24+(2-i)*1.02,-9.606+(2-i)*.101);local.add(d);});
+ Promise.all(['plant','rotor','gauge-foundry-wheel'].map(asset)).then(([plant,wheel,valve])=>{
+  if(dead)return;[plant,wheel,valve].forEach(shadows);local.add(plant);wheel.position.set(8.6,2.81,-9.72);local.add(wheel);rotor=wheel;
+  valve.name='Yard relief valve';valve.scale.setScalar(.62);valve.position.set(33,Y+1.62,2.62);valve.rotation.x=-.18;site.add(valve);site.userData.loaded=true;
+ }).catch(e=>console.warn('Yard machinery unavailable',e));
+ return {update(t){if(rotor)rotor.rotation.z=-t*.64;},dispose(){dead=true;site.removeFromParent();}};
+}
 export function mountSiltworksYard(group){
  const k=createKit('Burden Gauge | Siltworks yard'),{mat,glow,box,cyl,rock,beam,tube,collars,rnd,part,put}=k,Y=GAUGE_YARD.height;group.add(k.root);
  const wood=mat('wood',0xc79a70),woodD=mat('wood',0x7d5638),pale=mat('kraft',0xe9d1a4),iron=mat('rust',0x574a46),red=mat('corrugation',0xd8674a),redD=mat('corrugation',0xb24f38),teal=mat('jade',0x7fb3a6),brass=mat('brass',0xe8b662),brick=mat('clay',0xb3583c),stone=mat('clay',0xc9b392),stoneD=mat('clay',0x9d8568),cream=mat('kraft',0xf6e6c4),scarlet=mat('kraft',0xcf4f36),coal=mat(null,0x2b2523),green=mat('moss',0xa9b45a),rope=mat('kraft',0xcaa876);
@@ -93,11 +109,12 @@ export function mountSiltworksYard(group){
  for(let i=0;i<2;i++)for(let j=0;j<2;j++)box(iron,px-1.51+i*3.02,Y+.5,pz-1.75+j*3.5,.5,.1,.9);
  for(let i=0;i<30;i++){const a=px-4.2+rnd()*2.4,z=pz-3+rnd()*6;box(mat(null,0x8b7134),a,Y+.295,z,.2+rnd()*.5,.012,.05,rnd()*3);}
  for(let i=0;i<26;i++){const x=px-1.1+rnd()*2.2,z=pz-3+rnd()*6;beam(green,[x,Y+.2,z],[x+(rnd()-.5)*.35,Y+.75+rnd()*.45,z+(rnd()-.5)*.35],.028,5);}
- // Settling tanks.
- for(const [x,z] of GAUGE_YARD_TANKS){cyl(brass,x,Y+1.6,z,1.38,2.8,1.38,24);cyl(brass,x,Y+3.25,z,1.38,.5,.6,24);for(const y of [.45,1.6,2.75])cyl(iron,x,Y+y,z,1.45,.18,1.45,24);cyl(iron,x,Y+3.6,z,.34,.3,.34,12);for(let i=0;i<4;i++){const a=i*HALF+.6;box(woodD,x+Math.cos(a)*1.15,Y+.15,z+Math.sin(a)*1.15,.3,.34,.3);}cyl(cream,x-1.42,Y+1.9,z,.3,.1,.3,16,0,HALF);}
  // Pipes. Overhead from the foundry, low along the south edge, out over the cliff to the intake.
- const a1=[[36.6,Y+3.1,-11.7],[36.4,Y+3.5,-9.6],[38.8,Y+3.7,-8.4],[40.4,Y+3.75,-6.4]],a2=[[40.4,Y+3.75,-6],[40.4,Y+3.9,-3.9],[40.4,Y+3.75,-1.8]],a3=[[40.4,Y+.75,-.3],[40.1,Y+.72,1.9],[38,Y+.72,2.5],[28,Y+.72,2.5],[25.6,Y+.6,2.3],[24.4,Y-.6,1.2],[24.1,Y-2.6,-.6],[24.2,-2.6,-2.2]];
- for(const [p,r,n] of [[a1,.26,6],[a2,.24,4],[a3,.32,15]]){tube(brass,p,r,70,12);collars(iron,p,r*1.3,n,.16);}for(const x of [29,32.5,36])box(stoneD,x,Y+.2,2.5,.5,.42,.6);
+ // Red main with a thin green line beside it and orange bands, the way Pass 29 runs its pipe.
+ const pipeR=mat('kraft',0xf0694a),pipeT=mat('kraft',0x5cc9b8),band=mat('kraft',0xffa24e);
+ const over=[[36.6,Y+3.1,-11.7],[36.5,Y+3.6,-10.2],[38.2,Y+4.05,-8.6],[40.1,Y+4.05,-7.2],[40.75,Y+3.9,-5.5]],out=[[40.7,Y+.95,-1.9],[40.6,Y+.78,.6],[39.6,Y+.72,2.3],[37,Y+.72,2.5],[28,Y+.72,2.5],[25.6,Y+.6,2.3],[24.4,Y-.6,1.2],[24.1,Y-2.6,-.6],[24.2,-2.6,-2.2]];
+ for(const [p,q,n] of [[over,.3,7],[out,.32,16]]){tube(pipeR,p,q,80,14);collars(band,p,q*1.32,n,.2);tube(pipeT,p.map(([x,y,z])=>[x,y+q+.17,z-.12]),.1,80,8);}
+ cyl(band,33,Y+1.02,2.5,.16,.62,.13,12);cyl(band,33,Y+.72,2.5,.44,.62,.44,14,0,HALF);cyl(band,33,Y+1.5,2.5,.24,.5,.24,14,HALF);for(const x of [29,31.6,34.4,37])box(stoneD,x,Y+.2,2.5,.5,.42,.6);
  box(stone,24.75,-1.6,-3.6,.9,4.2,3.6);for(let i=0;i<8;i++)box(iron,24.24,-1.7,-5.1+i*.43,.1,3,.1);for(const y of [-3.1,-.3])box(iron,24.22,y,-3.6,.14,.16,3.4);
  // Awning, bench and what the last crew left.
  for(let i=0;i<8;i++)box(i%2?scarlet:cream,27.72+i*.56,Y+2.5-Math.abs(i-3.5)*.02,-9.65,.55,.05,2.5,0,.16);for(const x of [27.7,31.8])for(const z of [-10.6,-8.7])box(woodD,x,Y+1.2,z,.15,2.45,.15);k.table(wood,woodD,29.7,Y,-9.6,2.7,.85);for(const [x,z] of [[28.9,-9.5],[29.6,-9.8],[30.5,-9.55]])cyl(cream,x,Y+.93,z,.1,.17,.12,12);box(teal,30.1,Y+.95,-9.4,.42,.2,.26,.3);
@@ -109,11 +126,11 @@ export function mountSiltworksYard(group){
  const uni={tm:{value:0}},stream=k.own(new T.ShaderMaterial({uniforms:uni,vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 p;uniform float tm;void main(){float e=smoothstep(2.6,1.5,abs(p.x-21.+.35*sin(p.z*.35)));float w=sin(p.x*7.+sin(p.z*1.7-tm*2.)*1.4)+sin(p.z*2.1-tm*3.+p.x*2.);vec3 c=mix(vec3(.12,.17,.12),vec3(.17,.42,.44),e)+smoothstep(1.35,2.,w)*e*vec3(.10,.15,.14);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
  const pl=new T.Mesh(k.own(new T.PlaneGeometry(6.4,46)),stream);pl.rotation.x=-HALF;pl.position.set(21,-5.6,-3);pl.raycast=()=>{};k.root.add(pl);
  for(let i=0;i<40;i++)rock(rnd()<.6?brick:stoneD,(i%2?18.6:23.6)+(rnd()-.5)*.7,-5.3+rnd()*.7,-25+rnd()*44,.4+rnd()*.5,.8);
- k.light(0xff8a3a,16,10,38.3,Y+1.6,-9.8);k.light(0xffb868,9,9,29.7,Y+2.1,-8.6);k.finish();
+ k.light(0xff8a3a,16,10,38.3,Y+1.6,-9.8);k.light(0xffb868,9,9,29.7,Y+2.1,-8.6);k.finish();const machines=dressYardWithPass29(k,group);
  // Ridges and scrub that stood on this ground fold away as their models arrive.
  const rects=[[17.4,48,-22,8]];let next=0;
  return {root:k.root,update(time){if(time>next&&next<30){next=time+.5;clearInstances(group,rects,o=>/^Assfall (ridge|dry|cutbank)/.test(o.name)&&(!/cutbank/.test(o.name)));}
-   uni.tm.value=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?0:time;fire.emissiveIntensity=1.35+Math.sin(time*5.1)*.12+Math.sin(time*8.7)*.08;},dispose(){k.dispose();}};
+   uni.tm.value=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?0:time;fire.emissiveIntensity=1.35+Math.sin(time*5.1)*.12+Math.sin(time*8.7)*.08;machines.update(uni.tm.value);},dispose(){machines.dispose();k.dispose();}};
 }
 
 // Distance inside the dug-out floor, positive inside. Shared by the pit mesh and the cut in the dry bed.
