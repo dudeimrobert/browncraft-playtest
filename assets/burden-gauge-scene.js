@@ -18,7 +18,7 @@ export function buildBurdenGaugeScene(){
  const group=new T.Group();group.name='Burden Gauge | Assfall Steppes';
  const material=(color,roughness=.92,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const stone=[0x54443d,0x634e43,0x795b49,0x8b6f57,0x967755].map(c=>material(c));
- const dust=[0xc4a27b,0x9f7e60,0xa1896b,0xac8e6f,0xa88968,0x997454,0xb7936b,0xc69862,0xbe9062,0xc29772].map(c=>material(c));
+ const dust=[0xc4a27b,0x9f7e60,0xa1896b,0xac8e6f,0xa88968,0x997454,0xb7936b,0xc69862,0xbe9062,0xc29772,0xc49c68,0xc49c68].map(c=>material(c));
  const iron=material(0x343c3a,.7,.5), copper=material(0xa2663e,.54,.55), brass=material(0xe2a955,.48,.55);
  const paint=material(0xddb06a), wood=material(0x564335), marking=material(0x5f2a20);
  const lamp=new T.MeshStandardMaterial({color:0xffcf78,emissive:0xffa64b,emissiveIntensity:.57});
@@ -63,7 +63,7 @@ export function buildBurdenGaugeScene(){
  const stock={};const begin=(p=group)=>p.children.length, capture=(from,p=group)=>p.children.slice(from);
  box(0,SILT?-8.2:-4.2,0,120,1,108,stone[0]);
  GAUGE_SURFACES.forEach(({rect:[a,b,c,d],height,kind},i)=>{
-  if(SILT&&kind==="ascent")return;const at=z=>typeof height==='function'?height(z):height;
+  if(SILT&&(kind==="ascent"||kind==="span"))return;const at=z=>typeof height==='function'?height(z):height;
   const verts=[],ids=[];
   const cuts=kind==='descent'?[c,-8,4,d]:[c,d];
   for(let j=0;j<cuts.length;j++){
@@ -189,7 +189,7 @@ export function buildBurdenGaugeScene(){
  dressGaugeMechanisms(group,low,high,wheel);
  dressFieldMaterials(group,[['gauge-dry-clay',stone,0xad9981],['gauge-swept-path',dust,0xffffff]]);
  const fieldAir=mountFieldAtmosphere(group,'gauge');
- const landscape=mountGaugeLandscape(group,SILT?GAUGE_SURFACES.filter(s=>s.kind!=="ascent"):GAUGE_SURFACES,horizonFallback);
+ const landscape=mountGaugeLandscape(group,SILT?GAUGE_SURFACES.filter(s=>s.kind!=="ascent"&&s.kind!=="span"):GAUGE_SURFACES,horizonFallback);
  const routeArt=SILT?null:mountGaugeRouteArt(group,GAUGE_SURFACES,routeStrips);
  const fixtures=mountGaugeFixtures(group,{relief,gate,shoreGate},stock,lampSpots);
  const worksiteStory=mountFieldWorksiteStory(group,"gauge",fixtures);

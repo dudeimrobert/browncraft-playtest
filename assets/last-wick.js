@@ -1,4 +1,5 @@
 // Authored Emberpood field site. Pure rules, shared by scenery, collision and tests.
+import {expansionEnabled,wickYardFloor,wickYardSolid} from './field-expansion.js';
 export const WICK_SPAWN=[-17,13], WICK_POOTAL=[-17,9], WICK_RISE=.9;
 const clamp=n=>Math.max(0,Math.min(1,n));
 export const WICK_SURFACES=[
@@ -39,12 +40,12 @@ export function wickGround(x,z){
  return x>7&&z<=3?WICK_RISE*clamp((x-7)/3):0;
 }
 export const wickInLane=(x,z)=>WICK_SURFACES.some(s=>s.lane&&inside(s.rect,x,z)&&x>s.rect[0]&&x<s.rect[1]);
-export function wickCanOccupy(x,z,raw){
+export function wickCanOccupy(x,z,raw,yard=expansionEnabled()){
  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
  const s=normalizeWick(raw);
  return [[0,0],[.3,0],[-.3,0],[0,.3],[0,-.3]].every(([dx,dz])=>
-  WICK_SURFACES.some(f=>(!f.road||s.lamp)&&(!f.lane||s.vent)&&inside(f.rect,x+dx,z+dz))&&
-  !WICK_FIXTURES.some(r=>inside(r,x+dx,z+dz)));
+  (WICK_SURFACES.some(f=>(!f.road||s.lamp)&&(!f.lane||s.vent)&&inside(f.rect,x+dx,z+dz))||yard&&wickYardFloor(x+dx,z+dz))&&
+  !(yard&&wickYardSolid(x+dx,z+dz))&&!WICK_FIXTURES.some(r=>inside(r,x+dx,z+dz)));
 }
 export function wickUnlocked(atlas,pootalKeys,stage){
  const scraps=Array.isArray(atlas?.wick)?atlas.wick:[];

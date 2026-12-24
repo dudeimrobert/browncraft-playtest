@@ -2,10 +2,10 @@ import {fieldFlags} from './field-art-flags.js';
 import {mountFieldHorizon} from './field-horizon-art.js';
 import { fjartsRockNestPlan, wantsFjartsRockNests } from './fjarts-rock-nest-plan.js';
 import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
-import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=wick-1';
-import { sluiceMethods } from './drowned-sluice-world.js?v=wick-1';
+import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=expand-1';
+import { sluiceMethods } from './drowned-sluice-world.js?v=expand-1';
 import {gaugeCard,gaugeCanOccupy,gaugeGround,gaugeObjective,gaugeUnlocked,normalizeGauge} from './burden-gauge.js';
-import {gaugeMethods} from './burden-gauge-world.js?v=wick-1';
+import {gaugeMethods} from './burden-gauge-world.js?v=expand-1';
 import {normalizeWick,wickCard,wickGround,wickObjective,wickUnlocked} from './last-wick.js';
 import {wickMethods} from './last-wick-world.js';
 const isFieldSite=id=>id==='gauge'||id==='sluice'||id==='wick';
@@ -181,7 +181,7 @@ class World3D extends HTMLElement {
     this.ajolPaperTrees?.dispose();this.ajolPaperTrees=null;
     this.ajolPaperGrove?.dispose();this.ajolPaperGrove=null;
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.releaseWickScene();this.gaugeView?.dispose?.();this.gaugeView=null;
+    this.releaseSluiceScene();this.releaseWickScene();this.releaseGaugeScene();
     this.fieldHorizon?.dispose();this.fieldHorizon=null;
     cancelAnimationFrame(this._raf);
     this.ajolInterior?.dispose();
@@ -567,6 +567,7 @@ class World3D extends HTMLElement {
   }
 
   walkable(x, y) {
+    if(this.gaugeInterior)return this.gaugeInterior.canOccupy((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
     if(this.zone?.id==='gauge')return gaugeCanOccupy((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2,this.state.gauge);
     if(this.zone?.id==='wick')return this.canOccupyWick((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
     if(this.zone?.id==='sluice')return this.canOccupySluice((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
@@ -610,6 +611,7 @@ class World3D extends HTMLElement {
   gridOf(vx, vz) { return { x: (vx + this.w / 2) / TILE - 0.5, y: (vz + this.h / 2) / TILE - 0.5 }; }
   tileAt(v) { return { x: Math.floor((v.x + this.w / 2) / TILE), y: Math.floor((v.z + this.h / 2) / TILE) }; }
   freeAt(vx, vz) {
+    if(this.gaugeInterior)return this.gaugeInterior.canOccupy(vx,vz);
     if(this.zone?.id==='gauge')return gaugeCanOccupy(vx,vz,this.state.gauge);
     if(this.zone?.id==='wick')return this.canOccupyWick(vx,vz);
     if(this.zone?.id==='sluice')return this.canOccupySluice(vx,vz);
@@ -626,10 +628,10 @@ class World3D extends HTMLElement {
     }
     return this.walkable(t.x,t.y);
   }
-  groundY(v) { if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.zone?.id==='wick')return wickGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
+  groundY(v) { if(this.fieldInterior)return 0; if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.zone?.id==='sluice')return this.sluiceGroundY(v.x,v.z); if(this.zone?.id==='wick')return wickGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
 
   hubClearStep(obj,x,z) {
-    if(this.ajolInterior||this.bayouBelow||this.sluiceInterior||obj!==this.playerObj)return true;
+    if(this.ajolInterior||this.bayouBelow||this.fieldInterior||obj!==this.playerObj)return true;
     if(this.zone?.id==='stillwater'){
       const p=obj.position,a=this.gridOf(p.x,p.z),b=this.gridOf(x,z);
       const dockA=this.bayouSurface(a.x,a.y),dockB=this.bayouSurface(b.x,b.y);
@@ -1697,7 +1699,7 @@ class World3D extends HTMLElement {
     if(this.hearthPortal.userData.runes)this.hearthPortal.userData.runes.emissiveIntensity=active?1.2:.08;
   }
 
-  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&!this.sluiceInterior&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'||this.zone.id==='wick'?5:this.zone.id==='sluice'?6:8);}
+  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&!this.fieldInterior&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'||this.zone.id==='wick'?5:this.zone.id==='sluice'?6:8);}
   useClickedPootal(object){
     let node=object;
     while(node&&node!==this.hearthPortal)node=node.parent;
@@ -1881,7 +1883,7 @@ class World3D extends HTMLElement {
     this.ajolPaperTrees?.dispose();this.ajolPaperTrees=null;
     this.ajolPaperGrove?.dispose();this.ajolPaperGrove=null;
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.releaseWickScene();this.gaugeView?.dispose?.();this.gaugeView=null;
+    this.releaseSluiceScene();this.releaseWickScene();this.releaseGaugeScene();
     if(this.ajolInterior)this.leaveAjolTent({quiet:true});
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
     this.fieldHorizon?.dispose();this.fieldHorizon=null;
@@ -2229,7 +2231,7 @@ class World3D extends HTMLElement {
       ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
       ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
       ray.setFromCamera(ndc, this.camera);
-      if(this.ajolInterior||this.bayouBelow||this.sluiceInterior)return;
+      if(this.ajolInterior||this.bayouBelow||this.fieldInterior)return;
       const candidates = [...(this.hearthPortal?[this.hearthPortal]:[]), ...(this.enemies?.filter(e => e.hp > 0 || (e.lootable && !e.looted)).map(e => e.obj) || []), ...(this.realmCaches||[]).filter(c=>!c.opened).map(c=>c.obj)];
       const hits = ray.intersectObjects(candidates, true);
       if (!hits.length) { this.clearTarget(); return; }
@@ -2519,7 +2521,7 @@ class World3D extends HTMLElement {
 
   act(kind) {
     if(this.resting)return;
-    if(this.sluiceInterior&&!['interact','recenter'].includes(kind))return;
+    if(this.fieldInterior&&!['interact','recenter'].includes(kind))return;
     if((this.ajolInterior||this.bayouBelow)&&(!['interact','rest','recenter'].includes(kind)))return;
     if(kind==='boss-intro-close'){this.beginPendingBoss();return;}
     if(kind==='pootal-close'){this.closePootal();return;}
@@ -2547,7 +2549,7 @@ class World3D extends HTMLElement {
   }
 
   recenter(arrival=false) {
-    if(this.sluiceInterior){this.recenterSluiceKeeper();return;}
+    if(this.fieldInterior){this.recenterSluiceKeeper();return;}
     if(this.bayouBelow){this.recenterGullet();return;}
     if(this.ajolInterior){this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);this.controls.update();return;}
     const t = this.playerObj.position.clone().add(new THREE.Vector3(0, 1.3, 0));
@@ -2680,7 +2682,7 @@ class World3D extends HTMLElement {
       if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(k)) ev.preventDefault();
       if (this.resting || this.paused) return;
       if (this.state.mode === 'dead') return;
-      if(this.bayouBelow||this.sluiceInterior){if(k==='x')this.interactAt();return;}
+      if(this.bayouBelow||this.fieldInterior){if(k==='x')this.interactAt();return;}
       // 2.10.1: keys 1-8 fire the action bar. The app owns what sits in each slot. F still drinks.
       if (k >= '1' && k <= '8' && k.length === 1) { this.dispatchEvent(new CustomEvent('hotbar-key', { detail: { index: Number(k) - 1 } })); return; }
       if(this.ajolInterior){if(k==='x')this.interactAt();return;}
@@ -2736,10 +2738,10 @@ class World3D extends HTMLElement {
     if(this.resting)return;
     this.tickBuffs(dt);
     if (this.editorMode) return;
-    if(this.ajolInterior||this.bayouBelow||this.sluiceInterior){
+    if(this.ajolInterior||this.bayouBelow||this.fieldInterior){
       if(this.bayouBelow)this.playerObj?.userData.syncGear?.(this.characterGear);
       if(!this.paused){this.movePlayer(dt,time);this.playerAction(dt);this.regen(dt);this.updateInteract();}
-      (this.ajolInterior||this.bayouBelow||this.sluiceInterior).update?.(time);
+      (this.ajolInterior||this.bayouBelow||this.fieldInterior).update?.(time);
       this.updateCamera(dt);this.updatePopups(dt);
       this._emitT=(this._emitT||0)+dt;
       if(this._dirty&&this._emitT>.09){this._emitT=0;this.emit();}
@@ -3263,7 +3265,7 @@ class World3D extends HTMLElement {
   }
 
   updateCamera(dt) {
-    if(this.sluiceInterior)return;
+    if(this.fieldInterior)return;
     const p = this.playerObj.position;
     if(this.bayouBelow){
       if(!this.paused&&this.inputDir().lengthSq()>.01){
@@ -3339,6 +3341,8 @@ class World3D extends HTMLElement {
 }
 
 Object.assign(World3D.prototype,sluiceMethods,gaugeMethods,wickMethods);
+// The keeper's house and Pump House 03 share one room lifecycle.
+Object.defineProperty(World3D.prototype,'fieldInterior',{get(){return this.sluiceInterior||this.gaugeInterior||null;}});
 Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
 Object.assign(World3D.prototype,ajolPrologueMethods);
 Object.assign(World3D.prototype, mageMethods);

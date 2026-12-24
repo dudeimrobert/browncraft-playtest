@@ -1,9 +1,9 @@
-import {sluiceUnlocked} from './drowned-sluice.js?v=wick-1';
+import {sluiceUnlocked} from './drowned-sluice.js?v=expand-1';
 import {gaugeUnlocked} from './burden-gauge.js';
 import {wickUnlocked} from './last-wick.js';
 import {bayouAtlasPlate} from './bayou-atlas-art.js';
 import {generateRealm,WATER,ROCK} from './realm-gen.js';
-import {ATLAS_LOCALES,normalizeAtlas,surveyArt,iconArt,stationNote} from './pootal-atlas.js?v=wick-1';
+import {ATLAS_LOCALES,normalizeAtlas,surveyArt,iconArt,stationNote} from './pootal-atlas.js?v=expand-1';
 const regions = {
  hearth:{name:'A’jol', x:16,y:44, title:'The wayfarer’s tent', note:'A crayon chart kept in the tent. The red cross marks home. Follow the blue trail toward the boat.', art:'./assets/ajol/wayfarer-map-crayon.webp'},
  stillwater:{name:'Bayou Bazaar', x:33,y:55, title:'The Gullet', note:'Board from the Stillwater pier. Five counters line the open deck. The stairs at the eastern rail descend to the Lantern Hold.'},

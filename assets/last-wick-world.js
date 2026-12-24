@@ -1,9 +1,11 @@
 import * as T from 'three';
 import {buildLastWickScene} from './last-wick-scene.js';
 import {buildLastWickArt,loadWickKit} from './last-wick-art.js';
+import {expansionEnabled} from './field-expansion.js';
+import {mountBellowsYard} from './expansion-scenes.js';
 import {createLastWickAudio} from './last-wick-audio.js';
 import {WICK_SPAWN,WICK_POOTAL,WICK_SPOTS,normalizeWick,wickObjective,wickStep,wickArrival,wickGround,wickCanOccupy,wickInLane,wickShelter,newHeat,stepHeat,heatView} from './last-wick.js';
-import {missingMinuteReachTruths} from './drowned-sluice.js?v=wick-1';
+import {missingMinuteReachTruths} from './drowned-sluice.js?v=expand-1';
 
 const WATCH_TIME=3.2;
 export const wickMethods={
@@ -18,17 +20,19 @@ export const wickMethods={
   this.wickAudio=createLastWickAudio();
   this.wickRun={time:0,heat:newHeat(),watch:-1,carry:false,turned:0,safeX:WICK_SPAWN[0],shove:null,trayAt:-Infinity,lampAt:-Infinity,warned:-Infinity};
   if(!this.wickKit)this.dressWickRim();
+  if(expansionEnabled())this.wickYard=mountBellowsYard(this.wickView.group);
   this.wickView.update(0,this.state.wick,heatView(this.wickRun.heat,this.state.wick));
  },
  // Ember caps already ship with Emberpood. They stay outside every walking line.
  dressWickRim(){
   this.wickCaps=[[0x6f3423,0x2a0d05],[0x4a3a30,0x120804]].map(([color,emissive])=>new T.MeshStandardMaterial({color,emissive,emissiveIntensity:.8,roughness:.92}));
   for(const [x,y,z,h,r] of [[-22.6,-1.4,1.2,4.6,.4],[-23.4,-1.6,8.5,3.4,2],[-20,-1.2,-7.4,3.8,1.1],[-9.4,-2.4,6.4,2.5,2.6],[2.2,-2.8,6.1,2.2,.9],[11.8,-2.6,6.9,2.3,4],[22.7,-1,-1.5,4.3,3.1],[22.4,-1,7.8,3.3,5],[-6,-2,16,3.1,1.8],[7.5,-2,16.2,3.7,.2]]){
+   if(x>20&&expansionEnabled())continue;
    const m=this.cloneModelAsset?.('mushroom',h,{axis:'y'});if(!m)return;
    m.position.add(new T.Vector3(x,y,z));m.rotation.y=r;m.traverse(o=>{o.userData.modelAsset='mushroom';if(o.isMesh)o.material=this.wickCaps[/cap/i.test(o.name||'')?0:1];});this.zoneGroup.add(m);
   }
  },
- releaseWickScene(){this.wickAudio?.dispose();this.wickView?.dispose?.();this.wickCaps?.forEach(m=>m.dispose());this.wickCaps=null;this.wickAudio=this.wickView=this.wickRun=null;},
+ releaseWickScene(){this.wickYard?.dispose();this.wickYard=null;this.wickAudio?.dispose();this.wickView?.dispose?.();this.wickCaps?.forEach(m=>m.dispose());this.wickCaps=null;this.wickAudio=this.wickView=this.wickRun=null;},
  wireWickInteractions(){
   this.buildPootal(.2,.7,this.gridOf(...WICK_POOTAL));this.hearthPortal.scale.setScalar(.65);
   const portal=this.interactables.find(i=>i.id==='portal');
@@ -86,6 +90,7 @@ export const wickMethods={
   if(!this.state.wick.vent&&p.x>-7&&p.x<-5.5&&Math.abs(p.z)<3.4&&c.time-c.warned>7){c.warned=c.time;this.say('One long roar, end to end. There is no gap to cross while it lasts.');}
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   this.wickView.update(c.time,this.state.wick,view,{carry:c.carry,player:this.playerObj,reduced,trayAge:reduced?Infinity:c.time-c.trayAt,lampAge:reduced?Infinity:c.time-c.lampAt});
+  this.wickYard?.update(c.time,view,reduced);
   this.wickAudio?.update({phase:view.phase,vent:this.state.wick.vent,tray:this.state.wick.tray,lamp:this.state.wick.lamp,near:p.x>9});
  },
  canOccupyWick(x,z){

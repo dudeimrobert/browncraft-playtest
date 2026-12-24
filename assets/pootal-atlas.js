@@ -1,4 +1,4 @@
-import {SLUICE_LEDGER} from './drowned-sluice.js?v=wick-1';
+import {SLUICE_LEDGER} from './drowned-sluice.js?v=expand-1';
 import {GAUGE_RECORD,normalizeGauge} from './burden-gauge.js';
 import {WICK_TALLY,normalizeWick} from './last-wick.js';
 export const stationNote=(site,sluice,gauge,wick)=>site.id==='sluice'?(sluice?.ledger?SLUICE_LEDGER:'Read the keeper’s ledger in the lantern hut.'):site.id==='gauge'?(normalizeGauge(gauge).board?GAUGE_RECORD:'Compare the two instruments at the survey station.'):(normalizeWick(wick).tally?WICK_TALLY:'Find the keeper’s hearth and read the tally left there.');

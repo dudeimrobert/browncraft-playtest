@@ -1,12 +1,17 @@
 import * as T from 'three';
 import {buildBurdenGaugeScene} from './burden-gauge-scene.js';
-import {GAUGE_SPAWN,GAUGE_POOTAL,GAUGE_SPOTS,gaugeGround,gaugeArrival,normalizeGauge,gaugeObjective,gaugeStep} from './burden-gauge.js';
-import {missingMinuteReachTruths} from './drowned-sluice.js?v=wick-1';
+import {expansionEnabled} from './field-expansion.js';
+import {mountSiltworksYard} from './expansion-scenes.js';
+import {pumpHouseMethods} from './pump-house-world.js';
+import {YARD,GAUGE_SPAWN,GAUGE_POOTAL,GAUGE_SPOTS,gaugeGround,gaugeArrival,normalizeGauge,gaugeObjective,gaugeStep} from './burden-gauge.js';
+import {missingMinuteReachTruths} from './drowned-sluice.js?v=expand-1';
 
 export const gaugeMethods={
+ ...pumpHouseMethods,
  mountGaugeScene(){
   this.state.gauge=normalizeGauge(this.state.gauge);
   this.gaugeView=buildBurdenGaugeScene();this.zoneGroup.add(this.gaugeView.group);
+  this.gaugeYard=YARD?mountSiltworksYard(this.gaugeView.group):null;
   this.gaugeTime=0;this.gaugeReliefTime=-Infinity;this.gaugeView.update(0,this.state.gauge);
  },
  wireGaugeInteractions(){
@@ -29,7 +34,7 @@ export const gaugeMethods={
     if(r.text)this.say(r.text);
    });
   }
-  this.wireGaugeReceiver();
+  if(expansionEnabled())this.wirePumpHouse();else this.wireGaugeReceiver();
  },
  // Pump House 03's receiver is a prop. It never touches quests, gear or saves, and it starts off on every visit.
  wireGaugeReceiver(){
@@ -48,6 +53,10 @@ export const gaugeMethods={
    this.updateInteract();this.mark?.();
   });
  },
+ releaseGaugeScene(){
+  if(this.gaugeInterior)this.leavePumpHouse({quiet:true});
+  this.gaugeYard?.dispose();this.gaugeYard=null;this.gaugeView?.dispose?.();this.gaugeView=null;
+ },
  spawnGaugePlayer(entering){
   const [x,z]=entering?GAUGE_SPAWN:gaugeArrival(this.state.gauge);
   this.spawn=this.gridOf(x,z);this.playerObj.position.set(x,gaugeGround(x,z),z);
@@ -58,5 +67,6 @@ export const gaugeMethods={
   this.gaugeTime+=dt;
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   this.gaugeView.update(this.gaugeTime,this.state.gauge,reduced,reduced?Infinity:this.gaugeTime-this.gaugeReliefTime);
+  this.gaugeYard?.update(this.gaugeTime);
  }
 };

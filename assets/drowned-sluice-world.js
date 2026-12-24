@@ -1,29 +1,34 @@
 import * as T from 'three';
 import {sluiceDamEnabled,powerPresentation,flowingSeconds,CHARGE_SECONDS,LIFT_SECONDS} from './sluice-power-v4.js';
 import {mountSluiceStoryV3} from './sluice-discovery-art.js';
+import {expansionEnabled,sluiceExpandedCanOccupy,sluiceGround,sluiceLevel} from './field-expansion.js';
+import {mountSluiceBed} from './expansion-scenes.js';
 import {keeperExteriorClear} from './sluice-keeper-interior.js';
 import {keeperWorldMethods,wireKeeperDoor} from './sluice-keeper-world.js';
 import {buildDrownedSluiceScene} from './drowned-sluice-scene.js';
 import {createDrownedSluiceAudio} from './drowned-sluice-audio.js';
 import {createSluiceSoundV3} from './sluice-sound-v3.js';
-import {SLUICE_SPOTS,SLUICE_PORTAL,SLUICE_SPAWN,normalizeSluice,sluiceObjective,sluiceCanOccupy,applySluiceAction,sluiceAnimation,cisternLead,missingMinuteReachTruths} from './drowned-sluice.js?v=wick-1';
+import {SLUICE_SPOTS,SLUICE_PORTAL,SLUICE_SPAWN,normalizeSluice,sluiceObjective,sluiceCanOccupy,sluiceFloorAt,sluiceSolidAt,applySluiceAction,sluiceAnimation,cisternLead,missingMinuteReachTruths} from './drowned-sluice.js?v=expand-1';
 export const sluiceMethods={
  ...keeperWorldMethods,
  mountSluiceScene(){
    this.state.sluice=normalizeSluice(this.state.sluice);
    this.sluiceView=buildDrownedSluiceScene();this.zoneGroup.add(this.sluiceView.group);
+   // The dry bed only exists where the Pass 41 dam does.
+   this.sluiceBed=false;this.sluiceBedView=expansionEnabled()&&sluiceDamEnabled()&&this.sluiceView.group.getObjectByName('Dam V4 | exposed dry scored tailrace floor')?mountSluiceBed(this.sluiceView.group):null;
    this.sluiceAudio=createSluiceSoundV3()??createDrownedSluiceAudio();
    this.sluiceClock={watch:-1,balance:this.state.sluice.valve&&!this.state.sluice.ready?0:-1,opening:-1,latchOpening:-1,time:0};
    this.sluiceView.update(0,powerPresentation(this.state.sluice,this.sluiceClock,sluiceAnimation(0)));
  },
  releaseSluiceScene(){
    if(this.sluiceInterior)this.leaveSluiceKeeper({quiet:true});
+   this.sluiceBedView?.dispose();this.sluiceBedView=null;this.sluiceBed=false;
    this.sluiceAudio?.dispose();this.sluiceView?.storyV3?.dispose();this.sluiceView?.dispose?.();
    this.sluiceView=this.sluiceAudio=this.sluiceClock=null;
  },
  spawnSluicePlayer(){
    this.spawn=this.gridOf(SLUICE_SPAWN.x,SLUICE_SPAWN.z);
-   this.playerObj.position.set(SLUICE_SPAWN.x,0,SLUICE_SPAWN.z);this.playerObj.rotation.y=Math.PI/2;
+   this.sluiceBed=false;this.playerObj.position.set(SLUICE_SPAWN.x,0,SLUICE_SPAWN.z);this.playerObj.rotation.y=Math.PI/2;
  },
  wireSluiceInteractions(){
    this.buildPootal(.25,.7,this.gridOf(SLUICE_PORTAL.x,SLUICE_PORTAL.z));this.hearthPortal.scale.setScalar(.65);
@@ -41,8 +46,17 @@ export const sluiceMethods={
    if(this.sluiceView?.keeper?.ready&&!keeperExteriorClear(x,z))return false;
    const s=this.state.sluice,c=this.sluiceClock;
    const gate=c?.opening>=0&&c.opening<.72,latch=c?.latchOpening>=0&&c.latchOpening<.54;
+   const now=gate||latch?{...s,...(gate?{gate:false}:{}),...(latch?{latch:false}:{})}:s;
+   if(this.sluiceBedView){
+     // The bed closes the moment the wheel turns. The wheel is on the deck, so nobody can be standing in it.
+     // The realm also asks for clear ground while it loads, before there is a player.
+     const p=this.playerObj?.position;if(p)this.sluiceBed=sluiceLevel(p.x,p.z,this.sluiceBed);
+     if(this.sluiceBed)return sluiceExpandedCanOccupy(x,z,s,true,sluiceFloorAt,sluiceSolidAt);
+     return sluiceExpandedCanOccupy(x,z,s?.gate?now.gate?now:{...now,flooding:true}:now,false,sluiceFloorAt,sluiceSolidAt);
+   }
    return sluiceCanOccupy(x,z,gate||latch?{...s,...(gate?{gate:false}:{}),...(latch?{latch:false}:{})}:s);
  },
+ sluiceGroundY(x,z){return this.sluiceBedView?sluiceGround(x,z,this.sluiceBed):0;},
  handleSluiceAction(action){
    const c=this.sluiceClock;if(!c||this.zone.id!=='sluice'||this.paused||this.state.mode!=='roam')return;
    if(this.sluiceInterior&&action!=='ledger')return;
@@ -78,7 +92,7 @@ export const sluiceMethods={
    }
    if(c.balance>=0&&(c.balance+=poweredTime)>=CHARGE_SECONDS-(dam?1e-9:0)){c.balance=-1;this.handleSluiceAction('ready');}
    const state=powerPresentation(this.state.sluice,c,sluiceAnimation(c.time,c.watch),poweredTime);
-   this.sluiceView.update(c.time,state);this.sluiceAudio?.update(state,{position:this.playerObj.position,inside:!!this.sluiceInterior});
+   this.sluiceView.update(c.time,state);this.sluiceBedView?.update(c.time,this.state.sluice,this.playerObj.position,this.sluiceBed);this.sluiceAudio?.update(state,{position:this.playerObj.position,inside:!!this.sluiceInterior});
  },
  useSluiceReport(previous){
    if(this.zone.id!=='hearth'||this.storyMM().stage!=='complete')return;

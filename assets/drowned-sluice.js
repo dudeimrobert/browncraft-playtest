@@ -6,6 +6,8 @@ export const SLUICE_SPOTS={watch:[-9,2,'the watch rail','Watch from',2.05],brace
 export const SLUICE_LEDGER='“The feed stopped before the gate moved. A’jol reported the same break. I marked both readings on the same line.”';
 const R=['fords','steppe','ember'],CORE=[[-20,-8,-2,13],[-8,-3,0,5],[-10,-5,5,9],[5,19,-5,13]],SOLIDS=[[8.9,15.1,-4.95,-4.55],[8.85,9.2,-4.7,-.65],[14.8,15.15,-4.7,-.65],[10.8,13.2,-1.42,-.55]];
 const rect=(x,z,[a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d;
+// Single-point floor and obstacle tests, for the expanded two-level site.
+export const sluiceFloorAt=(a,b,s)=>CORE.some(r=>rect(a,b,r))||!!(s?.gate&&rect(a,b,[-3,5,1,4]))||!!(s?.latch&&rect(a,b,[-8,5,9,12])),sluiceSolidAt=(a,b)=>SOLIDS.some(r=>rect(a,b,r));
 export function sluiceCanOccupy(x,z,s){if(!Number.isFinite(x)||!Number.isFinite(z))return false;const f=(a,b)=>CORE.some(r=>rect(a,b,r))||(s?.gate&&rect(a,b,[-3,5,1,4]))||(s?.latch&&rect(a,b,[-8,5,9,12]));return [[0,0],[.29,0],[-.29,0],[0,.29],[0,-.29]].every(([dx,dz])=>f(x+dx,z+dz)&&!SOLIDS.some(r=>rect(x+dx,z+dz,r)));}
 export function normalizeSluice(s){const observed=s?.observed===true,brace=observed&&s?.brace===true,valve=brace&&s?.valve===true,gate=valve&&s?.gate===true,ready=valve&&(gate||s?.ready===true),ledger=gate&&s?.ledger===true,root=gate&&s?.root===true,latch=ledger&&root&&s?.latch===true;return {observed,brace,valve,ready,gate,ledger,root,latch};}
 export function sluiceUnlocked(atlas,keys,stage){return stage==='complete'&&(keys?.fords===true||new Set((Array.isArray(atlas?.sluice)?atlas.sluice:[]).filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(x))).size>=2);}

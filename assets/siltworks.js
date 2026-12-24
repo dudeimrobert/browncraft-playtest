@@ -1,4 +1,4 @@
-import {deckX,deckY} from './burden-gauge.js';
+import {deckX,deckY,YARD} from './burden-gauge.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const active=new Map();
@@ -68,7 +68,7 @@ function installSignal(art){
  let live=false,epoch=0,last=-1;
  function paint(age){phosphor(ctx,age);tex.needsUpdate=true}
  paint(-1);
- signal={panel,toggle(){
+ signal={panel,get on(){return live},toggle(){
  live=!live;epoch=performance.now();last=-1;
  light.intensity=live?1.7:0;if(bulb)bulb.emissiveIntensity=live?3:0;
  paint(live?0:-1);return live
@@ -117,6 +117,8 @@ function installSignal(art){
  for(let i=0;i<37;i++){
   let a=i*2.3999,R=38+rand()*24,H=8+rand()*8,X=Math.cos(a)*R,Z=Math.sin(a)*R;
   const mw=4+rand()*6;
+  // The yard stands where some of these walls did. They step back behind it.
+  if(YARD&&X+mw*1.4>19&&X-mw*1.4<49&&Z+mw*1.4>-23&&Z-mw*1.4<9)X+=49-(X-mw*1.4)+rand()*4;
   for(let j=0;j<3;j++){
    const h=H*[.57,.19,.24][j],y=H*[.285,.665,.88][j]-6;
    let o=put(new T.CylinderGeometry(mw*[.86,.72,.49][j],mw*[1.35,.96,.72][j],h+.12,9),simple([0x995643,0xb06751,0xa45e4a][j]),X,y,Z);
@@ -204,7 +206,7 @@ function installSignal(art){
  let inst=new T.InstancedMesh(o.geometry,m,rows.length),temp=new T.Object3D();
  rows.forEach(([x,y,z,w,h,d],i)=>{temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.rotation.set(.112*Math.sin(i*13),1.95*Math.sin(i*32),.167*Math.sin(i*1.64));temp.updateMatrix();inst.setMatrixAt(i,temp.matrix);inst.setColorAt(i,new T.Color().setScalar(.51+.42*(y+6)/7))});inst.receiveShadow=true;root.add(inst)});
  });
- return {ready,root,get receiver(){return signal?.panel},toggleReceiver(){return signal?.toggle()},update(t,on,age,slow){
+ return {ready,root,get receiver(){return signal?.panel},get receiverOn(){return !!signal?.on},toggleReceiver(){return signal?.toggle()},tickReceiver(still){signal?.update(still)},update(t,on,age,slow){
   const still=slow||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   signal?.update(still);tm.value=still?0:t;spray.visible=!!on&&!still;wet.value=on?1:0;
   let a=still||!Number.isFinite(age)?9:age;

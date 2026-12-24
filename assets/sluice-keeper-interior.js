@@ -2,6 +2,8 @@
 // exterior changes or the existing outdoor ledger is replaced.
 import {fieldFlags} from './field-art-flags.js';
 import * as T from 'three';
+import {expansionEnabled,keeperTableClear} from './field-expansion.js';
+import {dressKeeperRoom} from './expansion-scenes.js';
 import {loadKeeperFrontForShell} from './sluice-keeper-exterior-v3.js';
 import {mountKeeperWindowSpill} from './keeper-window-spill.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -90,5 +92,6 @@ export function buildKeeperRoom(keeper){
  for(const [x,y,z,c,i,d] of lights){
   const lamp=new T.PointLight(c,i,d,2);lamp.position.set(x,y,z);group.add(lamp);
  }
- return {group,drawer,drawerAnchor,toggleDrawer,spawn:new T.Vector3(0,0,2.8),ledger:new T.Vector3(0,0,-1.35),exit:new T.Vector3(0,0,3.2),canOccupy:v4?keeperCanOccupyV4:keeperCanOccupy,dispose(){group.removeFromParent();group.clear();}};
+ const undress=v4&&expansionEnabled()?dressKeeperRoom(group):null,native=v4?keeperCanOccupyV4:keeperCanOccupy;
+ return {group,drawer,drawerAnchor,toggleDrawer,spawn:new T.Vector3(0,0,2.8),ledger:new T.Vector3(0,0,-1.35),exit:new T.Vector3(0,0,3.2),canOccupy:undress?(x,z)=>native(x,z)&&keeperTableClear(x,z):native,dispose(){undress?.();group.removeFromParent();group.clear();}};
 }
