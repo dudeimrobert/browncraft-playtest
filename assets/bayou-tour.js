@@ -5,7 +5,7 @@ import {bayouSnapshot,bayouTrade,BAYOU_TOUR_STALLS} from './bayou-market-adapter
 import {createBayouMarketUI} from './bayou-market-ui.js';
 import {GULLET_CENTER,STILLWATER_PIER,bayouClearStep} from './bayou-boardwalk.js';
 import {GULLET_STAIR_ID,GULLET_STAIR_SPOTS} from './bayou-stairwell.js';
-import './world3d.js?v=ajol-pass-3';
+import './world3d.js?v=ajol-pass-4';
 const $=id=>document.getElementById(id);
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 const vec=(x,y,z)=>new Vector3(x,y,z);
