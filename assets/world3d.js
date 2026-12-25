@@ -11,6 +11,7 @@ import {normalizeWick,wickCard,wickGround,wickObjective,wickUnlocked} from './la
 import {wickMethods} from './last-wick-world.js';
 const isFieldSite=id=>id==='gauge'||id==='sluice'||id==='wick';
 import { sluiceArrivalShot,advanceSluiceArrival } from './drowned-sluice-camera.js';
+import {GuardianActor, releaseGuardian} from './guardian-actor.js';
 import { guardianPhase, guardianStrikePattern, guardianPatternPoints, insideGuardianZones } from './guardian-encounters.js';
 import {normalizeAtlas,pendingScrap,collectScrap,atlasScrapTile} from './pootal-atlas.js';
 import {playRestTransition} from './rest-transition.js';
@@ -177,6 +178,7 @@ class World3D extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.releaseGuardianActors();
     this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
     this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
     this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
@@ -336,12 +338,9 @@ class World3D extends HTMLElement {
       willow: 'assets/models/willow_tree_optimized.glb',
       ajolTree: 'assets/models/fantasy-x-tree-08.glb',
       fountain: 'assets/models/fountain.glb',
-      mushroom: 'assets/models/ember-mushroom.glb',
-      guardianFords: 'assets/models/mournwillow-guardian.glb',
-      guardianSteppe: 'assets/models/vuldross-guardian.glb',
-      guardianEmber: 'assets/models/cindergut-guardian.glb'
+      mushroom: 'assets/models/ember-mushroom.glb'
     };
-    await Promise.all(Object.entries(specs).filter(([key])=>!this.hubTour||!key.startsWith('guardian')).map(async ([key, url]) => {
+    await Promise.all(Object.entries(specs).map(async ([key, url]) => {
       try {
         const gltf = await this.gltfLoader.loadAsync(url);
         let root = gltf.scene || gltf.scenes?.[0];
@@ -443,22 +442,76 @@ class World3D extends HTMLElement {
   }
 
   buildGuardianRig(key) {
-    const model=this.cloneModelAsset(key,3.7,{axis:'y'});if(!model)return null;
+    const id={guardianFords:'willowmourn',guardianSteppe:'vuldross',guardianEmber:'cindergut'}[key];
+    if(!id)return null;
+    const mobile=(this.clientWidth||globalThis.innerWidth||1024)<700;
+    const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const actor=new GuardianActor(id,{density:reduced?0:mobile?.5:1});
     const rig=new THREE.Group(),rootBone=new THREE.Bone();rootBone.name=`${key}-root`;
-    rootBone.add(model);rig.add(rootBone);
+    rootBone.add(actor.object);rig.add(rootBone);
     const attackPivot=new THREE.Group();attackPivot.name=`${key}-attack-pivot`;rig.add(attackPivot);
     const ring=this.actorRing(0xd9752b);ring.scale.setScalar(1.65);rig.add(ring);
     rig.userData.rig=true;rig.userData.guardianRig=true;rig.userData.bones={root:rootBone};rig.userData.skeleton=new THREE.Skeleton([rootBone]);rig.userData.arm=attackPivot;rig.userData.ring=ring;
-    rig.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;o.userData.modelAsset=key;}});
-    // Distant guardians use a cheap silhouette; the full imported mesh remains
-    // available at combat distance and all combat/animation objects stay intact.
-    const proxy=new THREE.Group();
+    // Keep hit/collision and save identifiers intact. The visible actor uses its native metre scale.
+    const proxy=new THREE.Group(),height=actor.info.height;
     const mat=new THREE.MeshStandardMaterial({color:key==='guardianEmber'?0x783b29:key==='guardianSteppe'?0x5e4a39:0x403d35,roughness:1,flatShading:true});
-    const body=new THREE.Mesh(new THREE.ConeGeometry(.9,2.7,6),mat);body.position.y=1.4;proxy.add(body);
-    const head=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,0),mat);head.position.y=3;proxy.add(head);
-    proxy.visible=false;rootBone.add(proxy);
-    rig.userData.lod={model,proxy};
+    const body=new THREE.Mesh(new THREE.ConeGeometry(.9,height*.73,6),mat);body.position.y=height*.365;proxy.add(body);
+    const head=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,0),mat);head.position.y=height-.55;proxy.add(head);
+    rootBone.add(proxy);actor.object.visible=false;proxy.visible=true;
+    actor.puffs.mesh.visible=false;if(!this.editorMode)this.zoneGroup.add(actor.puffs.mesh);
+    rig.userData.lod={model:actor.object,proxy,ready:false};rig.userData.guardianActor=actor;
+    (this._guardianActors ||= new Set()).add(actor);
+    const prepare=(form)=>actor.prepare(form).catch(error=>{if(!actor.dead)console.warn('Guardian model unavailable:',id,form,error);return null;});
+    rig.userData.guardianReady=prepare('corrupted').then(f=>{
+      if(!f||actor.dead)return false;
+      actor.show('corrupted');actor.play('idle');rig.userData.lod.ready=true;
+      const distance=this.camera?.position.distanceTo(rig.position)??0;
+      proxy.visible=distance>25;actor.object.visible=!proxy.visible;
+      this._editorNeedsRender=true;return true;
+    });
+    // Start preloading the true rig after the corrupted rig is usable, not at game boot.
+    rig.userData.guardianTrueReady=rig.userData.guardianReady.then(ok=>ok&&!actor.dead?prepare('true'):null);
     return rig;
+  }
+
+  releaseGuardianActors() {
+    const actors=[...(this._guardianActors||[])];this._guardianActors?.clear();
+    for(const actor of actors)actor.dispose();
+    for(const id of new Set(actors.map(a=>a.id)))void releaseGuardian(id);
+  }
+
+  resetGuardianActor(foe) {
+    const actor=foe.obj?.userData?.guardianActor;
+    if(!actor)return;
+    foe.guardianAnimState=null;foe.guardianHitPending=false;
+    actor.puffs.clear();
+    if(actor.show('corrupted'))actor.play('idle',{restart:true});
+  }
+
+  updateGuardianActor(foe,dt,moved) {
+    const {guardianActor:actor,lod,bones}=foe.obj.userData;
+    if(!actor)return;
+    // The native skeleton already animates tilts and footwork.
+    foe.obj.rotation.x=foe.obj.rotation.z=0;
+    bones.root.position.y=0;bones.root.rotation.set(0,0,0);
+    foe.obj.position.y=this.groundY(foe.obj.position);
+    foe.obj.scale.setScalar(this.foeScale(foe));
+    if(!lod.ready||lod.proxy.visible||!foe.obj.visible){actor.puffs.mesh.visible=false;return;}
+    if(foe.hp<=0){
+      if(foe.guardianAnimState!=='relieved'){actor.play('relieved',{fade:.15});foe.guardianAnimState='relieved';}
+    }else{
+      const attack=foe.engaged&&['boughWind','boughStrike','boughRecover','wind','strike','recover'].includes(foe.ai);
+      const cast=foe.engaged&&['bombChannel','bombDrop','bombRecover'].includes(foe.ai);
+      const state=cast?'cast':attack?'attack':moved?'walk':'idle';
+      if(state==='attack'||state==='cast'){
+        if(foe.guardianAnimState!==state)actor.play(state,{speed:cast?actor.info.castRelease/Math.max(.01,foe.channelDuration||actor.info.castRelease):1});
+        foe.guardianHitPending=false;
+      }else if(foe.guardianHitPending){
+        actor.play('hit');foe.guardianHitPending=false;
+      }else if(actor.clip!=='hit'){actor.play(state);}
+      foe.guardianAnimState=state;
+    }
+    actor.update(dt);
   }
 
   buildBoughSweepTelegraph() {
@@ -1880,6 +1933,7 @@ class World3D extends HTMLElement {
 
   async buildZone(zone, fromDir) {
     this.wickKit=zone.id==='wick'?await this.fetchWickArt():null;
+    this.releaseGuardianActors();
     const leaving=this.zoneGroup?zoneArt([this.scene]):null;
     this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
     this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
@@ -2421,6 +2475,7 @@ class World3D extends HTMLElement {
     }
     foe.hp = Math.max(0, foe.hp - dmg);
     foe.flash = 0.3;
+    if(foe.obj?.userData?.guardianActor)foe.guardianHitPending=true;
     foe.staggerT = foe.affix === 'burdened' ? 0 : 0.24;
     this.hitStop = Math.max(this.hitStop || 0, 0.045);
     this.cameraKick = Math.max(this.cameraKick || 0, 0.16);
@@ -2468,7 +2523,7 @@ class World3D extends HTMLElement {
     if(!foe)return;
     foe.looted=true;
     foe.lootable=false;
-    foe.obj.visible=false;
+    if(!foe.obj?.userData?.guardianActor)foe.obj.visible=false;
     this.say(`${foe.name}'s remains have been searched.`);
   }
 
@@ -2597,10 +2652,11 @@ class World3D extends HTMLElement {
     this.playerObj.position.copy(this.worldPos(this.spawn.x, this.spawn.y));
     this.enemies.forEach(e => {
       if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
-      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
+      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = !!e.obj.userData.guardianActor; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
+      this.resetGuardianActor(e);
     });
     this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
     this.say('You wake again at the crossroads.');
@@ -2648,10 +2704,11 @@ class World3D extends HTMLElement {
     this.slowT=0;this.state.slowed=false;
     this.enemies.forEach(e => {
       if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
-      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
+      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = !!e.obj.userData.guardianActor; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
+      this.resetGuardianActor(e);
     });
     this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
     this.say(message||(this.zone.id==='sluice'?'You rest on the bank. The river keeps its own time.':'You kneel a while. The fords stir back to life around you.'));
@@ -2736,9 +2793,10 @@ class World3D extends HTMLElement {
       const lod=foe.obj?.userData?.lod;
       if (!lod || !foe.obj.visible) continue;
       const distance=foe.obj.position.distanceTo(this.camera.position);
-      const far=distance>(lod.proxy.visible?25:29);
+      const far=lod.ready===false||distance>(lod.proxy.visible?25:29);
       lod.model.visible=!far;
       lod.proxy.visible=far;
+      if(far&&foe.obj?.userData?.guardianActor)foe.obj.userData.guardianActor.puffs.mesh.visible=false;
     }
   }
 
@@ -3096,6 +3154,9 @@ class World3D extends HTMLElement {
     let tell = 0;
 
     for (const e of this.enemies) {
+      const actor=e.obj?.userData?.guardianActor;
+      const previousX=actor?e.obj.position.x:0,previousZ=actor?e.obj.position.z:0;
+      try{
       if(e.training){
         e.engaged=this.lockOn===e;
         tickAjolTrainingDummy(e,dt);
@@ -3103,6 +3164,7 @@ class World3D extends HTMLElement {
         continue;
       }
       if (e.hp <= 0) {
+        if(actor)continue;
         if (e.obj.visible && (e.deathT || 0) < 0.62) {
           e.deathT = (e.deathT || 0) + dt;
           const k = Math.min(1, e.deathT / 0.62);
@@ -3254,12 +3316,15 @@ class World3D extends HTMLElement {
       if (e.obj.userData.core) {
         e.obj.userData.core.material.opacity = 0.66 + (Math.sin(time * 3 + e.home.x) + 1) * 0.08;
       }
-      if(e.obj.userData.guardianRig){
+      if(e.obj.userData.guardianRig&&!actor){
         const root=e.obj.userData.bones.root;
         root.position.y=Math.sin(time*1.15+e.home.x)*.045;
         root.rotation.z=Math.sin(time*.72+e.home.z)*.018;
         root.rotation.x=e.ai==='wind'?-.08*Math.min(1,e.at/.62):e.ai==='strike'?.12:e.ai==='boughWind'?-.1*Math.min(1,e.at/BOUGH_SWEEP.windup):e.ai==='boughStrike'?.1:e.ai==='bombChannel'?-.08:0;
         root.rotation.y=e.ai==='boughWind'?-.55*Math.min(1,e.at/BOUGH_SWEEP.windup):e.ai==='boughStrike'?-.55+1.1*Math.min(1,e.at/BOUGH_SWEEP.strike):e.ai==='boughRecover'?.55*(1-Math.min(1,e.at/BOUGH_SWEEP.recovery)):0;
+      }
+      }finally{
+        if(actor)this.updateGuardianActor(e,dt,Math.hypot(e.obj.position.x-previousX,e.obj.position.z-previousZ)>.001);
       }
     }
 
