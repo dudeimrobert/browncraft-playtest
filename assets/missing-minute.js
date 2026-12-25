@@ -117,7 +117,6 @@ export const missingMinuteMethods = {
   },
 
   // The fork the trainer sets on the rim, and three strokes on the lip that light once the loop is done.
-  // Code-only stand-ins until the art lead supplies a model.
   buildWellMarks() {
     const well = this.hearthCrystal; if (!well) return;
     const metal = new THREE.MeshStandardMaterial({ color: 0x8c8478, metalness: 0.7, roughness: 0.35 });
@@ -129,11 +128,13 @@ export const missingMinuteMethods = {
       if (i === 2) { tine.rotation.y = 0.55; tine.position.x = 0.26; tine.position.z += 0.03; }
       fork.add(tine);
     }
-    fork.position.set(1.35, 0.6, 0.35); fork.rotation.y = -0.4;
+    const spot = well.userData.forkSpot || { x: 1.35, y: 0.6, z: 0.35, turn: -0.4 };
+    fork.position.set(spot.x, spot.y, spot.z); fork.rotation.y = spot.turn;
     fork.visible = this.storyMM().stage !== 'none';
     well.add(fork);
     const strokes = [];
-    for (let i = 0; i < 3; i++) {
+    // The rebuilt well has real cuts in its rim, one for each Fragment, so it needs no strokes.
+    if (!well.userData.brownwell) for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.3), new THREE.MeshStandardMaterial({ color: 0x3a2c20, emissive: 0xe0a85a, emissiveIntensity: 0 }));
       const a = -0.55 + i * 0.16; m.position.set(Math.cos(a) * 1.5, 0.58, Math.sin(a) * 1.5); m.rotation.y = -a;
       well.add(m); strokes.push(m);
@@ -214,7 +215,8 @@ export const missingMinuteMethods = {
     if (w) {
       const pulse = changed ? 0.62 + Math.sin(time * 0.9) * 0.05 : 0.48 + Math.sin(time * 1.7) * 0.13;
       w.material.emissiveIntensity = pulse * level + spike * 1.6;
-      w.material.opacity = 0.2 + 0.48 * Math.max(level, spike);
+      if (well.userData.brownwell) well.userData.brownwell.fill(level, spike);
+      else w.material.opacity = 0.2 + 0.48 * Math.max(level, spike);
       w.rotation.z = time * (changed ? 0.02 : 0.05) * level;
     }
     if (g) g.intensity = ((changed ? 1.6 + Math.sin(time * 0.9) * 0.1 : 1.35 + Math.sin(time * 2.0) * 0.32) * level) + spike * 2.4;

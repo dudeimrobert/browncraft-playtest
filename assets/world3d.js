@@ -42,11 +42,12 @@ import {mountFjartsBankFog} from './fjarts-bank-fog.js';
 import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadBrownwell, buildBrownwell, buildKeeperStone } from './ajol-brownwell.js';
 import { buildAjolStall, STALL_OFFSET } from './ajol-stall.js';
 import { zoneArt, releaseZoneArt } from './zone-release.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
 import { knightMethods } from './knight-combat.js?v=2.11.0';
-import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=ajol-prologue-1';
+import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=brownwell-1';
 import { AUTO_ATTACK, KNIGHT_KIT } from './knight-talents.js?v=2.11.0';
 import { poseFrogRigIdle, poseFrogRigWalk, poseFrogRigLocomotion, poseFrogRigBlock, poseFrogRigAttack, poseFrogRigCast, poseFrogRigFlask, poseFrogRigDodge, poseFrogRigHit, updateFrogRigSecondary, resetFrogRigPose } from './frog-rig.js?v=2.11.0';
 
@@ -330,6 +331,7 @@ class World3D extends HTMLElement {
 
   async loadModelAssets() {
     const gate = loadPootalGate(this.gltfLoader).then(kit => { this.pootalGateKit = kit; });
+    const well = loadBrownwell(this.gltfLoader).then(kit => { this.brownwellKit = kit; });
     const specs = {
       willow: 'assets/models/willow_tree_optimized.glb',
       ajolTree: 'assets/models/fantasy-x-tree-08.glb',
@@ -372,7 +374,7 @@ class World3D extends HTMLElement {
         console.warn(`Browncraft: optional model failed to load: ${key}`, err);
       }
     }));
-    await gate;
+    await gate; await well;
   }
 
   async loadTextureAssets() {
@@ -648,7 +650,7 @@ class World3D extends HTMLElement {
     }
     if(this.zone?.id!=='hearth')return true;
     const p=obj.position;
-    for(const g of [this.ajolCamp,this.ajolForge,this.ajolStall,this.ajolTraining]){
+    for(const g of [this.hearthCrystal,this.ajolCamp,this.ajolForge,this.ajolStall,this.ajolTraining]){
       if(!g?.userData?.hubSolids?.length)continue;
       const a=g.rotation.y,c=Math.cos(a),k=Math.sin(a);
       for(const f of g.userData.hubSolids){
@@ -1306,24 +1308,25 @@ class World3D extends HTMLElement {
 
     // The authored crossroads texture centers the shrine near its Pootal approach.
     const cPos = at(0.50, 0.485);
-    const fountainGroup = new THREE.Group();
-    const fountainModel = this.cloneModelAsset('fountain', 5.6);
-    if (fountainModel) {
-      fountainModel.rotation.y = Math.PI * 0.08;
-      fountainGroup.add(fountainModel);
-    } else {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.7, 0.55, 18), new THREE.MeshStandardMaterial({ color: 0x575249, roughness: 0.92 }));
-      base.position.y = 0.27; base.castShadow = true; base.receiveShadow = true; fountainGroup.add(base);
-      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x635e54, roughness: 0.88 }));
-      column.position.y = 1.18; column.castShadow = true; fountainGroup.add(column);
+    const fountainGroup = this.brownwellKit ? buildBrownwell(this.brownwellKit) : new THREE.Group();
+    if (!this.brownwellKit) {
+      const fountainModel = this.cloneModelAsset('fountain', 5.6);
+      if (fountainModel) {
+        fountainModel.rotation.y = Math.PI * 0.08;
+        fountainGroup.add(fountainModel);
+      } else {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.7, 0.55, 18), new THREE.MeshStandardMaterial({ color: 0x575249, roughness: 0.92 }));
+        base.position.y = 0.27; base.castShadow = true; base.receiveShadow = true; fountainGroup.add(base);
+        const column = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x635e54, roughness: 0.88 }));
+        column.position.y = 1.18; column.castShadow = true; fountainGroup.add(column);
+      }
+      const waterGlow = new THREE.Mesh(new THREE.CircleGeometry(1.42, 32), new THREE.MeshPhysicalMaterial({ color: 0x557f83, emissive: 0x244a50, emissiveIntensity: 0.58, transparent: true, opacity: 0.68, roughness: 0.16, clearcoat: 0.55, side: THREE.DoubleSide }));
+      waterGlow.rotation.x = -Math.PI / 2; waterGlow.position.y = 0.42; fountainGroup.add(waterGlow);
+      const glow = new THREE.PointLight(0x73c8d2, 1.55, 9); glow.position.y = 1.35; fountainGroup.add(glow);
+      fountainGroup.userData.glow = glow; fountainGroup.userData.waterGlow = waterGlow;
     }
-    const waterGlow = new THREE.Mesh(new THREE.CircleGeometry(1.42, 32), new THREE.MeshPhysicalMaterial({ color: 0x557f83, emissive: 0x244a50, emissiveIntensity: 0.58, transparent: true, opacity: 0.68, roughness: 0.16, clearcoat: 0.55, side: THREE.DoubleSide }));
-    waterGlow.rotation.x = -Math.PI / 2; waterGlow.position.y = 0.42; fountainGroup.add(waterGlow);
-    const glow = new THREE.PointLight(0x73c8d2, 1.55, 9); glow.position.y = 1.35; fountainGroup.add(glow);
     fountainGroup.name='Brownwell';
     fountainGroup.position.copy(this.worldPos(cPos.x, cPos.y));
-    fountainGroup.userData.glow = glow;
-    fountainGroup.userData.waterGlow = waterGlow;
     this.zoneGroup.add(fountainGroup);
     this.hearthCrystal = fountainGroup;
     this.addInteract('crystal', 'the Brownwell fountain', 'Commune with', fountainGroup, 4.1, () => this.levelUp());
@@ -1409,6 +1412,7 @@ class World3D extends HTMLElement {
     portalGroup.position.copy(this.worldPos(pPos.x, pPos.y));
     this.zoneGroup.add(portalGroup);
     this.hearthPortal = portalGroup;
+    if (this.brownwellKit) this.zoneGroup.add(buildKeeperStone(this.brownwellKit, portalGroup.position, p => this.groundY(p)));
     this.pootalTile=pPos;
     this.addInteract('portal', '', 'Traverse the Brown', portalGroup, 8.0, () => this.openPootal());
     this.refreshPootal();
@@ -2019,7 +2023,7 @@ class World3D extends HTMLElement {
     else { captureLevel(this); await applyProject(this, this.levelProject); }
     if(zone.id==='hearth') {
       releaseAjolYard(this,(entry,patch)=>setEntry(this,entry,{...serializeEntry(entry),...patch}));
-      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]],['instance:boulders:7',[-19,-5]],['instance:boulders:9',[-17,-4]]]);
+      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]],['instance:boulders:7',[-19,-5]],['instance:boulders:9',[-17,-4]],['instance:boulders:1',[-3,-21]]]);
       for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
         const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
       }
@@ -2788,6 +2792,7 @@ class World3D extends HTMLElement {
       this.regen(dt);
       this.updateInteract();
     }
+    const bw=this.hearthCrystal?.userData.brownwell;if(bw)bw.update(time,this.state.pootalKeys,this.playerObj?.position.distanceTo(this.hearthCrystal.position)??0);
     if(!this.hubTour)this.updateStory(dt, time);
     const gate = this.hearthPortal?.userData.gate;
     if (gate) gate.update(time, this.playerObj ? this.playerObj.position.distanceTo(this.hearthPortal.position) : 0);

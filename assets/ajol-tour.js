@@ -8,7 +8,7 @@ import {createTentWardrobe,createTentWardrobeAdapter} from './tent-wardrobe.js';
 import {Vector3} from 'three';
 import {renderMageTray} from './mage-hotbar.js';
 import {WORDS} from './mage-combat.js';
-import './world3d.js?v=ajol-pass-1';
+import './world3d.js?v=ajol-pass-2';
 const $=id=>document.getElementById(id);
 const world=document.createElement('world-3d');
 world.hubTour=true;

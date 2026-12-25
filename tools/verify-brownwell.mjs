@@ -1,0 +1,25 @@
+// The rebuilt Brownwell: file budget, the four spaces on the rim, Fragment light, drain, footing stone and fallback.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+import {CUTS,WELL,buildBrownwell,buildKeeperStone} from '../assets/ajol-brownwell.js';
+const at=p=>new URL('../'+p,import.meta.url),read=p=>fs.readFileSync(at(p),'utf8');
+const b=fs.readFileSync(at('assets/models/brownwell.glb')),g=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));
+assert(b.length<1.5e6);assert.equal(g.meshes.length,2);assert.equal(g.materials.length,1,'well and footing stone share one material');
+const tris=g.meshes.reduce((n,m)=>n+m.primitives.reduce((k,p)=>k+g.accessors[p.indices].count/3,0),0);assert(tris<10000,'triangle budget Rob approved');
+const size=n=>{const m=g.meshes[g.nodes.find(x=>x.name.startsWith(n)).mesh].primitives[0],a=g.accessors[m.attributes.POSITION];return a.max.map((v,i)=>v-a.min[i]);};
+const w=size('Brownwell');assert(w[0]>5.4&&w[0]<6&&w[2]>5.4&&w[2]<6,'same footprint as the old fountain');
+assert.deepEqual(Object.keys(CUTS).sort(),['ember','fords','steppe']);
+for(const a of Object.values(CUTS))assert(Math.sin(a)<.5,'the south space stays plain');
+const mesh=()=>new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial()),kit={well:mesh(),keeper:mesh()},well=buildBrownwell(kit),u=well.userData.brownwell;
+let t=0;const run=(held,near,s=4)=>{for(let i=0;i<s*30;i++)u.update(t+=1/30,held,near);return Object.fromEntries(Object.entries(u.cuts).map(([k,c])=>[k,+c.level.toFixed(2)]));};
+assert.deepEqual(run({},2),{fords:0,steppe:0,ember:0});assert.equal(u.cuts.fords.shard.visible,false);
+assert.deepEqual(run({fords:true},2),{fords:1,steppe:0,ember:0},'one Fragment lights one cut');
+assert.deepEqual(run({fords:true,steppe:true,ember:true},2),{fords:1,steppe:1,ember:1});
+assert.equal(run({fords:true},40).fords,.35,'it settles to a low glow from afar');
+const water=well.userData.waterGlow;u.fill(1);assert.equal(water.position.y,WELL.water);assert(water.visible);
+u.fill(0);assert.equal(water.position.y,WELL.drained);assert.equal(water.visible,false,'drained water shows the bare grate');u.fill(1,1);assert(water.position.y>WELL.water);
+let lights=0;well.traverse(o=>{if(o.isLight)lights++;});assert.equal(lights,1,'no lights added');
+const stone=buildKeeperStone(kit,new T.Vector3(1,0,-23),()=>.2);assert(stone.position.x<-1&&!stone.userData.action,'the mark has no prompt');
+const world=read('assets/world3d.js');assert(/this\.brownwellKit \? buildBrownwell/.test(world)&&/cloneModelAsset\('fountain'/.test(world),'older fountain remains as the fallback');
+console.log(`PASS: Brownwell, ${tris} triangles, ${(b.length/1e6).toFixed(2)} MB, one cut per Fragment, plain fourth space, drain, footing stone, fallback.`);
