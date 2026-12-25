@@ -1,11 +1,11 @@
-// Cinematic light, a test on the Drowned Sluice and Last Wick Refuge. The target is the approved intro film (J-020).
+// Cinematic light, a test on the three field sites. The target is the approved intro film (J-020).
 // Moonlight from behind, amber lamps, haze that the lamps light up, glow and a film grade.
 // Each frame borrows the scene's lights and colours, draws, then puts every value back,
 // so turning the look off, changing zone or entering the Keeper's House leaves nothing behind.
 import * as T from 'three';
 import {heatView} from './last-wick.js';
 
-export const CINEMATIC_ZONES=new Set(['sluice','wick']);
+export const CINEMATIC_ZONES=new Set(['sluice','wick','gauge']);
 export const CINEMATIC_KEY='browncraft-cinematic-test';
 const OFF=new Set(['0','off','false']);
 export function readCinematic(){
@@ -29,7 +29,10 @@ export const LOOKS={
  // Cold ash light on the brick, and a red glow that hangs over the ember bed.
  wick:{exposure:1.38,sun:0x9db2d0,sunI:2.05,sunAt:[15,24,-21],hemi:0x5c6684,ground:0x4a1c0c,hemiI:1.18,fog:0x231719,near:24,far:74,
   haze:[.050,.031,.029],hazeDensity:.0090,mist:[.170,.046,.012],mistDensity:.034,mistTop:-.35,mistLow:-3.4,bloom:.40,vignette:.52,cool:[.92,.98,1.10],warm:[1.05,1,.93]},
- // The Keeper's House at the Sluice.
+ // Desert night. Indigo sky, moonlit sand that stays warm, violet dusk down in the ravine.
+ gauge:{exposure:1.40,sun:0xe0b4a2,sunI:1.55,sunAt:[17,25,-21],hemi:0x7d689c,ground:0x6b3a20,hemiI:.72,fog:0x352c4c,near:24,far:82,
+  haze:[.036,.030,.056],hazeDensity:.0080,mist:[.052,.036,.078],mistDensity:.040,mistTop:-.5,mistLow:-5.4,bloom:.46,vignette:.52,cool:[1.00,.95,1.09],warm:[1.08,.99,.88]},
+ // The Keeper's House and Pump House 03.
  inside:{exposure:.98,sun:0x9cc0dc,sunI:.10,hemi:0xb08a68,ground:0x2a1c12,hemiI:.46,haze:[.02,.014,.008],hazeDensity:.002,mist:[0,0,0],mistDensity:0,mistTop:1.5,mistLow:-1.2,bloom:.24,vignette:.58,cool:[.86,1.02,1.10],warm:[1.06,1,.92]}
 };
 const ROAD=[[14.6,9.25],[8.6,12.75],[2.6,9.25],[-3.4,12.75],[-9.4,9.25]];
@@ -113,18 +116,30 @@ function makePipeline(tier){
  };
 }
 
+// Indigo overhead, dusty violet at the horizon to meet the fog, and stars. Drawn once.
+function nightSky(){
+ if(typeof document==='undefined')return null;
+ const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d');if(!x)return null;
+ const g=x.createLinearGradient(0,0,0,1024);[[0,'#0a0d28'],[.26,'#121538'],[.40,'#231f48'],[.485,'#352c4c'],[1,'#352c4c']].forEach(([s,v])=>g.addColorStop(s,v));x.fillStyle=g;x.fillRect(0,0,2048,1024);
+ let s=77;const r=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+ for(let i=0;i<1500;i++){const y=r()*r()*470+8,band=Math.exp(-Math.pow((y-(250+120*Math.sin(i))) /90,2)),a=(.25+r()*.75)*(1-y/520)*(.7+band*.4),q=r()<.05?1.7:.55+r()*.6;x.fillStyle=`rgba(${r()<.3?'255,224,196':'214,224,255'},${a.toFixed(3)})`;x.beginPath();x.arc(r()*2048,y,q,0,6.3);x.fill();}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.mapping=T.EquirectangularReflectionMapping;t.wrapS=T.RepeatWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return t;
+}
+
 export function makeCinematicLook(){
- let pipe=null,kit=null,lastScan=-1e9,tier=cinematicTier(),slow=0;
+ let pipe=null,kit=null,sky=null,lastScan=-1e9,tier=cinematicTier(),slow=0;
  const undo=[],night=new T.Color(),col=new T.Color(),at=new T.Vector3();
  const set=(o,k,v)=>{if(!o)return;const old=o[k];undo.push(()=>{o[k]=old;});o[k]=v;};
  const tone=(c,hex)=>{if(!c?.isColor)return;const old=c.getHex(T.LinearSRGBColorSpace),r=c.r,g=c.g,b=c.b;void old;undo.push(()=>c.setRGB(r,g,b,T.LinearSRGBColorSpace));c.copy(hex.isColor?hex:col.set(hex));};
  const times=(c,k)=>{if(!c?.isColor)return;const r=c.r,g=c.g,b=c.b;undo.push(()=>c.setRGB(r,g,b,T.LinearSRGBColorSpace));c.multiplyScalar(k);};
+ const grade=(c,x,y,z)=>{const r=c.r,g=c.g,b=c.b;undo.push(()=>c.setRGB(r,g,b,T.LinearSRGBColorSpace));c.setRGB(r*x,g*y,b*z,T.LinearSRGBColorSpace);};
  const place=(v,xyz)=>{const old=v.clone();undo.push(()=>v.copy(old));v.set(...xyz);};
  // Art loads in after the site does, so look for it again now and then.
  function scan(world,now){
   if(kit&&kit.group===world.zoneGroup&&now-lastScan<1500)return;lastScan=now;
   const k={group:world.zoneGroup,rays:[],mist:[],halo:[],marks:[],lampGlass:[],pools:[],signs:[],water:null,stock:null,lamps:[],flame:[],embers:[],throat:null};
   if(world.zone.id==='wick'){scanWick(world,k);kit=k;return;}
+  if(world.zone.id==='gauge'){scanGauge(world,k);kit=k;return;}
   world.zoneGroup.traverse(o=>{
    if(o.isPointLight){k.pools.push(o);return;}
    if(!o.isMesh)return;
@@ -152,6 +167,25 @@ export function makeCinematicLook(){
   });
   k.lampGlass=[...new Set(k.lampGlass)];k.flame=[...flame];k.embers=[...embers];
  }
+ function scanGauge(world,k){
+  const shine=new Set(),paper=new Set(),teal=new Set();k.watch=[];k.foundry=[];k.sprites=[];k.yard=[];k.nights=[];
+  world.zoneGroup.traverse(o=>{
+   if(o.isPointLight){
+    if(o.name==='Field | local warm pool')k.pools.push(o);
+    else if(o.name==='Pump House 03 | lamp left on')k.watch.push(o);
+    else if(o.position.x>25&&o.distance>=9)k.foundry.push(o);
+    return;
+   }
+   if(o.isSprite){k.sprites.push(o.material);return;}
+   if(o.userData.night)k.nights.push(o.userData.night);
+   if(o.name==='Relief wheel | steam')k.steam=o.material.uniforms;
+   if(!o.isMesh)return;
+   if(/dusty air/.test(o.name))k.mist.push(o);
+   if(o.name==='Last inspection')paper.add(o.material);
+   for(const m of [].concat(o.material)){if(m.name==='Watch_lamp')k.lampGlass.push(m);else if(m.name==='shine')shine.add(m);else if(m.name==='teal')teal.add(m);else if(/Siltworks yard/.test(o.name)&&m.emissiveIntensity>=.85)k.yard.push(m);}
+  });
+  k.shine=[...shine];k.teal=[...teal];k.signs=[...paper];k.lampGlass=[...new Set(k.lampGlass)];k.yard=[...new Set(k.yard)];
+ }
  const wants=world=>CINEMATIC_ZONES.has(world.zone?.id)&&world.zoneGroup&&!world.editorMode&&!world.hubTour;
  const heatOf=world=>Math.max(0,Math.min(1,world.wickRun?heatView(world.wickRun.heat,world.state?.wick).heat:0));
  function borrow(world,L,inside,time){
@@ -160,9 +194,9 @@ export function makeCinematicLook(){
   if(hemi){tone(hemi.color,L.hemi);tone(hemi.groundColor,L.ground);set(hemi,'intensity',L.hemiI);}
   if(inside)return;
   if(s.fog){tone(s.fog.color,L.fog);set(s.fog,'near',L.near);set(s.fog,'far',L.far);}
-  if(s.background?.isColor)tone(s.background,L.fog);else set(s,'background',night.set(L.fog));
+  if(s.background?.isColor)tone(s.background,L.fog);else set(s,'background',world.zone.id==='gauge'?(sky||=nightSky())||night.set(L.fog):night.set(L.fog));
   carry(world);
-  if(world.zone.id==='wick')dressWick(world);else dressSluice(time);
+  if(world.zone.id==='wick')dressWick(world);else if(world.zone.id==='gauge')dressGauge(world);else dressSluice(time);
  }
  function carry(world){
   // The wanderer carries a little light, so the player always reads from above. It uses the
@@ -176,6 +210,42 @@ export function makeCinematicLook(){
   const k=kit;if(world.sun)set(world.sun,'intensity',world.sun.intensity*(1-.78*heatOf(world)));
   k.flame.forEach(m=>times(m.color,1.12));k.embers.forEach(m=>times(m.color,.92));
   k.lampGlass.forEach(m=>set(m,'emissiveIntensity',m.emissiveIntensity*1.8));
+ }
+ // Lamp flicker stays near two beats a second, slow enough to be safe for light sensitive players.
+ // What the two dials are saying. The terrace shakes until the relief opens, then the upstream needle climbs alone.
+ function pressure(world){
+  const state=world.state?.gauge||{},t=world.gaugeTime||0,age=t-(world.gaugeReliefTime??-Infinity),still=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const jolt=still||state.wheel?0:Math.pow(Math.max(0,Math.sin(t*2)),3),rise=state.wheel?Math.min(1,Math.max(0,age)/5):0;
+  return {jolt,rise,flutter:1-.40*jolt*(.6+.4*Math.sin(t*12)),burst:state.wheel&&age<5.5?Math.pow(1-age/5.5,.8):0};
+ }
+ function dressGauge(world){
+  const k=kit,p=pressure(world),fill=world.boltLight;
+  // The pipes hang low here, so the carried light sits lower, warmer and dimmer.
+  if(fill?.intensity===7.5){set(fill,'intensity',2.6);tone(fill.color,0xe6bd96);const h=fill.position;place(h,[h.x,h.y-.9,h.z]);}
+  k.teal.forEach(m=>grade(m.color,1.1,1.42,.86));
+  k.mist.forEach(o=>tone(o.material.uniforms.tone?.value,0x4a3f5e));
+  k.nights.forEach(n=>set(n,'value',.17));
+  if(k.steam){tone(k.steam.low.value,0xc98a52);tone(k.steam.high.value,0x7f86b0);}
+  k.shine.forEach(m=>{tone(m.emissive,0xff9636);set(m,'emissiveIntensity',2.9);});
+  k.sprites.forEach(m=>{set(m,'opacity',.30);tone(m.color,0xffa866);});k.signs.forEach(m=>times(m.color,.62));
+  k.lampGlass.forEach(m=>set(m,'emissiveIntensity',3.6));
+  // The furnace is a workplace, not the answer to the puzzle, so it stays below the dials.
+  k.yard.forEach(m=>set(m,'emissiveIntensity',m.emissiveIntensity*1.15));k.foundry.forEach(l=>set(l,'intensity',l.intensity*.72));
+  k.watch.forEach(l=>{set(l,'intensity',6);set(l,'distance',4.6);});
+  for(const l of k.pools){
+   const x=l.position.x,z=l.position.z;tone(l.color,0xffa45a);
+   if(z<-10&&x<7){l.color.lerp(col.set(0xff5a2c),p.rise);set(l,'intensity',l.intensity*(.72+.40*p.rise));set(l,'distance',6.5);}       // upstream dial
+   else if(z>-3){set(l,'intensity',l.intensity*(x>-8?1.25:3.6)*p.flutter);set(l,'distance',x>-8?6.8:7.5);}                            // terrace
+   else{set(l,'intensity',l.intensity*2.6);set(l,'distance',6);}
+  }
+ }
+ function gaugeLights(world,list){
+  const p=pressure(world),f=p.flutter,r=p.rise;
+  for(const [x,z] of [[-19,5],[-13.2,3.6],[-7,3.55],[-11.7,8.95]])list.push([x,1.12,z,.66,.050*f,.020*f,.0052*f]);
+  list.push([-4,2.5,-1.4,.70,.022*f+.034*p.burst,.009*f+.016*p.burst,.0024*f+.006*p.burst]);
+  list.push([5,3.4,-16.5,.60,.034+.040*r,.013-.002*r,.0032-.0012*r]); // behind the dial, so it halos and never fogs the needle
+  list.push([-3.7,2.7,-13.9,.58,.052,.021,.0055],[.8,1.7,-5.2,.50,.030,.012,.003],[.8,2.4,-9.4,.50,.030,.012,.003]);
+  list.push([29.9,3,-6.8,.70,.030,.012,.003],[38.3,2.4,-10.9,.62,.040,.013,.0026]);
  }
  function dressSluice(time){
   const k=kit,flick=1+Math.sin(time*7.1)*.025+Math.sin(time*12.7)*.018;
@@ -197,7 +267,7 @@ export function makeCinematicLook(){
  function lights(world,inside,u,time){
   const list=[],eye=world.camera.position,gate=world.hearthPortal;
   if(!inside){
-   if(world.zone.id==='wick')wickLights(world,list,time);else for(const [x,y,z] of kit.lamps)list.push([x,y,z,.62,.052,.021,.0052]);
+   if(world.zone.id==='wick')wickLights(world,list,time);else if(world.zone.id==='gauge')gaugeLights(world,list);else for(const [x,y,z] of kit.lamps)list.push([x,y,z,.62,.052,.021,.0052]);
    if(gate){const b=gate.userData.gate?.uniforms.beat.value??1,s=gate.scale.x;list.push([gate.position.x,gate.position.y+2.44*s,gate.position.z+.3,.34,.050*b,.019*b,.0042*b]);}
   }
   list.sort((a,b)=>eye.distanceToSquared(at.set(a[0],a[1],a[2]))-eye.distanceToSquared(at.set(b[0],b[1],b[2])));
@@ -221,7 +291,7 @@ export function makeCinematicLook(){
   // A machine that cannot keep up drops to the lighter version and stays there.
   pace(fps){if(tier==='full'&&fps<34){if(++slow>=3){tier='lite';pipe?.dispose();pipe=null;}}else slow=0;},
   draw(renderer,scene,world){
-   const now=globalThis.performance?.now?.()??0,time=(world._t||0),inside=!!world.fieldInterior,L=inside?LOOKS.inside:LOOKS[world.zone.id],camera=world.camera,before=renderer.getRenderTarget();
+   const now=globalThis.performance?.now?.()??0,time=(world._t||0),inside=!!(world.fieldInterior||world.gaugeInterior),L=inside?LOOKS.inside:LOOKS[world.zone.id],camera=world.camera,before=renderer.getRenderTarget();
    pipe??=makePipeline(tier);pipe.fit(renderer);scan(world,now);
    try{
     borrow(world,L,inside,time);
@@ -233,7 +303,7 @@ export function makeCinematicLook(){
     pipe.finish(renderer,before);
    }finally{while(undo.length)undo.pop()();renderer.setRenderTarget(before);}
   },
-  rest(){pipe?.dispose();pipe=null;kit=null;},
-  dispose(){pipe?.dispose();pipe=null;kit=null;}
+  rest(){pipe?.dispose();sky?.dispose();pipe=null;kit=null;sky=null;},
+  dispose(){this.rest();}
  };
 }

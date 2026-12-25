@@ -1,10 +1,10 @@
-// The cinematic light test: Sluice and Last Wick only, off switch, every borrowed value handed back, lighter tier.
+// The cinematic light test: the three field sites only, off switch, every borrowed value handed back, lighter tier.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 globalThis.innerWidth=1280;
 const {makeCinematicLook,CINEMATIC_ZONES,readCinematic,cinematicTier,TIERS,LOOKS}=await import('../assets/cinematic-look.js');
-assert.deepEqual([...CINEMATIC_ZONES],['sluice','wick'],'the test touches two realms');
+assert.deepEqual([...CINEMATIC_ZONES],['sluice','wick','gauge'],'the test touches the three field sites');
 const at=q=>{globalThis.location={search:q};};at('');assert.equal(readCinematic(),true);at('?cinematic=0');assert.equal(readCinematic(),false);at('?cinematic=1');assert.equal(readCinematic(),true);at('');
 assert.equal(cinematicTier(),'full');globalThis.innerWidth=390;assert.equal(cinematicTier(),'lite');globalThis.innerWidth=1280;
 assert(TIERS.lite.lamps<TIERS.full.lamps&&TIERS.lite.air>TIERS.full.air);
@@ -25,7 +25,7 @@ look.draw(renderer,scene,world);assert.notEqual(during,before,'the look changes 
 bolt.intensity=8;const casting=snap();look.draw(renderer,scene,world);assert(JSON.parse(during)[20]===8,'a spell in flight keeps its own light');assert.equal(snap(),casting);bolt.intensity=0;
 world.fieldInterior={};look.draw(renderer,scene,world);assert.equal(snap(),before);delete world.fieldInterior;
 fail=true;assert.throws(()=>look.draw(renderer,scene,world));assert.equal(snap(),before,'a failed frame also hands everything back');fail=false;
-for(const id of ['hearth','fords','steppe','ember','gauge','stillwater'])assert.equal(!!look.wants({...world,zone:{id}}),false);assert.equal(!!look.wants({...world,editorMode:true}),false);
+for(const id of ['hearth','fords','steppe','ember','stillwater'])assert.equal(!!look.wants({...world,zone:{id}}),false);assert.equal(!!look.wants({...world,editorMode:true}),false);
 look.pace(20);look.pace(50);look.pace(20);look.pace(20);assert.equal(look.tier,'full','a short dip is ignored');look.pace(20);assert.equal(look.tier,'lite','a slow machine moves to the lighter version');
 look.dispose();for(const id of [...CINEMATIC_ZONES,'inside'])assert(LOOKS[id]?.exposure>0,'every realm in the test has its own look');
 // Last Wick: fire and the cold light follow the real furnace, and everything still comes back.
@@ -35,5 +35,19 @@ const wickLook=makeCinematicLook(),whole=()=>snap()+JSON.stringify([flame.materi
 wickLook.draw(renderer,scene,wick);const calm=JSON.parse(during)[8];wick.wickRun.heat={phase:'surge',age:1};wickLook.draw(renderer,scene,wick);const hot=JSON.parse(during)[8];
 assert(hot<calm*.5,'a surge never keeps the cold light that means safe');assert.equal(whole(),was);
 wick.wickRun=null;wick.state={};wickLook.draw(renderer,scene,wick);assert.equal(whole(),was,'draws safely while the refuge is loading');wickLook.dispose();
+// Siltworks: desert night, dials that tell the truth, and a day that comes back untouched.
+const yard=new T.Group(),lampAt=(x,z)=>{const l=new T.PointLight(0xffbb77,3.9,4.2);l.name='Field | local warm pool';l.position.set(x,3,z);yard.add(l);return l;};
+const terrace=lampAt(-4,-1.4),upstream=lampAt(5,-13.7),teal=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({name:'teal',color:0x428e94})),river=new T.Group();river.userData.night={value:1};yard.add(teal,river);scene.add(yard);
+const gauge={...world,zone:{id:'gauge'},zoneGroup:yard,state:{gauge:{}},gaugeTime:4,gaugeReliefTime:-Infinity},gaugeLook=makeCinematicLook();
+const day=()=>snap()+JSON.stringify([terrace.color,terrace.intensity,terrace.distance,upstream.color,upstream.intensity,upstream.distance,teal.material.color,river.userData.night.value,bolt.color,bolt.intensity,bolt.position]),noon=day();
+let seen;const draw0=renderer.render;renderer.render=s=>{draw0(s);if(s===scene)seen={up:upstream.color.clone(),lamp:terrace.intensity,river:river.userData.night.value,sky:scene.background};};
+const frame=(state,time,relief)=>{gauge.state={gauge:state};gauge.gaugeTime=time;gauge.gaugeReliefTime=relief;gaugeLook.draw(renderer,scene,gauge);assert.equal(day(),noon,'the desert day comes back');return seen;};
+const warm=frame({},4,-Infinity);assert(warm.river<.5,'water does not glow at night');assert.notEqual(warm.sky,scene.background);
+const redness=c=>c.r/(c.g+1e-6),early=frame({lower:true,wheel:true},20,20),late=frame({lower:true,wheel:true},30,20);
+assert(redness(late.up)>redness(early.up)*1.5,'the upstream light reddens as its needle climbs');
+const lamps=[];for(let i=0;i<40;i++)lamps.push(frame({lower:true,wheel:true},40+i*.05,20).lamp);assert(Math.max(...lamps)-Math.min(...lamps)<1e-6,'the terrace is steady once the wheel is open');
+const nervous=[];for(let i=0;i<400;i++)nervous.push(frame({},4+i*.02,-Infinity).lamp);assert(Math.max(...nervous)>Math.min(...nervous),'the terrace flickers with the pressure');
+let flashes=0,peak=nervous[0],low=peak;for(const v of nervous){if(v>low*1.1){flashes++;peak=low=v;}else if(v>peak)peak=low=v;else if(v<low)low=v;}assert(flashes/8<3,'under three flashes a second, was '+flashes/8);
+gauge.gaugeInterior={};gauge.fieldInterior={};gaugeLook.draw(renderer,scene,gauge);assert.equal(day(),noon);renderer.render=draw0;gaugeLook.dispose();
 assert(/boltLight/.test(fs.readFileSync(new URL('../assets/world3d.js',import.meta.url),'utf8')));
-console.log('PASS: cinematic light, two realms, surge light, off switch, full restore, spell light, lighter tier.');
+console.log('PASS: cinematic light, three field sites, surge light, honest dials, off switch, full restore, spell light, lighter tier.');

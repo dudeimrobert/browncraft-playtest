@@ -311,7 +311,7 @@ class World3D extends HTMLElement {
     if(next==='off'&&this.retroPass){this.retroPass.dispose();this.retroPass=null;}
   }
 
-  // Test look for the Drowned Sluice and Last Wick. See cinematic-look.js.
+  // Test look for the three field sites. See cinematic-look.js.
   setCinematic(on) {
     this.cinematic=!!on;
     if(!on)this.cinematicLook?.rest();

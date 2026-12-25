@@ -12,6 +12,7 @@ import {organicFieldEnabled,dressTerraceEdges,populateOrganicField} from './fiel
 import {dressFieldMaterials} from './field-site-materials.js';
 import {dressGaugeMechanisms} from './burden-gauge-mechanisms.js';
 import * as T from 'three';
+import {mountReliefSteam} from './gauge-relief-steam.js';
 import {GAUGE_SURFACES,gaugeMotion} from './burden-gauge.js';
 
 export function buildBurdenGaugeScene(){
@@ -197,9 +198,10 @@ export function buildBurdenGaugeScene(){
  const foundry=foundryFeedback(group,wheel);
  const mill=SILT?mountMill(group,fixtures,stock):null;
  const pressureArt=mountGaugePressureArt(group);
- return {group,mill,landscape,fixtures,routeArt,worksiteStory,recordBench,pressureArt,dispose(){mill?.dispose();foundry.dispose();recordBench?.dispose();pressureArt?.dispose();},update(time,state,slow=false,reliefAge=Infinity){
+ const steam=SILT?mountReliefSteam(group):null;
+ return {group,mill,landscape,fixtures,routeArt,worksiteStory,recordBench,pressureArt,steam,dispose(){mill?.dispose();foundry.dispose();recordBench?.dispose();pressureArt?.dispose();steam?.dispose();},update(time,state,slow=false,reliefAge=Infinity){
   fieldAir?.update(time);mill?.update(time,state.wheel,reliefAge,slow);
-  const m=gaugeMotion(time,state,reliefAge);relief.position.y=slow?0:m.shake;pressureArt?.update(time,state,reliefAge,m,slow);
+  const m=gaugeMotion(time,state,reliefAge);relief.position.y=slow?0:m.shake;pressureArt?.update(time,state,reliefAge,m,slow);steam?.update(time,!!state.wheel,reliefAge,slow);
   // On the numbered relief face positive rotation moves toward zero.
   low.rotation.z=group.userData.foundry&&state.wheel?-m.lower:m.lower;high.rotation.z=m.upper;
   foundry.update(time,state.wheel,slow,reliefAge);gate.rotation.y=state.latch?-Math.PI*.5:0;shoreGate.rotation.y=state.latch?Math.PI*.5:0;

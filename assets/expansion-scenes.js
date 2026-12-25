@@ -124,10 +124,10 @@ export function mountSiltworksYard(group){
  for(let i=0;i<44;i++){const x=25.8+rnd()*17,z=-16.4+rnd()*18.6;if(x>27.4&&x<37.2&&z>-7.8&&z<0||z<-10.4&&x>31.5)continue;rock(rnd()<.5?stone:stoneD,x,Y+.01,z,.07+rnd()*.13,.5);}
  for(let i=0;i<16;i++){const x=26+rnd()*17,z=i%2?1.55+rnd()*.3:-16.5+rnd()*.4;for(let j=0;j<5;j++)beam(green,[x,Y,z],[x+(rnd()-.5)*.5,Y+.35+rnd()*.35,z+(rnd()-.5)*.4],.022,4);}
  // Second stream, under the bridge.
- const uni={tm:{value:0}},stream=k.own(new T.ShaderMaterial({uniforms:uni,vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 p;uniform float tm;void main(){float e=smoothstep(2.6,1.5,abs(p.x-21.+.35*sin(p.z*.35)));float w=sin(p.x*7.+sin(p.z*1.7-tm*2.)*1.4)+sin(p.z*2.1-tm*3.+p.x*2.);vec3 c=mix(vec3(.12,.17,.12),vec3(.17,.42,.44),e)+smoothstep(1.35,2.,w)*e*vec3(.10,.15,.14);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
+ const uni={tm:{value:0},night:{value:1}},stream=k.own(new T.ShaderMaterial({uniforms:uni,vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 p;uniform float tm,night;void main(){float e=smoothstep(2.6,1.5,abs(p.x-21.+.35*sin(p.z*.35)));float w=sin(p.x*7.+sin(p.z*1.7-tm*2.)*1.4)+sin(p.z*2.1-tm*3.+p.x*2.);vec3 c=mix(vec3(.12,.17,.12),vec3(.17,.42,.44),e)+smoothstep(1.35,2.,w)*e*vec3(.10,.15,.14);gl_FragColor=vec4(c*night,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
  const pl=new T.Mesh(k.own(new T.PlaneGeometry(6.4,46)),stream);pl.rotation.x=-HALF;pl.position.set(21,-5.6,-3);pl.raycast=()=>{};k.root.add(pl);
  for(let i=0;i<40;i++)rock(rnd()<.6?brick:stoneD,(i%2?18.6:23.6)+(rnd()-.5)*.7,-5.3+rnd()*.7,-25+rnd()*44,.4+rnd()*.5,.8);
- k.light(0xff8a3a,16,10,38.3,Y+1.6,-9.8);k.light(0xffb868,9,9,29.7,Y+2.1,-8.6);detailSiltworks(k,{Y});k.finish();const machines=dressYardWithPass29(k,group);
+ k.light(0xff8a3a,16,10,38.3,Y+1.6,-9.8);k.light(0xffb868,9,9,29.7,Y+2.1,-8.6);detailSiltworks(k,{Y});k.finish();k.root.userData.night=uni.night;const machines=dressYardWithPass29(k,group);
  // Ridges and scrub that stood on this ground fold away as their models arrive.
  const rects=[[17.4,48,-22,8]];let next=0;
  return {root:k.root,update(time){if(time>next&&next<30){next=time+.5;clearInstances(group,rects,o=>/^Assfall (ridge|dry|cutbank)/.test(o.name)&&(!/cutbank/.test(o.name)));}

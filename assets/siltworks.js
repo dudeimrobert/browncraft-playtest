@@ -92,7 +92,7 @@ function installSignal(art){
    if(m.name==='Watch_lamp'){m.emissive.setHex(0xffb636);m.emissiveIntensity=2.1}
   });
   shiftLog(-4.38,3.09,-15.229,.935,1.17);
-  const lamp=new T.PointLight(0xff9b39,3.9,2.26,1.8);lamp.position.set(-3.56,2.74,-14.7);root.add(lamp);
+  const lamp=new T.PointLight(0xff9b39,3.9,2.26,1.8);lamp.position.set(-3.56,2.74,-14.7);lamp.name='Pump House 03 | lamp left on';root.add(lamp);
   const shade=keep(new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;void main(){vec2 a=abs(2.*q-1.);gl_FragColor=vec4(.09,.036,.01,.58*(1.-smoothstep(.28,1.,length(a*a))));}'}));
   put(new T.PlaneGeometry(5.38,4.59),shade,-4.98,1.516,-14.37).rotation.x=-Math.PI/2;
  }
@@ -126,18 +126,18 @@ function installSignal(art){
    o.rotation.y=a
   }
  }
- const tm={value:0},wet={value:0};
- const water=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{tm,wet},vertexShader:
+ const tm={value:0},wet={value:0},night={value:1};root.userData.night=night;
+ const water=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{tm,wet,night},vertexShader:
  'varying vec2 v;varying vec3 wp;void main(){v=uv;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}',
- fragmentShader:`varying vec2 v;varying vec3 wp;uniform float tm,wet;
+ fragmentShader:`varying vec2 v;varying vec3 wp;uniform float tm,wet,night;
  float hash(vec2 v){return fract(sin(dot(v,vec2(37.41,17.31)))*14631.27);}
  void main(){vec2 q=wp.xz;float w=sin(3.*q.x+sin(q.y*6.+tm))+sin(q.y*21.+tm+2.*sin(q.x*3.));
  float s=smoothstep(1.13,1.92,w);float bank=smoothstep(1.3,4.2,abs(q.y+7.65));float sun=exp(-.14*abs(q.x+4.+w*2.));
  vec2 delta=q-vec2(-6.62,-6.95);float r=length(delta);float rip=sin(23.*r+tm*6.+w*.34);float swirl=wet*(1.-smoothstep(.33,2.25,r));float scum=smoothstep(.38,.63,sin(q.x*2.3+sin(q.y*3.))*.32+.24*sin(q.x*4.+q.y*2.)+.19*w);
  vec3 c=mix(vec3(.205,.192,.082)+scum*vec3(.14,.135,.023),vec3(.17,.39,.39),smoothstep(-3.,8.,q.x)*(.23+wet*.71));c+=swirl*(.06*rip+.15*pow(max(0.,rip),9.));c=mix(c,vec3(.98,.6,.22),sun*.13);
- c+=s*(.048+.18*sun)+.021*w;gl_FragColor=vec4(c*(1.-.38*bank),1.);}`});
+ c+=s*(.048+.18*sun)+.021*w;gl_FragColor=vec4(c*(1.-.38*bank)*night,1.);}`});
  const river=put(new T.PlaneGeometry(100,68),water,0,-5.68,-6);river.rotation.x=-Math.PI/2;
- const pour=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,uniforms:{tm},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 v;uniform float tm;void main(){float a=sin(v.y*29.+sin(v.x*16.-tm*3.))+sin(v.y*47.+v.x*10.-tm*4.);float f=smoothstep(.45,1.95,a)+.3*smoothstep(.76,1.,v.y);gl_FragColor=vec4(mix(vec3(.32,.58,.6),vec3(1.,.96,.76),f),.86);}`});
+ const pour=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,uniforms:{tm,night},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 v;uniform float tm,night;void main(){float a=sin(v.y*29.+sin(v.x*16.-tm*3.))+sin(v.y*47.+v.x*10.-tm*4.);float f=smoothstep(.45,1.95,a)+.3*smoothstep(.76,1.,v.y);gl_FragColor=vec4(mix(vec3(.32,.58,.6),vec3(1.,.96,.76),f)*night,.86);}`});
  function jet(arr,r){let path=new T.CatmullRomCurve3(arr.map(a=>new T.Vector3(...a)));put(new T.TubeGeometry(path,20,r,8,false),pour,0,0,0,flow)}
  for(let x of [8.04,8.61,9.18])jet([[x,4.31,-10.08],[x,4.28,-9.87],[x,4.13,-9.66],[x,3.6,-9.52]],.093);
  jet([[5.95,2.34,-9.27],[5.95,2.19,-9.24],[5.95,1.74,-9.24]],.048);
@@ -149,7 +149,7 @@ function installSignal(art){
   const mat=new T.ShaderMaterial({uniforms:{tm,level:{value:0},tint:{value:new T.Color([0x63dfda,0xa3be74,0xab6635][i])}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform float tm,level;uniform vec3 tint;varying vec2 v;void main(){float d=v.y-.017*sin(v.x*11.+tm*4.)-.012*cos(v.x*18.-tm)-level;vec3 c=d>0.?vec3(.062,.092,.1):tint*(.7+v.y*.7);if(abs(d)<.014)c=vec3(.91,.92,.65);if(abs(v.x+v.y*.4-.57)<.04)c+=.14;gl_FragColor=vec4(c,1.);}`});
   ports.push(mat);put(new T.CircleGeometry(.344,40),mat,5.95,3.24+i*1.02,-9.606+i*.101);
  }
- const puff=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){gl_FragColor=vec4(1.,.91,.72,.32*(1.-smoothstep(.06,.49,length(v-.5))));}'});
+ const puff=new T.ShaderMaterial({uniforms:{night},transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform float night;void main(){gl_FragColor=vec4(vec3(1.,.91,.72)*night,.32*(1.-smoothstep(.06,.49,length(v-.5))));}'});
  for(let i=0;i<15;i++)put(new T.PlaneGeometry(1,1),puff,0,0,0,steam);
  // Angular folded sandstone and moss ledges flank the cascade.
  function cluster(n,geo,material,fn,p=root){
@@ -184,7 +184,7 @@ function installSignal(art){
  const sprayGeo=new T.BufferGeometry(),pts=[],seeds=[];
  for(let i=0;i<240;i++){let high=i%3===0;pts.push(8.7+rand()*1.75,high?-.43:-5.65,high?-5.91:-4.87);seeds.push(rand(),rand(),rand())}
  sprayGeo.setAttribute('position',new T.Float32BufferAttribute(pts,3));sprayGeo.setAttribute('seed',new T.Float32BufferAttribute(seeds,3));
- const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{tm},vertexShader:`uniform float tm;attribute vec3 seed;varying float life;void main(){life=fract(seed.x+tm*(.67+seed.z*.59));vec3 p=position+vec3((seed.y-.5)*life*1.9,life*(1.-life)*(1.3+seed.z*3.),life*seed.z);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((22.+seed.z*72.)/(-v.z),1.,28.);}`,fragmentShader:'varying float life;void main(){gl_FragColor=vec4(.92,1.,.89,(1.-life)*.71*(1.-smoothstep(0.,.49,length(gl_PointCoord-.5))));}'});
+ const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{tm,night},vertexShader:`uniform float tm;attribute vec3 seed;varying float life;void main(){life=fract(seed.x+tm*(.67+seed.z*.59));vec3 p=position+vec3((seed.y-.5)*life*1.9,life*(1.-life)*(1.3+seed.z*3.),life*seed.z);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((22.+seed.z*72.)/(-v.z),1.,28.);}`,fragmentShader:'varying float life;uniform float night;void main(){gl_FragColor=vec4(vec3(.92,1.,.89)*night,(1.-life)*.71*(1.-smoothstep(0.,.49,length(gl_PointCoord-.5))));}'});
  spray.add(new T.Points(keep(sprayGeo),keep(mistMat)));
  cluster(96,new T.CylinderGeometry(1,1,.04,9),white,i=>{let a=i*2.4,r=1.12+rand()*2.47;return [-6.62+Math.cos(a)*r,-5.65,-6.95+Math.sin(a)*r,.04+rand()*.18,.27,.07+rand()*.12,[0x797e25,0x898438,0x454d22][i%3]]});
  for(const [x,z,y,w,d] of [[3.12,-.8,.019,2.37,1.59],[8.95,-16.1,1.518,1.07,.95],[-1.55,-11.98,1.52,1.09,.92]]){
