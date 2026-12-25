@@ -1,10 +1,15 @@
 # The Brownwell and the Keeper's footing stone (J-030). Same stone as the Pootal gate, baked onto a game mesh.
+# Second version, 2026-12-25. Rob asked for it wider, set into the ground and properly deep.
 # Built in gate units (1 = 0.56 m) so the stone grain matches. South, toward the camera, is -Y.
 import os,sys,time;exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'stone.py')).read())
 import bmesh
 W=os.environ.get('WELL_WORK','/home/claude/work');SIZE=int(os.environ.get('WELL_SIZE','2048'));AOS=int(os.environ.get('AOS','48'));U=1/.56
 S.render.engine='CYCLES';S.cycles.device='CPU';S.cycles.use_denoising=False
 HI=bpy.data.collections.new('high');LO=bpy.data.collections.new('low');VL=bpy.context.view_layer
+_link=link
+def link(o,c=None):
+    _link(o,c)
+    return tag(o) if c is LO else o
 for c in (HI,LO):C.children.link(c)
 ST=stone('stone',moss=.5,crack=.55);KST=stone('keeper stone',moss=.4,crack=.0);CO=stone('coping',((.060,.053,.044),(.20,.175,.14),(.33,.285,.225)),.28,crack=.32)
 def plain(name,stops,scale,rough=.8,stretch=(1,1,1),bump=.4):
@@ -17,6 +22,9 @@ WOOD=plain('wood',[(.3,(.050,.028,.014)),(.5,(.15,.085,.042)),(.7,(.25,.155,.082
 PALE=plain('cut',[(.3,(.010,.008,.007)),(.7,(.026,.020,.016))],4)
 DARK=plain('shaft',[(.3,(.004,.004,.0035)),(.7,(.012,.011,.009))],3)
 SPOON=plain('spoon',[(.3,(.22,.20,.17)),(.7,(.44,.41,.36))],7)
+PART=[0]
+def tag(o):
+    a=o.data.attributes.new('part','INT','FACE');a.data.foreach_set('value',[PART[0]]*len(o.data.polygons));return o
 def rough(m,amt,f,seed):
     for v in m.vertices:v.co+=v.normal*(noise.fractal(v.co*f+Vector((seed*7.3,seed*3.1,seed)),1.,2.1,4)*amt)
     m.update()
@@ -51,50 +59,67 @@ def cutbox(sx,sy,sz,loc,rot,bev=.03,seg=3):
     o=put(b,'cutter',PALE,C,smooth=False);o.location=loc;o.rotation_euler=rot;VL.update();return o
 # ---- three kinds of work. First the old stone.
 Z=lambda m:m*U
-NO=20
-for i in range(NO):
-    a=TAU*i/NO;h=.24+R.uniform(-.018,.018);wedge('step',Z(2.10),Z(2.78+R.uniform(-.03,.03)),a,a+TAU/NO,Z(-.22),Z(h),ST.m,i,amt=.05,tilt=R.uniform(-.02,.01))
-for i in range(14):
-    a=TAU*(i+.37)/14;wedge('wall',Z(1.52),Z(2.08),a,a+TAU/14,Z(-.10),Z(.485),ST.m,40+i,amt=.035,cuts=0)
-RC=1.80;LEN,WID,DEEP=.46,.17,.10
-for i in range(16):
-    a=TAU*(i-.5)/16;pair=wedge('coping',Z(1.46),Z(2.14),a,a+TAU/16,Z(.49),Z(.625+(0 if i%4==0 else R.uniform(-.008,.008))),CO.m,70+i,bev=.045,amt=.022 if i%4 else .012)
-    am=TAU*i/16;at=(math.cos(am)*Z(RC),math.sin(am)*Z(RC))
-    if i in (0,4,8):   # east, north, west take a Fragment each
+NO=26;OPEN,RIM=2.70,3.38
+for i in range(NO):   # apron, nearly flush with the dirt, with a broken outer edge
+    a=TAU*i/NO;h=.10+R.uniform(-.025,.02);out=4.42+R.uniform(-.26,.16);wedge('apron',Z(3.30),Z(out),a,a+TAU/NO,Z(-.40),Z(h),ST.m,i,bev=.06,amt=.06,tilt=R.uniform(-.055,-.015))
+for i in range(13):   # strays, half buried, so the edge does not read as a clean circle
+    a=TAU*(i+R.uniform(.1,.9))/13;q=R.uniform(4.62,5.05);s_=R.uniform(.28,.52);block('stray',Z(s_),Z(s_*R.uniform(.6,.9)),Z(.30),(math.cos(a)*Z(q),math.sin(a)*Z(q),Z(-.10+R.uniform(-.02,.03))),(R.uniform(-.12,.12),R.uniform(-.12,.12),a+R.uniform(-.5,.5)),bev=.09,amt=.07,seed=200+i)
+for i in range(22):
+    a=TAU*(i+.37)/22;wedge('wall',Z(2.76),Z(3.27),a,a+TAU/22,Z(-.10),Z(.45),ST.m,40+i,amt=.035,cuts=0)
+RC=2.99;LEN,WID,DEEP=.52,.20,.11
+for i in range(20):
+    a=TAU*(i-.5)/20;pair=wedge('coping',Z(2.60),Z(RIM),a,a+TAU/20,Z(.44),Z(.625+(0 if i%5==0 else R.uniform(-.008,.008))),CO.m,70+i,bev=.045,amt=.022 if i%5 else .012)
+    am=TAU*i/20;at=(math.cos(am)*Z(RC),math.sin(am)*Z(RC))
+    if i in (0,5,10):   # east, north, west take a Fragment each
         for o,seg in zip(pair,(4,1)):carve(o,cutbox(Z(LEN),Z(WID),Z(DEEP)*2,(*at,Z(.625)),(0,0,am),Z(.03),seg),PALE)
-    if i==12:          # south is worn smooth and says nothing. It sits just below the stone around it.
+    if i==15:          # south is worn smooth and says nothing. It sits just below the stone around it.
         carve(pair[0],cutbox(Z(LEN),Z(WID),Z(.026),(*at,Z(.632)),(0,0,am),Z(.03),5),SMOOTH)
-    if i==14:          # the chip the witness mentions
+    if i==17:          # the chip the witness mentions
         for hi,o in zip((1,0),pair):
             b=bmesh.new();bmesh.ops.create_icosphere(b,subdivisions=4 if hi else 2,radius=Z(.17))
             for v in b.verts:v.co*=1+.25*noise.noise(v.co*2.4+Vector((3,1,7)))
-            c=put(b,'chip',CO.m,C,smooth=False);c.location=(math.cos(am+.06)*Z(2.16),math.sin(am+.06)*Z(2.16),Z(.66));VL.update();carve(o,c,CO.m)
-# shaft floor, close under the grate and almost black, so it reads as depth
-for col,n in ((HI,64),(LO,28)):
-    b=bmesh.new();bmesh.ops.create_circle(b,cap_ends=True,cap_tris=True,segments=n,radius=Z(1.62));o=put(b,'shaft',DARK,col);o.location.z=Z(.05)
-# dark packing behind the joints, so no daylight shows between stones
-for col,n in ((HI,64),(LO,24)):
-    for r,z0,z1,flip in ((1.84,-.1,.50,0),(1.76,-.1,.50,1)):
-        v=[(math.cos(TAU*i/n)*Z(r),math.sin(TAU*i/n)*Z(r),Z(z)) for i in range(n) for z in (z0,z1)];f=[(i*2,((i+1)%n)*2,((i+1)%n)*2+1,i*2+1) for i in range(n)]
-        link(bpy.data.objects.new('packing',mesh('packing',v,[q[::-1] for q in f] if flip else f,DARK,False)),col)
-    v=[(math.cos(TAU*i/n)*Z(r),math.sin(TAU*i/n)*Z(r),Z(.10)) for i in range(n) for r in (1.80,2.62)];link(bpy.data.objects.new('packing',mesh('packing',v,[(i*2,i*2+1,((i+1)%n)*2+1,((i+1)%n)*2) for i in range(n)],DARK,False)),col)
+            c=put(b,'chip',CO.m,C,smooth=False);c.location=(math.cos(am+.05)*Z(3.40),math.sin(am+.05)*Z(3.40),Z(.66));VL.update();carve(o,c,CO.m)
+# The shaft. Real courses of stone on the high side, one plain cylinder on the low side.
+PART[0]=1;GZ=-2.50;BOT=-8.6
+SH=stone('shaft stone',((.040,.036,.030),(.135,.118,.094),(.235,.205,.162)),.75,crack=.25);k=SH
+zz=k.n('SeparateXYZ');k.l(k.n('NewGeometry').outputs['Position'],zz.inputs[0]);fade=k.mr(zz.outputs[2],Z(-3.4),Z(-.6),.93,0)
+old=k.b.inputs['Base Color'].links[0].from_socket;k.l(k.mix(fade,old,(.0025,.0025,.002)),k.b.inputs['Base Color'])
+rows=9;ch=(.43+3.35)/rows
+for j in range(rows):
+    z1=.43-ch*j;n=19;off=R.random()
+    for i in range(n):
+        a=TAU*(i+off)/n;b_=TAU/n;ins=R.uniform(-.018,.022)
+        am=a+b_/2;rm=Z(OPEN+.2);b=bmesh.new();box(b,b_*rm-.035,Z(.40),Z(ch)-.03,.06,1,6,.2)
+        for v in b.verts:
+            aa=am-v.co.x/rm;q=rm+v.co.y+Z(ins);v.co=Vector((math.cos(aa)*q,math.sin(aa)*q,Z(z1-ch/2)+v.co.z))
+        put(b,'course',SH.m,HI,.045,300+j*20+i)
+def pipe(name,r,zs,n,mat,col):
+    v=[(math.cos(TAU*i/n)*Z(r),math.sin(TAU*i/n)*Z(r),Z(z)) for z in zs for i in range(n)]
+    return link(bpy.data.objects.new(name,mesh(name,v,[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(len(zs)-1) for i in range(n)],mat)),col)
+pipe('backing',OPEN+.12,(.42,-3.3),64,DARK,HI)
+pipe('shaft low',OPEN,(.44,-.6,-1.7,-3.0),48,DARK,LO)
+for col,n in ((HI,64),(LO,32)):
+    pipe('deep',OPEN,(-3.0,BOT),n,DARK,col);b=bmesh.new();bmesh.ops.create_circle(b,cap_ends=True,cap_tris=True,segments=n,radius=Z(OPEN));put(b,'deep floor',DARK,col).location.z=Z(BOT)
+PART[0]=0
+for col,n in ((HI,64),(LO,26)):   # dark packing under the apron joints
+    v=[(math.cos(TAU*i/n)*Z(r),math.sin(TAU*i/n)*Z(r),Z(-.02)) for i in range(n) for r in (3.1,4.12)];link(bpy.data.objects.new('packing',mesh('packing',v,[(i*2,i*2+1,((i+1)%n)*2+1,((i+1)%n)*2) for i in range(n)],DARK,False)),col)
 # ---- then the Concordance iron. Straight, square and evenly riveted.
-GZ=.15;GR=1.02
-for col,n,m in ((HI,96,10),(LO,32,4)):
+PART[0]=1;GR=2.60
+for col,n,m in ((HI,96,10),(LO,40,4)):
     v=[];f=[]
-    pr=[(GR-.10,GZ-.05),(GR-.10,GZ+.035),(GR+.02,GZ+.035),(GR+.02,GZ-.05)]
+    pr=[(GR-.16,GZ-.07),(GR-.16,GZ+.05),(GR+.09,GZ+.05),(GR+.09,GZ-.07)]
     for i in range(n):
         a=TAU*i/n;v+=[(math.cos(a)*Z(r),math.sin(a)*Z(r),Z(z)) for r,z in pr]
     f=[(i*4+j,((i+1)%n)*4+j,((i+1)%n)*4+j+1,i*4+j+1) for i in range(n) for j in range(3)]
     link(bpy.data.objects.new('hoop',mesh('hoop',v,f,IRON,False)),col)
-for k in range(-4,5):
-    x=k*.205;l=2*math.sqrt((GR-.055)**2-x*x)-.06;block('bar',Z(.055),Z(l),Z(.05),(Z(x),0,Z(GZ-.01)),mat=IRON,bev=.012,sub=0,amt=0)
-block('plate',Z(1.86),Z(.40),Z(.045),(0,0,Z(GZ+.032)),mat=IRON,bev=.014,sub=2,amt=.004)
-PT=GZ+.055
-for k in range(-6,7):
+for k in range(-7,8):
+    x=k*.325;l=2*math.sqrt((GR-.10)**2-x*x)-.06;block('bar',Z(.095),Z(l),Z(.08),(Z(x),0,Z(GZ-.01)),mat=IRON,bev=.012,sub=0,amt=0)
+block('plate',Z(4.72),Z(.86),Z(.06),(0,0,Z(GZ+.06)),mat=IRON,bev=.014,sub=2,amt=.004)
+PT=GZ+.09
+for k in range(-8,9):
     if abs(k)<2:continue
     for col,s in ((HI,3),(LO,1)):
-        b=bmesh.new();bmesh.ops.create_icosphere(b,subdivisions=s,radius=Z(.026));bmesh.ops.delete(b,geom=[v for v in b.verts if v.co.z<-Z(.012)],context='VERTS');o=put(b,'rivet',IRON,col);o.location=(Z(k*.142),0,Z(PT));o.scale.z=.7
+        b=bmesh.new();bmesh.ops.create_icosphere(b,subdivisions=s,radius=Z(.055));bmesh.ops.delete(b,geom=[v for v in b.verts if v.co.z<-Z(.025)],context='VERTS');o=put(b,'rivet',IRON,col);o.location=(Z(k*.275),0,Z(PT));o.scale.z=.7
 def tube(pts,r,name,mat,closed,cols=((HI,12),)):
     for col,n in cols:
         v=[];M=len(pts)
@@ -102,21 +127,28 @@ def tube(pts,r,name,mat,closed,cols=((HI,12),)):
             p=Vector(p);d=(Vector(pts[(i+1)%M])-Vector(pts[i-1])) if closed else Vector(pts[-1])-Vector(pts[0]);d.normalize();sd=d.cross(Vector((0,0,1)));v+=[p+sd*math.cos(TAU*j/n)*r+Vector((0,0,1))*math.sin(TAU*j/n)*r*.55 for j in range(n)]
         link(bpy.data.objects.new(name,mesh(name,v,[(i*n+j,((i+1)%M)*n+j,((i+1)%M)*n+(j+1)%n,i*n+(j+1)%n) for i in range(M if closed else M-1) for j in range(n)],mat)),col)
 # The away mark, raised on the plate. Its line leaves the ring, toward the Pootal.
-MR=.082;cy=-.045
-tube([(Z(math.cos(TAU*i/64)*MR),Z(cy+math.sin(TAU*i/64)*MR),Z(PT)) for i in range(64)],Z(.013),'away ring',WORN,True)
-tube([(0,Z(cy+MR),Z(PT)),(0,Z(cy+MR+.10),Z(PT))],Z(.013),'away line',WORN,False)
+MR=.185;cy=-.10
+tube([(Z(math.cos(TAU*i/64)*MR),Z(cy+math.sin(TAU*i/64)*MR),Z(PT)) for i in range(64)],Z(.028),'away ring',WORN,True)
+tube([(0,Z(cy+MR),Z(PT)),(0,Z(cy+MR+.22),Z(PT))],Z(.028),'away line',WORN,False)
+# Iron rungs down the wall that faces the camera. One was painted, as in The Return Address.
+ra=1.08;cs,sn=math.cos(ra),math.sin(ra)
+for j in range(7):
+    z=.16-j*.40;m_=WORN if j==5 else IRON
+    for x in (-.24,.24):block('rung arm',Z(.05),Z(.20),Z(.05),(cs*Z(2.62)-sn*Z(x),sn*Z(2.62)+cs*Z(x),Z(z)),(0,0,ra-HALF),m_,.012,0,0)
+    block('rung',Z(.53),Z(.055),Z(.055),(cs*Z(2.53),sn*Z(2.53),Z(z)),(0,0,ra-HALF),m_,.014,3,.006,j)
+PART[0]=0
 # ---- last the camp's repairs. A loose plank and old spoons for shims.
-pa=-.62;pr=2.47
-for hi,o in zip((1,0),block('plank',Z(1.15),Z(.23),Z(.05),(math.cos(pa)*Z(pr),math.sin(pa)*Z(pr),Z(.292)),(.02,-.035,pa+1.43),WOOD,.012,6,.012,5,1)):pass
-for k in (-.47,.47):
+pa=-.62;pr=3.92
+for hi,o in zip((1,0),block('plank',Z(1.55),Z(.27),Z(.06),(math.cos(pa)*Z(pr),math.sin(pa)*Z(pr),Z(.135)),(.02,-.035,pa+1.43),WOOD,.012,6,.012,5,1)):pass
+for k in (-.66,.66):
     for col,s in ((HI,3),(LO,1)):
-        b=bmesh.new();bmesh.ops.create_icosphere(b,subdivisions=s,radius=Z(.016));o=put(b,'nail',IRON,col);q=pa+1.43;o.location=(math.cos(pa)*Z(pr)+math.cos(q)*Z(k),math.sin(pa)*Z(pr)+math.sin(q)*Z(k),Z(.318)+Z(k)*.035)
-for n,(a,r) in enumerate([(-1.257,2.62),(-2.199,2.58),(.314,2.60)]):
+        b=bmesh.new();bmesh.ops.create_icosphere(b,subdivisions=s,radius=Z(.016));o=put(b,'nail',IRON,col);q=pa+1.43;o.location=(math.cos(pa)*Z(pr)+math.cos(q)*Z(k),math.sin(pa)*Z(pr)+math.sin(q)*Z(k),Z(.166)+Z(k)*.035)
+for n,(a,r) in enumerate([(-1.208,4.05),(-2.175,3.98),(.242,4.02)]):
     for col,sg in ((HI,24),(LO,8)):
-        b=bmesh.new();bmesh.ops.create_uvsphere(b,u_segments=sg,v_segments=sg//2,radius=1);o=put(b,'spoon',SPOON,col);o.scale=(Z(.075),Z(.045),Z(.018));o.location=(math.cos(a)*Z(r+.17),math.sin(a)*Z(r+.17),Z(.225));o.rotation_euler=(.25,.35,a)
-    block('spoon stem',Z(.26),Z(.022),Z(.014),(math.cos(a)*Z(r),math.sin(a)*Z(r),Z(.255)),(0,.08,a),SPOON,.004,0,0)
+        b=bmesh.new();bmesh.ops.create_uvsphere(b,u_segments=sg,v_segments=sg//2,radius=1);o=put(b,'spoon',SPOON,col);o.scale=(Z(.075),Z(.045),Z(.018));o.location=(math.cos(a)*Z(r+.17),math.sin(a)*Z(r+.17),Z(.10));o.rotation_euler=(.25,.35,a)
+    block('spoon stem',Z(.26),Z(.022),Z(.014),(math.cos(a)*Z(r),math.sin(a)*Z(r),Z(.125)),(0,.08,a),SPOON,.004,0,0)
 # ---- The Keeper's footing stone, built off to one side and split out on export.
-KX=12.;kw,kd,kh=.92,.50,.62;front=-Z(kd/2)
+PART[0]=2;KX=16.;kw,kd,kh=.92,.50,.62;front=-Z(kd/2)
 ks=block('keeper',Z(kw),Z(kd),Z(kh),(KX,0,Z(kh/2-.10)),mat=KST.m,bev=.07,sub=9,amt=.045,seed=131,cuts=1)
 VL.update();mz=Z(.27);mr=Z(.125);gw=Z(.0125)
 def groove(pts,closed,r):
@@ -142,8 +174,10 @@ def only(objs,act):
 lows=list(LO.objects);only(lows,lows[0]);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);bpy.ops.object.join();low=VL.objects.active;low.name='brownwell'
 b=bmesh.new();b.from_mesh(low.data);bmesh.ops.triangulate(b,faces=b.faces);bad=[]
 for f in b.faces:
-    c=f.calc_center_median();r=math.hypot(c.x,c.y);well=c.x<8;nr=(f.normal.x*c.x+f.normal.y*c.y)/max(r,.01)
-    if f.normal.z<-.8 or max(v.co.z for v in f.verts)<Z(-.09) or (well and f.normal.z<.5 and Z(2.04)<r<Z(2.13) and c.z<Z(.2)) or (well and r<Z(1.6) and c.z<Z(.04)):bad.append(f)
+    c=f.calc_center_median();r=math.hypot(c.x,c.y);well=c.x<11;pt=b.faces.layers.int['part'];nr=(f.normal.x*c.x+f.normal.y*c.y)/max(r,.01)
+    if f[pt]==1:hide=f.normal.z<-.8
+    else:hide=f.normal.z<-.8 or max(v.co.z for v in f.verts)<Z(-.16) or (well and nr<-.6 and Z(3.26)<r<Z(3.4) and c.z<Z(.2)) or (well and nr<-.6 and Z(2.7)<r<Z(2.8) and c.z<Z(.45))
+    if hide:bad.append(f)
 bmesh.ops.delete(b,geom=bad,context='FACES');b.to_mesh(low.data);b.free()
 for l in list(low.data.uv_layers):low.data.uv_layers.remove(l)
 low.data.uv_layers.new(name='bake')
@@ -156,11 +190,11 @@ only([low],low);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(act
 b=bmesh.new();b.from_mesh(low.data);L=b.loops.layers.uv['bake'];seen=set();b.faces.ensure_lookup_table()
 def weight(f):
     c=f.calc_center_median();r=math.hypot(c.x,c.y)
-    if c.x>8:return 2.3 if f.normal.y<-.6 else .6
-    if r<Z(1.6) and c.z<Z(.07) or Z(1.7)<r<Z(1.9) and c.z<Z(.4) or f.normal.z>.99 and Z(1.7)<r and c.z<Z(.12):return .08
-    if r<Z(1.06):return 1.35
-    if Z(1.45)<r<Z(2.2) and c.z>Z(.55):return 1.4
-    return .8 if f.normal.z<.4 else 1.
+    if c.x>11:return 2.4 if f.normal.y<-.6 else .6
+    if c.z<Z(-2.95) or f.normal.z>.99 and Z(3.1)<r and c.z<Z(-.01):return .05
+    if f[b.faces.layers.int['part']]==1:return 1.25 if c.z<Z(GZ+.2) and r<Z(1.2) else .8
+    if Z(2.55)<r<Z(3.45) and c.z>Z(.5):return 1.35
+    return .75 if f.normal.z<.4 else .95
 for f0 in b.faces:
     if f0.index in seen:continue
     isl=[f0];seen.add(f0.index)

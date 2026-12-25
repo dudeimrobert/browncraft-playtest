@@ -58,7 +58,8 @@ export const ajolPrologueMethods={
       const well=this.interactables.find(it=>it.id==='crystal');
       if(well&&this.playerObj.position.distanceTo(well.obj.position)>well.radius){
         const p=well.obj.getWorldPosition(this.playerObj.position.clone());
-        for(const [dx,dz] of [[0,3],[0,-3],[3,0],[-3,0]]){
+        const far=well.obj.userData.standOff||3;
+        for(const [dx,dz] of [[0,far],[0,-far],[far,0],[-far,0]]){
           if(!this.freeAt(p.x+dx,p.z+dz))continue;
           this.playerObj.position.set(p.x+dx,0,p.z+dz);
           this.playerObj.position.y=this.groundY(this.playerObj.position);this.recenter();break;

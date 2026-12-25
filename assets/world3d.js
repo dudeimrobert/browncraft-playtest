@@ -1,7 +1,7 @@
 import {fieldFlags} from './field-art-flags.js';
 import {mountFieldHorizon} from './field-horizon-art.js';
 import { fjartsRockNestPlan, wantsFjartsRockNests } from './fjarts-rock-nest-plan.js';
-import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
+import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js?v=brownwell-2';
 import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=expand-1';
 import { sluiceMethods } from './drowned-sluice-world.js?v=expand-1';
 import {gaugeCard,gaugeCanOccupy,gaugeGround,gaugeObjective,gaugeUnlocked,normalizeGauge} from './burden-gauge.js';
@@ -42,7 +42,7 @@ import {mountFjartsBankFog} from './fjarts-bank-fog.js';
 import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadBrownwell, buildBrownwell, buildKeeperStone } from './ajol-brownwell.js';
+import { loadBrownwell, buildBrownwell, buildKeeperStone, brownwellStep } from './ajol-brownwell.js?v=2';
 import { buildAjolStall, STALL_OFFSET } from './ajol-stall.js';
 import { zoneArt, releaseZoneArt } from './zone-release.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
@@ -635,7 +635,7 @@ class World3D extends HTMLElement {
     }
     return this.walkable(t.x,t.y);
   }
-  groundY(v) { if(this.fieldInterior)return 0; if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.zone?.id==='sluice')return this.sluiceGroundY(v.x,v.z); if(this.zone?.id==='wick')return wickGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
+  groundY(v) { if(this.fieldInterior)return 0; if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.zone?.id==='sluice')return this.sluiceGroundY(v.x,v.z); if(this.zone?.id==='wick')return wickGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??(this.hAt(g.x,g.y)+(this.zone?.id==='hearth'?brownwellStep(this.hearthCrystal,v):0)); }
 
   hubClearStep(obj,x,z) {
     if(this.ajolInterior||this.bayouBelow||this.fieldInterior||obj!==this.playerObj)return true;
@@ -1329,7 +1329,7 @@ class World3D extends HTMLElement {
     fountainGroup.position.copy(this.worldPos(cPos.x, cPos.y));
     this.zoneGroup.add(fountainGroup);
     this.hearthCrystal = fountainGroup;
-    this.addInteract('crystal', 'the Brownwell fountain', 'Commune with', fountainGroup, 4.1, () => this.levelUp());
+    this.addInteract('crystal', 'the Brownwell fountain', 'Commune with', fountainGroup, fountainGroup.userData.reach || 4.1, () => this.levelUp());
 
     const mPos = at(0.22, 0.42);
     const merchant = this.buildTraderBillboard();
@@ -2023,7 +2023,7 @@ class World3D extends HTMLElement {
     else { captureLevel(this); await applyProject(this, this.levelProject); }
     if(zone.id==='hearth') {
       releaseAjolYard(this,(entry,patch)=>setEntry(this,entry,{...serializeEntry(entry),...patch}));
-      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]],['instance:boulders:7',[-19,-5]],['instance:boulders:9',[-17,-4]],['instance:boulders:1',[-3,-21]]]);
+      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]],['instance:boulders:7',[-19,-5]],['instance:boulders:9',[-17,-4]],['instance:boulders:1',[-3,-21]],['scenery:Mushrooms:1.000,-0.120,1.000:0',[1,1]]]);
       for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
         const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
       }
