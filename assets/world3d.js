@@ -42,6 +42,8 @@ import {mountFjartsBankFog} from './fjarts-bank-fog.js';
 import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildAjolStall, STALL_OFFSET } from './ajol-stall.js';
+import { zoneArt, releaseZoneArt } from './zone-release.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
 import { knightMethods } from './knight-combat.js?v=2.11.0';
 import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=ajol-prologue-1';
@@ -646,7 +648,7 @@ class World3D extends HTMLElement {
     }
     if(this.zone?.id!=='hearth')return true;
     const p=obj.position;
-    for(const g of [this.ajolCamp,this.ajolForge,this.ajolTraining]){
+    for(const g of [this.ajolCamp,this.ajolForge,this.ajolStall,this.ajolTraining]){
       if(!g?.userData?.hubSolids?.length)continue;
       const a=g.rotation.y,c=Math.cos(a),k=Math.sin(a);
       for(const f of g.userData.hubSolids){
@@ -1331,14 +1333,10 @@ class World3D extends HTMLElement {
     merchant.position.copy(this.worldPos(mPos.x, mPos.y));
     this.zoneGroup.add(merchant);
     this.merchantBillboard = merchant;
-    const stall = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1.4), new THREE.MeshStandardMaterial({ color: 0x6b5a3f, roughness: 0.9 })); top.position.y = 1.5; top.castShadow = true; stall.add(top);
-    [-0.95,0.95].forEach(dx => { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,1.5,6), new THREE.MeshStandardMaterial({ color: 0x5d4c34, roughness: 1 })); post.position.set(dx,0.75,-0.5); post.castShadow = true; stall.add(post); });
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x625739, roughness: 1, side: THREE.DoubleSide })); cloth.position.set(0,1.15,0.22); cloth.rotation.x = -0.2; stall.add(cloth);
-    stall.position.copy(merchant.position).add(new THREE.Vector3(-1.5,0,0)); this.zoneGroup.add(stall);
-    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 1 }));
-    bag.scale.set(1, 1.2, 0.9); bag.position.copy(merchant.position).add(new THREE.Vector3(0.8, 0.5, 0.05)); bag.castShadow = true; this.zoneGroup.add(bag);
-    merchant.userData.editorCompanions=[stall,bag];
+    const stallAt=merchant.position.clone();stallAt.x+=STALL_OFFSET.x;stallAt.z+=STALL_OFFSET.z;stallAt.y=this.groundY(stallAt);
+    const stall=this.ajolStall=buildAjolStall(stallAt,{groundAt:(x,z)=>this.groundY({x,z})});
+    this.zoneGroup.add(stall);
+    merchant.userData.editorCompanions=[stall];
     this.addInteract('merchant', 'the merchant', 'Trade with', merchant, 3.6, () => this.tradeWithMerchant());
 
     const tPos=at(.685,.265);
@@ -1878,6 +1876,7 @@ class World3D extends HTMLElement {
 
   async buildZone(zone, fromDir) {
     this.wickKit=zone.id==='wick'?await this.fetchWickArt():null;
+    const leaving=this.zoneGroup?zoneArt([this.scene]):null;
     this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
     this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
     this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
@@ -1905,6 +1904,7 @@ class World3D extends HTMLElement {
           if (!o.userData.modelAsset) m.dispose();
         });
       });
+      releaseZoneArt(leaving,[this.scene,...Object.values(this.modelAssets||{})]);
     }
     this.zone = zone;
     this.bayouMarket=null;
@@ -1965,7 +1965,7 @@ class World3D extends HTMLElement {
     if(zone.id==='stillwater')this.buildStillwaterPier();
     await this.buildActors(fromDir);
     this.zoneVisit=(this.zoneVisit||0)+1;this.guardianDown=false;
-    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.ajolCamp=null;this.ajolForge=null;this.ajolTraining=null;this.state.interact=null;
+    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.ajolCamp=null;this.ajolForge=null;this.ajolStall=null;this.ajolTraining=null;this.state.interact=null;
     if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater'){
       this.buildPootal(.23,.73);
       if(this.bayouMarket?.stairs){const {name,verb}=GULLET_STAIR_SPOTS[GULLET_STAIR_ID];this.addInteract(GULLET_STAIR_ID,name,verb,this.bayouMarket.stairs,1.70,()=>this.enterGulletHold());}
@@ -2019,7 +2019,7 @@ class World3D extends HTMLElement {
     else { captureLevel(this); await applyProject(this, this.levelProject); }
     if(zone.id==='hearth') {
       releaseAjolYard(this,(entry,patch)=>setEntry(this,entry,{...serializeEntry(entry),...patch}));
-      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]]]);
+      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]],['instance:boulders:7',[-19,-5]],['instance:boulders:9',[-17,-4]]]);
       for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
         const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
       }
