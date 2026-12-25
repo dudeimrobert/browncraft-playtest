@@ -5,6 +5,7 @@ import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
 import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=expand-1';
 import { sluiceMethods } from './drowned-sluice-world.js?v=expand-1';
 import {gaugeCard,gaugeCanOccupy,gaugeGround,gaugeObjective,gaugeUnlocked,normalizeGauge} from './burden-gauge.js';
+import {makeCinematicLook,readCinematic} from './cinematic-look.js';
 import {loadPootalGate} from './pootal-gate.js';
 import {gaugeMethods} from './burden-gauge-world.js?v=expand-1';
 import {normalizeWick,wickCard,wickGround,wickObjective,wickUnlocked} from './last-wick.js';
@@ -195,7 +196,7 @@ class World3D extends HTMLElement {
     if(this._inputVisibility)document.removeEventListener('visibilitychange', this._inputVisibility);
     if (this.renderer?.domElement && this._pointerDown) this.renderer.domElement.removeEventListener('pointerdown', this._pointerDown);
     if (this.renderer?.domElement && this._pointerUp) this.renderer.domElement.removeEventListener('pointerup', this._pointerUp);
-    this.retroPass?.dispose();
+    this.retroPass?.dispose();this.cinematicLook?.dispose();
     for(const q of this.popups||[]){q.sp.material.map?.dispose();q.sp.material.dispose();q.sp.removeFromParent();}
     if (this.renderer) this.renderer.dispose();
   }
@@ -281,6 +282,7 @@ class World3D extends HTMLElement {
         frameSeconds += dt; frameCount++;
         if (frameSeconds >= 2 && frameCount >= 20) {
           const fps = frameCount / frameSeconds;
+          this.cinematicLook?.pace(fps);
           const ceiling = Math.min(window.devicePixelRatio || 1, 1.25);
           const next = Math.max(0.75, Math.min(ceiling, this._renderScale + (fps < 48 ? -0.1 : fps > 57 ? 0.05 : 0)));
           if (Math.abs(next - this._renderScale) > 0.01) {
@@ -309,8 +311,19 @@ class World3D extends HTMLElement {
     if(next==='off'&&this.retroPass){this.retroPass.dispose();this.retroPass=null;}
   }
 
+  // Test look for the Drowned Sluice. See cinematic-look.js.
+  setCinematic(on) {
+    this.cinematic=!!on;
+    if(!on)this.cinematicLook?.rest();
+  }
+
   drawFrame(renderer,scene) {
-    if(!this.editorMode&&this.retroMode&&this.retroMode!=='off'){
+    this.cinematic??=readCinematic();
+    const look=this.cinematic&&(!this.retroMode||this.retroMode==='off')?(this.cinematicLook||=makeCinematicLook()):null;
+    if(look?.wants(this)){
+      try{look.draw(renderer,scene,this);}
+      catch(error){console.warn('Cinematic light unavailable, using standard light.',error);this.setCinematic(false);renderer.setRenderTarget(null);renderer.render(scene,this.camera);}
+    }else if(!this.editorMode&&this.retroMode&&this.retroMode!=='off'){
       try{
         this.retroPass ||= makeRetroPass();
         this.retroPass.draw(renderer,scene,this.camera,this.retroMode,this.clientWidth,this.clientHeight);
@@ -318,7 +331,7 @@ class World3D extends HTMLElement {
         console.warn('Retro render unavailable, falling back to standard.',error);
         this.setRetroMode('off');renderer.setRenderTarget(null);renderer.render(scene,this.camera);
       }
-    }else renderer.render(scene,this.camera);
+    }else{this.cinematicLook?.rest();renderer.render(scene,this.camera);}
     if(this.popupScene&&this.popups.length){
       const clear=renderer.autoClear;renderer.autoClear=false;
       try{renderer.clearDepth();renderer.render(this.popupScene,this.camera);}

@@ -7,7 +7,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js';
 const shader={
  name:'BrowncraftSluiceWater',
  uniforms:{...T.UniformsLib.fog,color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},
-  ink:{value:null},wash:{value:null},flowDirection:{value:new T.Vector2(0,-1)},flowPhase:{value:0},moving:{value:1},surge:{value:0},reflectAmount:{value:.70}},
+  ink:{value:null},wash:{value:null},flowDirection:{value:new T.Vector2(0,-1)},flowPhase:{value:0},moving:{value:1},surge:{value:0},reflectAmount:{value:.70},inkScale:{value:1}},
  vertexShader:`
   uniform mat4 textureMatrix;
   varying vec4 vRef;
@@ -28,7 +28,7 @@ const shader={
   uniform sampler2D tDiffuse;
   uniform sampler2D ink;
   uniform sampler2D wash;
-  uniform float flowPhase,moving,surge,reflectAmount;
+  uniform float flowPhase,moving,surge,reflectAmount,inkScale;
   uniform vec2 flowDirection;
   varying vec4 vRef;
   varying vec3 vWorld;
@@ -53,7 +53,7 @@ const shader={
     float incidence=1.0-clamp(viewDir.y,0.0,1.0);
     float fresnel=reflectAmount*(.22+.62*pow(incidence,1.15));
     // Keep the old teal identity in overhead views, with strong grazing mirror silhouettes.
-    vec3 depth=a*vec3(.78,.92,.91)+vec3(.006,.014,.012);
+    vec3 depth=(a*vec3(.78,.92,.91)+vec3(.006,.014,.012))*inkScale;
     vec3 reflected=r*vec3(.82,.91,.88);
     vec3 outColor=mix(depth,reflected,fresnel);
     gl_FragColor=vec4(outColor,1.0);
