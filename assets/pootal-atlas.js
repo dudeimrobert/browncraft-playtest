@@ -1,6 +1,7 @@
-import {SLUICE_LEDGER} from './drowned-sluice.js?v=gauge-1';
+import {SLUICE_LEDGER} from './drowned-sluice.js?v=expand-1';
 import {GAUGE_RECORD,normalizeGauge} from './burden-gauge.js';
-export const stationNote=(site,sluice,gauge)=>site.id==='sluice'?(sluice?.ledger?SLUICE_LEDGER:'Read the keeper’s ledger in the lantern hut.'):site.id==='gauge'?(normalizeGauge(gauge).board?GAUGE_RECORD:'Compare the two instruments at the survey station.'):site.fragment;
+import {WICK_TALLY,normalizeWick} from './last-wick.js';
+export const stationNote=(site,sluice,gauge,wick)=>site.id==='sluice'?(sluice?.ledger?SLUICE_LEDGER:'Read the keeper’s ledger in the lantern hut.'):site.id==='gauge'?(normalizeGauge(gauge).board?GAUGE_RECORD:'Compare the two instruments at the survey station.'):(normalizeWick(wick).tally?WICK_TALLY:'Find the keeper’s hearth and read the tally left there.');
 export const ATLAS_LOCALES=Object.freeze([
  {id:'sluice',region:'fords',name:'The Drowned Sluice',realm:'Weeping Fjarts',lead:'After the Brownwell answers, follow the stalled water to an abandoned keeper’s station.',hint:'Recover two torn edges in separate Weeping Fjarts passages.',purpose:'A permanent field station where a sluice keeper’s records carry the Missing Minute investigation onward.',fragment:'Keeper’s note: The feed stopped before the gate moved. A’jol reported the same break. I marked both readings on the same line.'},
  {id:'gauge',region:'steppe',name:'The Burden Gauge',realm:'Assfall Steppes',lead:'The survey strokes on the chart match old pressure marks cut into a terrace.',hint:'Recover two torn edges in separate Assfall Steppes passages.',purpose:'An abandoned survey station that tells how the terraces used to hold pressure, before Vuldross.',fragment:'A surveyor marked two dials and an old terrace relief.'},
@@ -57,10 +58,10 @@ export function surveyArt(state,showPlans){
  <g class="survey-script"><text x="564" y="454" transform="rotate(-5 564 454)">Uncharted</text></g>
  <g transform="translate(925 421)" stroke="#544739"><path d="m0-30 7 24 17 6-18 4-6 23-5-23-19-4 18-6Z" fill="#dbcca4"/><path d="m0-30 1 30 6-6ZM0 27V0l-5 4Z" fill="#544739"/><text y="-35" text-anchor="middle" stroke="none" fill="#443829">N</text></g></svg>`;
 }
-export function atlasMarkup({from='hearth',choices=[],atlas={},sluice={},gauge={},review=false,showPlans=false}={}){
+export function atlasMarkup({from='hearth',choices=[],atlas={},sluice={},gauge={},wick={},review=false,showPlans=false}={}){
  const state=normalizeAtlas(atlas), chart=normalizeAtlas(atlas);
  for(const s of ATLAS_LOCALES)if((from===s.id||choices.some(r=>r.id===s.id&&r.available))&&chart[s.id].length<2)chart[s.id]=['route','open'];
- const nameFor=id=>({hearth:'A’jol',stillwater:'Bayou Bazaar',fords:'Weeping Fjarts',steppe:'Assfall Steppes',ember:'Emberpood',sluice:'The Drowned Sluice',gauge:'The Burden Gauge'})[id]||'The Brown';
+ const nameFor=id=>({hearth:'A’jol',stillwater:'Bayou Bazaar',fords:'Weeping Fjarts',steppe:'Assfall Steppes',ember:'Emberpood',sluice:'The Drowned Sluice',gauge:'The Burden Gauge',wick:'Last Wick Refuge'})[id]||'The Brown';
  const action=(id,title,css)=>choices.some(r=>r.id===id&&r.available)
  ?`<button type="button" class="atlas-pin ${css}" ${review?`data-review-route="${id}"`:`data-realm="${id}"`}>${title}</button>`
  :`<span class="atlas-pin ${css}" ${from===id?'aria-current="location"':''}>${title}${from===id?'<small>You are here</small>':''}</span>`;
@@ -73,7 +74,7 @@ export function atlasMarkup({from='hearth',choices=[],atlas={},sluice={},gauge={
  <p class="atlas-location">Current location: <strong>${html(nameFor(from))}</strong></p>
  <details class="atlas-archive" ${review?'open':''}><summary>Torn chart · ${ATLAS_LOCALES.reduce((n,s)=>n+state[s.id].length,0)} / 6 edges</summary>
  <p>${review?'Review mode can reveal all three plans without unlocking anything in your game.':'After resolving the Brownwell’s first mystery, look for torn chart edges on expeditions. Charting a clue does not open a route to an unbuilt location.'}</p>
- <div class="atlas-archive-grid">${ATLAS_LOCALES.filter(s=>showPlans||state[s.id].length).map(s=>{const found=state[s.id].length;return `<article><small>${s.realm} · ${found}/2 edges</small><h3>${showPlans||found===2?s.name:'Uncharted waypoint'}</h3><p>${showPlans||found===2?s.lead:s.hint}</p>${showPlans||found===2?`<p>${s.purpose}</p><blockquote>${html(stationNote(s,sluice,gauge))}</blockquote><strong>${review?'Proposed permanent locale':s.id!=='wick'?'Permanent field station':'Charted · not yet traversable'}</strong>`:''}</article>`;}).join('')}</div></details>`;
+ <div class="atlas-archive-grid">${ATLAS_LOCALES.filter(s=>showPlans||state[s.id].length).map(s=>{const found=state[s.id].length;return `<article><small>${s.realm} · ${found}/2 edges</small><h3>${showPlans||found===2?s.name:'Uncharted waypoint'}</h3><p>${showPlans||found===2?s.lead:s.hint}</p>${showPlans||found===2?`<p>${s.purpose}</p><blockquote>${html(stationNote(s,sluice,gauge,wick))}</blockquote><strong>${review?'Proposed permanent locale':s.id==='wick'?'Permanent keeper’s hearth':'Permanent field station'}</strong>`:''}</article>`;}).join('')}</div></details>`;
 }
 
 /** Choose a reachable bank cell several tiles off the Pootal, stable for this passage. */

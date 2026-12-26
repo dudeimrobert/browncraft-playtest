@@ -1,3 +1,7 @@
+import {dressFieldPootal} from './field-paper-props.js';
+import {buildPootalGate} from './pootal-gate.js';
+import { dressBogkeeperChests } from './bogkeeper-chest.js';
+import { dressFjartsBoulders } from './fjarts-kraft-boulders.js';
 // Browncraft Alpha 2.7.0 — scene construction for procedural realms, the rune Pootal, and A'jol set dressing.
 export { GUARDIAN_BASE } from './guardian-encounters.js';
 import { guardianStats, GUARDIAN_PATTERNS } from './guardian-encounters.js';
@@ -146,7 +150,8 @@ export const realmMethods = {
     const std = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.02, ...o });
     const stone = id === 'steppe' ? 0x7e6c5b : id === 'ember' ? 0x4a3d36 : 0x56564f;
 
-    this.scatterKit('realm-boulders', new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: stone, roughness: 0.98, flatShading: true }), by.boulder || [], { lift: -0.25, squash: true, tilt: 0.5 });
+    const stockRocks = this.scatterKit('realm-boulders', new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: stone, roughness: 0.98, flatShading: true }), by.boulder || [], { lift: -0.25, squash: true, tilt: 0.5 });
+    if (id === 'fords') void dressFjartsBoulders(this, stockRocks, by.boulder || []);
 
     // Weeping Fjarts: the supplied willow, instanced. Emberpood: the supplied ember-cap, from sprout to landmark giant.
     const willows = [...(by.willow || []), ...(by.willowLow || []).map(p => ({ ...p, s: p.s * 0.72 }))];
@@ -294,6 +299,7 @@ export const realmMethods = {
 
   updateRealm(dt, time) {
     if (!this.realm) return;
+    for (const cache of this.realmCaches || []) cache.obj.userData.bogkeeper?.tick(dt);
     const p = this.playerObj.position, alive = this.state.mode !== 'dead', tier = this.realm.theme.tier;
     for (const h of this.realmHazards || []) {
       const d = Math.hypot(p.x - h.group.position.x, p.z - h.group.position.z);
@@ -373,6 +379,7 @@ export const realmMethods = {
       this.realmCaches.push(cache);
       this.addInteract(cache.id, cache.label, 'Search', obj, 3.4, () => this.searchCache(cache));
     });
+    if (r.id === 'fords') void dressBogkeeperChests(this,r,this.realmCaches);
     // Brown seep: one refill, about halfway to the Guardian.
     const seep = new THREE.Group(), stoneMat = new THREE.MeshStandardMaterial({ color: 0x5b564c, roughness: 1, flatShading: true });
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.5, 9), stoneMat); basin.position.y = 0.25; seep.add(basin);
@@ -394,9 +401,11 @@ export const realmMethods = {
   closeCache(id) {
     const cache = this.realmCaches?.find(c => c.id === id);
     if (!cache) return false;
+    if (cache.opened) return true;
     cache.opened = true;
     this.interactables = this.interactables.filter(i => i.id !== id);
-    if (cache.obj.userData.lid) { cache.obj.userData.lid.rotation.x = -1.9; cache.obj.userData.lock.material.emissiveIntensity = 0; }
+    if (cache.obj.userData.bogkeeper) cache.obj.userData.bogkeeper.open();
+    else if (cache.obj.userData.lid) { cache.obj.userData.lid.rotation.x = -1.9; cache.obj.userData.lock.material.emissiveIntensity = 0; }
     else cache.obj.scale.set(1, 0.45, 1);
     this.say(cache.kind === 'chest' ? 'The chest is empty now. Somebody packed it carefully, once.' : 'Nothing left in the pile but the smell.');
     return true;
@@ -474,19 +483,21 @@ export const realmMethods = {
   // ----------------------------------------------------------- rune Pootal
   // Massive carved ring, glowing runes, a stepped dais, and two braziers: the Pootal of the title art and the lore bible.
   buildRunePootal() {
+    // The teaser gate stands in every realm. Everything below is the fallback if its files do not load.
+    if (this.pootalGateKit) return buildPootalGate(this.pootalGateKit, this.zone?.id);
     const group = new THREE.Group(), zone = this.zone?.id || 'hearth';
     const stone = new THREE.MeshStandardMaterial({ color: POOTAL_STONE[zone] || POOTAL_STONE.hearth, roughness: 0.96, flatShading: true });
     const dark = new THREE.MeshStandardMaterial({ color: 0x6a6456, roughness: 1, flatShading: true });
-    const CY = 3.75, RAD = 2.9;
+    const CY = 3.75, RAD = 2.9, legacy=[];
     // Dais: three worn steps.
     [[4.6, 0.26, 0.13], [3.9, 0.24, 0.38], [3.2, 0.24, 0.62]].forEach(([rad, h, y], i) => {
-      const step = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.12, h, 10), i === 0 ? dark : stone); step.position.y = y; step.scale.z = 0.62; step.rotation.y = i * 0.2; group.add(step);
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.12, h, 10), i === 0 ? dark : stone); step.position.y = y; step.scale.z = 0.62; step.rotation.y = i * 0.2; group.add(step);legacy.push(step);
     });
     // Ring of carved blocks.
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(RAD, 0.62, 6, 18), stone); ring.position.y = CY; ring.castShadow = true; group.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(RAD, 0.62, 6, 18), stone); ring.position.y = CY; ring.castShadow = true; group.add(ring);legacy.push(ring);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + 0.17, block = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.02, 1.36), i % 3 === 0 ? dark : stone);
-      block.position.set(Math.cos(a) * RAD, CY + Math.sin(a) * RAD, 0); block.rotation.z = a + Math.PI / 2; block.scale.setScalar(0.92 + (i % 4) * 0.045); group.add(block);
+      block.position.set(Math.cos(a) * RAD, CY + Math.sin(a) * RAD, 0); block.rotation.z = a + Math.PI / 2; block.scale.setScalar(0.92 + (i % 4) * 0.045); group.add(block);legacy.push(block);
     }
     // Runes on both faces.
     const runeMat = new THREE.MeshStandardMaterial({ color: 0xe8b860, emissive: 0xffb84a, emissiveIntensity: 1.2, roughness: 0.5 });
@@ -507,15 +518,16 @@ export const realmMethods = {
     const light = new THREE.PointLight(0xd4a366, 2.8, 18); light.position.set(0, CY, 0.6); group.add(light);
     // Buttress stones and braziers.
     [-1, 1].forEach(side => {
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.86, 2.6, 5), stone); foot.position.set(side * (RAD + 0.75), 1.3, 0); foot.rotation.y = 0.4 * side; foot.castShadow = true; group.add(foot);
-      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.1, 6), dark); pedestal.position.set(side * 3.9, 0.55, 2.3); group.add(pedestal);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.34, 0.36, 8), stone); bowl.position.set(side * 3.9, 1.26, 2.3); group.add(bowl);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.86, 2.6, 5), stone); foot.position.set(side * (RAD + 0.75), 1.3, 0); foot.rotation.y = 0.4 * side; foot.castShadow = true; group.add(foot);legacy.push(foot);
+      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.1, 6), dark); pedestal.position.set(side * 3.9, 0.55, 2.3); group.add(pedestal);legacy.push(pedestal);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.34, 0.36, 8), stone); bowl.position.set(side * 3.9, 1.26, 2.3); group.add(bowl);legacy.push(bowl);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 7), new THREE.MeshStandardMaterial({ color: 0xffc070, emissive: 0xff9a3a, emissiveIntensity: 2.2, transparent: true, opacity: 0.92 })); flame.position.set(side * 3.9, 1.8, 2.3); group.add(flame);
       (group.userData.flames ||= []).push(flame);
     });
     // Sized so the ring still frames, not fills, a portrait phone screen.
     const body = new THREE.Group(); body.scale.setScalar(0.86); [...group.children].forEach(child => body.add(child)); group.add(body);
     group.userData.isPootal = true; group.userData.disc = disc; group.userData.inner = inner; group.userData.runes = runeMat;
+    void dressFieldPootal(this,group,body,legacy);
     return group;
   },
 

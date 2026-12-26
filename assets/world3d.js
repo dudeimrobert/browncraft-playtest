@@ -1,10 +1,18 @@
-import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js';
-import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=gauge-1';
-import { sluiceMethods } from './drowned-sluice-world.js?v=gauge-1';
+import {fieldFlags} from './field-art-flags.js';
+import {mountFieldHorizon} from './field-horizon-art.js';
+import { fjartsRockNestPlan, wantsFjartsRockNests } from './fjarts-rock-nest-plan.js';
+import {ajolPrologueMethods,readPrologue} from './ajol-prologue.js?v=brownwell-2';
+import { normalizeSluice,sluiceUnlocked,sluicePootalCard,sluiceObjective,missingMinuteReachTruths } from './drowned-sluice.js?v=expand-1';
+import { sluiceMethods } from './drowned-sluice-world.js?v=expand-1';
 import {gaugeCard,gaugeCanOccupy,gaugeGround,gaugeObjective,gaugeUnlocked,normalizeGauge} from './burden-gauge.js';
-import {gaugeMethods} from './burden-gauge-world.js';
-const isFieldSite=id=>id==='gauge'||id==='sluice';
+import {loadPootalGate} from './pootal-gate.js';
+import {gaugeMethods} from './burden-gauge-world.js?v=expand-1';
+import {normalizeWick,wickCard,wickGround,wickObjective,wickUnlocked} from './last-wick.js';
+import {wickMethods} from './last-wick-world.js';
+const isFieldSite=id=>id==='gauge'||id==='sluice'||id==='wick';
 import { sluiceArrivalShot,advanceSluiceArrival } from './drowned-sluice-camera.js';
+import {GuardianActor, releaseGuardian} from './guardian-actor.js';
+import {folkMethods} from './folk-actors.js?v=1';
 import { guardianPhase, guardianStrikePattern, guardianPatternPoints, insideGuardianZones } from './guardian-encounters.js';
 import {normalizeAtlas,pendingScrap,collectScrap,atlasScrapTile} from './pootal-atlas.js';
 import {playRestTransition} from './rest-transition.js';
@@ -15,6 +23,10 @@ import {buildGulletStairwell,makeGulletDryWaterGeometry,GULLET_STAIR_ID,GULLET_S
 import {makeBayouBelowScene} from './bayou-below-scene.js?v=2.12.8';
 import {buildAjolTentInterior} from './ajol-tent.js?v=ajol-prologue-1';
 import {buildAjolCamp,updateAjolCamp} from './ajol-camp.js';
+import {mountAjolPaperGrove} from './ajol-paper-grove.js';
+import {mountAjolPaperTrees} from './ajol-paper-trees.js';
+import {mountAjolPaperReeds} from './ajol-paper-reeds.js';
+import {applyAjolPaperGround} from './ajol-paper-ground.js';
 import {buildAjolForge,tickAjolForge} from './ajol-forge.js?v=2.12.8';
 import {AJOL_YARD, AJOL_TARGETS, ajolToWorld, releaseAjolYard} from './ajol-layout.js';
 import {buildAjolTrainingYard,hitAjolTrainingDummy,tickAjolTrainingDummy} from './ajol-training.js';
@@ -25,12 +37,19 @@ import { createSwampFrogRig } from './swamp-frog-rig.js?v=2.11.0';
 import { captureLevel, applyProject, loadProject, setEntry, serializeEntry } from './level-project.js';
 import { REALMS, realmInfo, normalizeProgress, realmChoices, canTraverse, realmUnlocked, pootalChoices, rollTraverse, guardianChance, fragmentsHeld, GUARDIAN_REALMS } from './pootal-progression.js?v=2.11.0';
 import * as THREE from 'three';
+import {mountFjartsKraftWillow} from './fjarts-kraft-willow.js';
+import {mountFjartsMatureWillows} from './fjarts-mature-willows.js';
+import {mountFjartsPaperFlora} from './fjarts-paper-understory.js';
+import {mountFjartsBankFog} from './fjarts-bank-fog.js';
 import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadBrownwell, buildBrownwell, buildKeeperStone, brownwellStep } from './ajol-brownwell.js?v=3';
+import { buildAjolStall, STALL_OFFSET } from './ajol-stall.js';
+import { zoneArt, releaseZoneArt } from './zone-release.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
 import { knightMethods } from './knight-combat.js?v=2.11.0';
-import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=ajol-prologue-1';
+import { missingMinuteMethods, normalizeStory } from './missing-minute.js?v=brownwell-1';
 import { AUTO_ATTACK, KNIGHT_KIT } from './knight-talents.js?v=2.11.0';
 import { poseFrogRigIdle, poseFrogRigWalk, poseFrogRigLocomotion, poseFrogRigBlock, poseFrogRigAttack, poseFrogRigCast, poseFrogRigFlask, poseFrogRigDodge, poseFrogRigHit, updateFrogRigSecondary, resetFrogRigPose } from './frog-rig.js?v=2.11.0';
 
@@ -92,6 +111,7 @@ const ZONES = {
     foes: [], hp: 0, safe: true, cols: 34, rows: 34
   },
   gauge:{id:'gauge',name:'The Burden Gauge',mood:'gauge',blurb:'High in the Assfall Steppes, one survey lamp still burns above a shaking terrace.',foes:[],hp:0,safe:true,cols:28,rows:25},
+  wick:{id:'wick',name:'Last Wick Refuge',mood:'wick',blurb:'Off the old cinder road in Emberpood, a keeper’s hearth is still warm. Nobody is sitting at it.',foes:[],hp:0,safe:true,cols:28,rows:25},
   sluice:{id:'sluice',name:'The Drowned Sluice',mood:'sluice',blurb:'In a quiet reach of Weeping Fjarts, an old keeper’s station stands across the troubled water.',foes:[],hp:0,safe:true,cols:28,rows:25},
   steppe: {
     procedural: true, id: 'steppe', name: 'Assfall Steppes', mood: 'overcast', mask: 'assets/map-steppe-bf.png', surface: 'assets/ground-steppe-authored.png',
@@ -135,7 +155,7 @@ class World3D extends HTMLElement {
       growthFocus: 'vitality', vitality: this.profile.vitality || 2, might: this.profile.might || 2, arcana: this.profile.arcana || 2, endurance: this.profile.endurance || 2,
       characterName: this.profile.name || 'The Wanderer', discipline: this.profile.discipline || 'knight',
       attackPower: 1, magicPower: 1, bossDefeated: false, bossBattle: false, bossHud: null, slowed: false, objective: 'Enter the Weeping Fjarts and survive your first hunt.',
-      bossKills: {}, pootalKeys: {}, story: normalizeStory(null), atlas:normalizeAtlas(), sluice:normalizeSluice(), gauge:normalizeGauge(), reachTruths:[], brownPity: 0, talentRanks: {}, talentPoints: 0, pressure: 0, kit: [], autoAttack: false, pootalDialog: null, bossDialog: null, interact: null,
+      bossKills: {}, pootalKeys: {}, story: normalizeStory(null), atlas:normalizeAtlas(), sluice:normalizeSluice(), gauge:normalizeGauge(), wick:normalizeWick(), reachTruths:[], brownPity: 0, talentRanks: {}, talentPoints: 0, pressure: 0, kit: [], autoAttack: false, pootalDialog: null, bossDialog: null, interact: null,
       log: `You wake at A'jol, ${this.profile.name || 'wanderer'}. Where all life begins — or began.`
     };
     this.resetMageCombat();
@@ -159,8 +179,17 @@ class World3D extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.releaseGuardianActors();this.releaseFolk();
+    this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
+    this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
+    this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
+    this.fjartsKraftWillow?.dispose();this.fjartsKraftWillow=null;
+    this.ajolPaperReeds?.dispose();this.ajolPaperReeds=null;
+    this.ajolPaperTrees?.dispose();this.ajolPaperTrees=null;
+    this.ajolPaperGrove?.dispose();this.ajolPaperGrove=null;
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.gaugeView=null;
+    this.releaseSluiceScene();this.releaseWickScene();this.releaseGaugeScene();
+    this.fieldHorizon?.dispose();this.fieldHorizon=null;
     cancelAnimationFrame(this._raf);
     this.ajolInterior?.dispose();
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
@@ -304,16 +333,15 @@ class World3D extends HTMLElement {
   }
 
   async loadModelAssets() {
+    const gate = loadPootalGate(this.gltfLoader).then(kit => { this.pootalGateKit = kit; });
+    const well = loadBrownwell(this.gltfLoader).then(kit => { this.brownwellKit = kit; });
     const specs = {
       willow: 'assets/models/willow_tree_optimized.glb',
       ajolTree: 'assets/models/fantasy-x-tree-08.glb',
       fountain: 'assets/models/fountain.glb',
-      mushroom: 'assets/models/ember-mushroom.glb',
-      guardianFords: 'assets/models/mournwillow-guardian.glb',
-      guardianSteppe: 'assets/models/vuldross-guardian.glb',
-      guardianEmber: 'assets/models/cindergut-guardian.glb'
+      mushroom: 'assets/models/ember-mushroom.glb'
     };
-    await Promise.all(Object.entries(specs).filter(([key])=>!this.hubTour||!key.startsWith('guardian')).map(async ([key, url]) => {
+    await Promise.all(Object.entries(specs).map(async ([key, url]) => {
       try {
         const gltf = await this.gltfLoader.loadAsync(url);
         let root = gltf.scene || gltf.scenes?.[0];
@@ -346,6 +374,7 @@ class World3D extends HTMLElement {
         console.warn(`Browncraft: optional model failed to load: ${key}`, err);
       }
     }));
+    await gate; await well;
   }
 
   async loadTextureAssets() {
@@ -414,22 +443,76 @@ class World3D extends HTMLElement {
   }
 
   buildGuardianRig(key) {
-    const model=this.cloneModelAsset(key,3.7,{axis:'y'});if(!model)return null;
+    const id={guardianFords:'willowmourn',guardianSteppe:'vuldross',guardianEmber:'cindergut'}[key];
+    if(!id)return null;
+    const mobile=(this.clientWidth||globalThis.innerWidth||1024)<700;
+    const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const actor=new GuardianActor(id,{density:reduced?0:mobile?.5:1});
     const rig=new THREE.Group(),rootBone=new THREE.Bone();rootBone.name=`${key}-root`;
-    rootBone.add(model);rig.add(rootBone);
+    rootBone.add(actor.object);rig.add(rootBone);
     const attackPivot=new THREE.Group();attackPivot.name=`${key}-attack-pivot`;rig.add(attackPivot);
     const ring=this.actorRing(0xd9752b);ring.scale.setScalar(1.65);rig.add(ring);
     rig.userData.rig=true;rig.userData.guardianRig=true;rig.userData.bones={root:rootBone};rig.userData.skeleton=new THREE.Skeleton([rootBone]);rig.userData.arm=attackPivot;rig.userData.ring=ring;
-    rig.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;o.userData.modelAsset=key;}});
-    // Distant guardians use a cheap silhouette; the full imported mesh remains
-    // available at combat distance and all combat/animation objects stay intact.
-    const proxy=new THREE.Group();
+    // Keep hit/collision and save identifiers intact. The visible actor uses its native metre scale.
+    const proxy=new THREE.Group(),height=actor.info.height;
     const mat=new THREE.MeshStandardMaterial({color:key==='guardianEmber'?0x783b29:key==='guardianSteppe'?0x5e4a39:0x403d35,roughness:1,flatShading:true});
-    const body=new THREE.Mesh(new THREE.ConeGeometry(.9,2.7,6),mat);body.position.y=1.4;proxy.add(body);
-    const head=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,0),mat);head.position.y=3;proxy.add(head);
-    proxy.visible=false;rootBone.add(proxy);
-    rig.userData.lod={model,proxy};
+    const body=new THREE.Mesh(new THREE.ConeGeometry(.9,height*.73,6),mat);body.position.y=height*.365;proxy.add(body);
+    const head=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,0),mat);head.position.y=height-.55;proxy.add(head);
+    rootBone.add(proxy);actor.object.visible=false;proxy.visible=true;
+    actor.puffs.mesh.visible=false;if(!this.editorMode)this.zoneGroup.add(actor.puffs.mesh);
+    rig.userData.lod={model:actor.object,proxy,ready:false};rig.userData.guardianActor=actor;
+    (this._guardianActors ||= new Set()).add(actor);
+    const prepare=(form)=>actor.prepare(form).catch(error=>{if(!actor.dead)console.warn('Guardian model unavailable:',id,form,error);return null;});
+    rig.userData.guardianReady=prepare('corrupted').then(f=>{
+      if(!f||actor.dead)return false;
+      actor.show('corrupted');actor.play('idle');rig.userData.lod.ready=true;
+      const distance=this.camera?.position.distanceTo(rig.position)??0;
+      proxy.visible=distance>25;actor.object.visible=!proxy.visible;
+      this._editorNeedsRender=true;return true;
+    });
+    // Start preloading the true rig after the corrupted rig is usable, not at game boot.
+    rig.userData.guardianTrueReady=rig.userData.guardianReady.then(ok=>ok&&!actor.dead?prepare('true'):null);
     return rig;
+  }
+
+  releaseGuardianActors() {
+    const actors=[...(this._guardianActors||[])];this._guardianActors?.clear();
+    for(const actor of actors)actor.dispose();
+    for(const id of new Set(actors.map(a=>a.id)))void releaseGuardian(id);
+  }
+
+  resetGuardianActor(foe) {
+    const actor=foe.obj?.userData?.guardianActor;
+    if(!actor)return;
+    foe.guardianAnimState=null;foe.guardianHitPending=false;
+    actor.puffs.clear();
+    if(actor.show('corrupted'))actor.play('idle',{restart:true});
+  }
+
+  updateGuardianActor(foe,dt,moved) {
+    const {guardianActor:actor,lod,bones}=foe.obj.userData;
+    if(!actor)return;
+    // The native skeleton already animates tilts and footwork.
+    foe.obj.rotation.x=foe.obj.rotation.z=0;
+    bones.root.position.y=0;bones.root.rotation.set(0,0,0);
+    foe.obj.position.y=this.groundY(foe.obj.position);
+    foe.obj.scale.setScalar(this.foeScale(foe));
+    if(!lod.ready||lod.proxy.visible||!foe.obj.visible){actor.puffs.mesh.visible=false;return;}
+    if(foe.hp<=0){
+      if(foe.guardianAnimState!=='relieved'){actor.play('relieved',{fade:.15});foe.guardianAnimState='relieved';}
+    }else{
+      const attack=foe.engaged&&['boughWind','boughStrike','boughRecover','wind','strike','recover'].includes(foe.ai);
+      const cast=foe.engaged&&['bombChannel','bombDrop','bombRecover'].includes(foe.ai);
+      const state=cast?'cast':attack?'attack':moved?'walk':'idle';
+      if(state==='attack'||state==='cast'){
+        if(foe.guardianAnimState!==state)actor.play(state,{speed:cast?actor.info.castRelease/Math.max(.01,foe.channelDuration||actor.info.castRelease):1});
+        foe.guardianHitPending=false;
+      }else if(foe.guardianHitPending){
+        actor.play('hit');foe.guardianHitPending=false;
+      }else if(actor.clip!=='hit'){actor.play(state);}
+      foe.guardianAnimState=state;
+    }
+    actor.update(dt);
   }
 
   buildBoughSweepTelegraph() {
@@ -545,7 +628,9 @@ class World3D extends HTMLElement {
   }
 
   walkable(x, y) {
+    if(this.gaugeInterior)return this.gaugeInterior.canOccupy((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
     if(this.zone?.id==='gauge')return gaugeCanOccupy((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2,this.state.gauge);
+    if(this.zone?.id==='wick')return this.canOccupyWick((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
     if(this.zone?.id==='sluice')return this.canOccupySluice((x+.5)*TILE-this.w/2,(y+.5)*TILE-this.h/2);
     if (Number.isInteger(x) && Number.isInteger(y) && x > 0 && y > 0 && x < this.cols-1 && y < this.rows-1 && this.levelCollision?.has(`${x},${y}`)) return !this.levelCollision.get(`${x},${y}`);
     if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return false;
@@ -587,7 +672,9 @@ class World3D extends HTMLElement {
   gridOf(vx, vz) { return { x: (vx + this.w / 2) / TILE - 0.5, y: (vz + this.h / 2) / TILE - 0.5 }; }
   tileAt(v) { return { x: Math.floor((v.x + this.w / 2) / TILE), y: Math.floor((v.z + this.h / 2) / TILE) }; }
   freeAt(vx, vz) {
+    if(this.gaugeInterior)return this.gaugeInterior.canOccupy(vx,vz);
     if(this.zone?.id==='gauge')return gaugeCanOccupy(vx,vz,this.state.gauge);
+    if(this.zone?.id==='wick')return this.canOccupyWick(vx,vz);
     if(this.zone?.id==='sluice')return this.canOccupySluice(vx,vz);
     if(this.ajolInterior||this.bayouBelow)return (this.ajolInterior||this.bayouBelow).canOccupy(vx,vz);
     const t=this.tileAt({x:vx,z:vz});
@@ -602,10 +689,10 @@ class World3D extends HTMLElement {
     }
     return this.walkable(t.x,t.y);
   }
-  groundY(v) { if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??this.hAt(g.x,g.y); }
+  groundY(v) { if(this.fieldInterior)return 0; if(this.zone?.id==='gauge')return gaugeGround(v.x,v.z); if(this.zone?.id==='sluice')return this.sluiceGroundY(v.x,v.z); if(this.zone?.id==='wick')return wickGround(v.x,v.z); if(this.ajolInterior||this.bayouBelow||this.zone?.id==='sluice')return 0; const g = this.gridOf(v.x, v.z); return this.bayouSurface(g.x,g.y)??(this.hAt(g.x,g.y)+(this.zone?.id==='hearth'?brownwellStep(this.hearthCrystal,v):0)); }
 
   hubClearStep(obj,x,z) {
-    if(this.ajolInterior||this.bayouBelow||obj!==this.playerObj)return true;
+    if(this.ajolInterior||this.bayouBelow||this.fieldInterior||obj!==this.playerObj)return true;
     if(this.zone?.id==='stillwater'){
       const p=obj.position,a=this.gridOf(p.x,p.z),b=this.gridOf(x,z);
       const dockA=this.bayouSurface(a.x,a.y),dockB=this.bayouSurface(b.x,b.y);
@@ -617,7 +704,12 @@ class World3D extends HTMLElement {
     }
     if(this.zone?.id!=='hearth')return true;
     const p=obj.position;
-    for(const g of [this.ajolCamp,this.ajolForge,this.ajolTraining]){
+    for(const a of this.folk||[]){
+      const f=a.solid();if(!f)continue;
+      const r=f.r+.26,after=(x-f.x)**2+(z-f.z)**2;
+      if(after<r*r&&after<(p.x-f.x)**2+(p.z-f.z)**2)return false;
+    }
+    for(const g of [this.hearthCrystal,this.ajolCamp,this.ajolForge,this.ajolStall,this.ajolTraining]){
       if(!g?.userData?.hubSolids?.length)continue;
       const a=g.rotation.y,c=Math.cos(a),k=Math.sin(a);
       for(const f of g.userData.hubSolids){
@@ -666,6 +758,11 @@ class World3D extends HTMLElement {
       color: 0xffffff
     });
 
+    const flags = fieldFlags();
+    if (!this.editorMode && !this.levelPreview && flags.get('paperGrove') === '1' && flags.get('paperGround') === 'soft') {
+      applyAjolPaperGround(mat, this.cols, this.rows);
+    }
+
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'terrain-ajol-stitched';
     mesh.receiveShadow = true;
@@ -693,12 +790,26 @@ class World3D extends HTMLElement {
     const geo = new THREE.PlaneGeometry(this.w, this.h, this.cols * 3, this.rows * 3);
     geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
+    const nests=this.fjartsRockNests;
+    const lifts=nests ? new Float32Array(p.count) : null;
+    let shaped=0;
     for (let i = 0; i < p.count; i++) {
       const g = this.gridOf(p.getX(i), p.getZ(i));
-      p.setY(i, this.hAt(g.x, g.y));
+      const lift=nests?.liftAt(g.x,g.y)||0;
+      if(lift>0){lifts[i]=lift;shaped++;}
+      p.setY(i, this.hAt(g.x, g.y)+lift);
     }
     geo.computeVertexNormals();
     if (this.realm) this.paintRealmTerrain(geo);
+    if(shaped){
+      // Same surface tile and UVs; a soft darkening settles the contact edge.
+      const colors=geo.attributes.color;
+      for(let i=0;i<p.count;i++)if(lifts[i]>0){
+        const n=Math.min(1,lifts[i]/.15);
+        colors.setXYZ(i,colors.getX(i)*(1-.12*n),colors.getY(i)*(1-.09*n),colors.getZ(i)*(1-.12*n));
+      }
+      this.zoneGroup.userData.fjartsFoldedVertices=shaped;
+    }
 
     const tex = surfaceTex.clone();
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -938,6 +1049,8 @@ class World3D extends HTMLElement {
     this.bayouMarket=buildBayouMarketScene(c);
     this.zoneGroup.add(this.bayouMarket.group);
     this.bayouMarket.stairs=buildGulletStairwell(this.bayouMarket.group,this.bayouMarket.colliders);
+    const mudd=this.addFolk('mudd',this.bayouMarket.group,{x:0,z:0},0),boxes=this.bayouMarket.colliders;
+    mudd?.ready.then(ok=>{const f=ok&&mudd.solid();if(f)boxes.push({x:f.x,z:f.z+.05,w:f.r*2,d:f.r*2});});
     const points=STILLWATER_PIER;
     const coords=points.map(([x,y])=>this.worldPos(x,y));
     this.zoneGroup.add(buildBayouPierArt(coords,deckY));
@@ -1031,6 +1144,7 @@ class World3D extends HTMLElement {
   }
 
   buildAjolTreeInstances(spots) {
+    this.ajolPaperTreeSpots=spots;
     const prototype = this.cloneModelAsset('ajolTree', 1, {axis:'y'});
     if (!prototype) {
       spots.forEach(([x,y,r,i]) => this.placeAjolTreeModel(x,y,r,i));
@@ -1255,41 +1369,38 @@ class World3D extends HTMLElement {
 
     // The authored crossroads texture centers the shrine near its Pootal approach.
     const cPos = at(0.50, 0.485);
-    const fountainGroup = new THREE.Group();
-    const fountainModel = this.cloneModelAsset('fountain', 5.6);
-    if (fountainModel) {
-      fountainModel.rotation.y = Math.PI * 0.08;
-      fountainGroup.add(fountainModel);
-    } else {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.7, 0.55, 18), new THREE.MeshStandardMaterial({ color: 0x575249, roughness: 0.92 }));
-      base.position.y = 0.27; base.castShadow = true; base.receiveShadow = true; fountainGroup.add(base);
-      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x635e54, roughness: 0.88 }));
-      column.position.y = 1.18; column.castShadow = true; fountainGroup.add(column);
+    const fountainGroup = this.brownwellKit ? buildBrownwell(this.brownwellKit) : new THREE.Group();
+    if (!this.brownwellKit) {
+      const fountainModel = this.cloneModelAsset('fountain', 5.6);
+      if (fountainModel) {
+        fountainModel.rotation.y = Math.PI * 0.08;
+        fountainGroup.add(fountainModel);
+      } else {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.7, 0.55, 18), new THREE.MeshStandardMaterial({ color: 0x575249, roughness: 0.92 }));
+        base.position.y = 0.27; base.castShadow = true; base.receiveShadow = true; fountainGroup.add(base);
+        const column = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x635e54, roughness: 0.88 }));
+        column.position.y = 1.18; column.castShadow = true; fountainGroup.add(column);
+      }
+      const waterGlow = new THREE.Mesh(new THREE.CircleGeometry(1.42, 32), new THREE.MeshPhysicalMaterial({ color: 0x557f83, emissive: 0x244a50, emissiveIntensity: 0.58, transparent: true, opacity: 0.68, roughness: 0.16, clearcoat: 0.55, side: THREE.DoubleSide }));
+      waterGlow.rotation.x = -Math.PI / 2; waterGlow.position.y = 0.42; fountainGroup.add(waterGlow);
+      const glow = new THREE.PointLight(0x73c8d2, 1.55, 9); glow.position.y = 1.35; fountainGroup.add(glow);
+      fountainGroup.userData.glow = glow; fountainGroup.userData.waterGlow = waterGlow;
     }
-    const waterGlow = new THREE.Mesh(new THREE.CircleGeometry(1.42, 32), new THREE.MeshPhysicalMaterial({ color: 0x557f83, emissive: 0x244a50, emissiveIntensity: 0.58, transparent: true, opacity: 0.68, roughness: 0.16, clearcoat: 0.55, side: THREE.DoubleSide }));
-    waterGlow.rotation.x = -Math.PI / 2; waterGlow.position.y = 0.42; fountainGroup.add(waterGlow);
-    const glow = new THREE.PointLight(0x73c8d2, 1.55, 9); glow.position.y = 1.35; fountainGroup.add(glow);
     fountainGroup.name='Brownwell';
     fountainGroup.position.copy(this.worldPos(cPos.x, cPos.y));
-    fountainGroup.userData.glow = glow;
-    fountainGroup.userData.waterGlow = waterGlow;
     this.zoneGroup.add(fountainGroup);
     this.hearthCrystal = fountainGroup;
-    this.addInteract('crystal', 'the Brownwell fountain', 'Commune with', fountainGroup, 4.1, () => this.levelUp());
+    this.addInteract('crystal', 'the Brownwell fountain', 'Commune with', fountainGroup, fountainGroup.userData.reach || 4.1, () => this.levelUp());
 
     const mPos = at(0.22, 0.42);
     const merchant = this.buildTraderBillboard();
     merchant.position.copy(this.worldPos(mPos.x, mPos.y));
     this.zoneGroup.add(merchant);
     this.merchantBillboard = merchant;
-    const stall = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1.4), new THREE.MeshStandardMaterial({ color: 0x6b5a3f, roughness: 0.9 })); top.position.y = 1.5; top.castShadow = true; stall.add(top);
-    [-0.95,0.95].forEach(dx => { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,1.5,6), new THREE.MeshStandardMaterial({ color: 0x5d4c34, roughness: 1 })); post.position.set(dx,0.75,-0.5); post.castShadow = true; stall.add(post); });
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x625739, roughness: 1, side: THREE.DoubleSide })); cloth.position.set(0,1.15,0.22); cloth.rotation.x = -0.2; stall.add(cloth);
-    stall.position.copy(merchant.position).add(new THREE.Vector3(-1.5,0,0)); this.zoneGroup.add(stall);
-    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 1 }));
-    bag.scale.set(1, 1.2, 0.9); bag.position.copy(merchant.position).add(new THREE.Vector3(0.8, 0.5, 0.05)); bag.castShadow = true; this.zoneGroup.add(bag);
-    merchant.userData.editorCompanions=[stall,bag];
+    const stallAt=merchant.position.clone();stallAt.x+=STALL_OFFSET.x;stallAt.z+=STALL_OFFSET.z;stallAt.y=this.groundY(stallAt);
+    const stall=this.ajolStall=buildAjolStall(stallAt,{groundAt:(x,z)=>this.groundY({x,z})});
+    this.zoneGroup.add(stall);
+    merchant.userData.editorCompanions=[stall];
     this.addInteract('merchant', 'the merchant', 'Trade with', merchant, 3.6, () => this.tradeWithMerchant());
 
     const tPos=at(.685,.265);
@@ -1319,6 +1430,7 @@ class World3D extends HTMLElement {
     this.zoneGroup.add(forge);
     this.addInteract('anvil','the anvil','Work',forge,3.4,()=>this.workAnvil());
 
+    this.addFolk('trainer',this.zoneGroup,fountainGroup.position,p=>this.groundY(p));
     this.buildPootal(.5,.14);
   }
 
@@ -1362,6 +1474,7 @@ class World3D extends HTMLElement {
     portalGroup.position.copy(this.worldPos(pPos.x, pPos.y));
     this.zoneGroup.add(portalGroup);
     this.hearthPortal = portalGroup;
+    if (this.brownwellKit) this.zoneGroup.add(buildKeeperStone(this.brownwellKit, portalGroup.position, p => this.groundY(p)));
     this.pootalTile=pPos;
     this.addInteract('portal', '', 'Traverse the Brown', portalGroup, 8.0, () => this.openPootal());
     this.refreshPootal();
@@ -1423,7 +1536,7 @@ class World3D extends HTMLElement {
     if (this.editorMode || this.levelPreview || this.hubTour) return;
     try {
       const s = this.state;
-      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), prologue:s.prologue, atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), gauge:normalizeGauge(s.gauge), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
+      localStorage.setItem(this.saveKey, JSON.stringify({ characterName:s.characterName, discipline:s.discipline, level:s.level, xp:s.xp, growthFocus:s.growthFocus, vitality:s.vitality, might:s.might, arcana:s.arcana, endurance:s.endurance, bossDefeated:s.bossDefeated, bossKills:s.bossKills, pootalKeys:s.pootalKeys, story:normalizeStory(s.story), prologue:s.prologue, atlas:normalizeAtlas(s.atlas), sluice:normalizeSluice(s.sluice), gauge:normalizeGauge(s.gauge), wick:normalizeWick(s.wick), brownPity:s.brownPity||0, talentRanks:s.talentRanks||{}, mageSchool:normalizeSchool(s.mageSchool), zone:ZONES[s.zone]?.procedural?'hearth':s.zone, ...overrides }));
     } catch (_) {}
   }
 
@@ -1441,11 +1554,12 @@ class World3D extends HTMLElement {
       this.state.atlas=normalizeAtlas(d.atlas);
       this.state.sluice=normalizeSluice(d.sluice);
       this.state.gauge=normalizeGauge(d.gauge);
-      this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge);
+      this.state.wick=normalizeWick(d.wick);
+      this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge,this.state.wick);
       if(this.state.discipline==='mage')this.state.mageSchool=normalizeSchool(d.mageSchool);
       this._savedTalents={talentRanks:d.talentRanks||{}};
       // Passages are never kept: a reload inside one wakes in A’jol.
-      if(ZONES[d.zone]&&!ZONES[d.zone].procedural&&(d.zone==='gauge'?gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):d.zone==='sluice'?sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):realmUnlocked(d.zone,this.state.pootalKeys))){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
+      if(ZONES[d.zone]&&!ZONES[d.zone].procedural&&(d.zone==='wick'?wickUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):d.zone==='gauge'?gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):d.zone==='sluice'?sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):realmUnlocked(d.zone,this.state.pootalKeys))){this.zone=ZONES[d.zone];this.state.zone=d.zone;this.state.zoneName=this.zone.name;}
     } catch (_) {}
   }
 
@@ -1642,7 +1756,7 @@ class World3D extends HTMLElement {
   }
 
   refreshPootal() {
-    if(!this.hearthPortal)return;
+    if(!this.hearthPortal||this.hearthPortal.userData.gate)return;
     const active=true;
     const {disc,inner}=this.hearthPortal.userData;
     disc.material.color.setHex(active?0x59321c:0x201c18);
@@ -1652,7 +1766,7 @@ class World3D extends HTMLElement {
     if(this.hearthPortal.userData.runes)this.hearthPortal.userData.runes.emissiveIntensity=active?1.2:.08;
   }
 
-  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'?5:this.zone.id==='sluice'?6:8);}
+  atPootal(){return !this.resting&&!this.ajolInterior&&!this.bayouBelow&&!this.fieldInterior&&this.hearthPortal&&this.playerObj?.position.distanceTo(this.hearthPortal.position)<(this.zone.id==='gauge'||this.zone.id==='wick'?5:this.zone.id==='sluice'?6:8);}
   useClickedPootal(object){
     let node=object;
     while(node&&node!==this.hearthPortal)node=node.parent;
@@ -1671,11 +1785,13 @@ class World3D extends HTMLElement {
     if(card)choices.push(card);
     const gauge=from==='hearth'&&gaugeCard(this.state.atlas,this.state.pootalKeys,this.storyMM().stage);
     if(gauge)choices.push(gauge);
+    const wick=from==='hearth'&&wickCard(this.state.atlas,this.state.pootalKeys,this.storyMM().stage);
+    if(wick){choices.push(wick);void this.fetchWickArt();}
     const message=from==='hearth'?'Follow a charted waypoint, or let the Brown decide where you land. Attune with a shard or Lodestone to draw a Guardian near.'
       :isFieldSite(from)?'The station is tied to A’jol by a fixed passage. Return any time; your work here will remain.'
       :from==='stillwater'?'The Bayou Bazaar welcomes all who pass through. Return to A’jol whenever you wish.'
       :this.realm?.guardian&&!this.guardianDown?`Return to A’jol at any time. ${realmInfo(from).boss} still holds this domain.`:'Return to A’jol at any time. This passage will never open the same way again.';
-    this.state.pootalDialog={from,title:'Traverse the Brown',message,choices,atlas:this.state.atlas,sluice:this.state.sluice,gauge:this.state.gauge,pity:this.state.brownPity||0,fragments:fragmentsHeld(this.state.pootalKeys)};
+    this.state.pootalDialog={from,title:'Traverse the Brown',message,choices,atlas:this.state.atlas,sluice:this.state.sluice,gauge:this.state.gauge,wick:this.state.wick,pity:this.state.brownPity||0,fragments:fragmentsHeld(this.state.pootalKeys)};
     this.setPaused(true);
   }
   closePootal(){if(this._travelling)return;this.state.pootalDialog=null;this.setPaused(false);}
@@ -1684,7 +1800,7 @@ class World3D extends HTMLElement {
     if(id==='hearth'||!this.state.bossKills[id]||this.state.pootalKeys[id])return false;
     const info=realmInfo(id);if(!info)return false;
     this.state.pootalKeys[id]=true;
-    this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge);
+    this.state.reachTruths=missingMinuteReachTruths(this.state.sluice,this.state.pootalKeys,this.state.gauge,this.state.wick);
     this.refreshPootal();this.saveProgress();
     const held=fragmentsHeld(this.state.pootalKeys);
     this.state.objective=held>=3?'All three Fragments are yours. Return to A’jol. Something waits beyond the fourth symbol.':'Return to A’jol through the awakened Pootal. The Brown runs deeper with every Fragment.';
@@ -1825,10 +1941,22 @@ class World3D extends HTMLElement {
   }
 
   async buildZone(zone, fromDir) {
+    this.wickKit=zone.id==='wick'?await this.fetchWickArt():null;
+    this.releaseGuardianActors();this.releaseFolk();
+    const leaving=this.zoneGroup?zoneArt([this.scene]):null;
+    this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
+    this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
+    this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
+    this.fjartsKraftWillow?.dispose();this.fjartsKraftWillow=null;
+    this.ajolPaperReeds?.dispose();this.ajolPaperReeds=null;
+    this.ajolPaperTrees?.dispose();this.ajolPaperTrees=null;
+    this.ajolPaperGrove?.dispose();this.ajolPaperGrove=null;
     this.cancelShelteredRest();
-    this.releaseSluiceScene();this.gaugeView=null;
+    this.releaseSluiceScene();this.releaseWickScene();this.releaseGaugeScene();
     if(this.ajolInterior)this.leaveAjolTent({quiet:true});
     if(this.bayouBelow)this.leaveGulletHold({quiet:true});
+    this.fieldHorizon?.dispose();this.fieldHorizon=null;
+    this.hearthPortal?.userData.gate?.dispose();
     if (this.zoneGroup) {
       this.scene.remove(this.zoneGroup);
       this.zoneGroup.traverse(o => {
@@ -1839,9 +1967,11 @@ class World3D extends HTMLElement {
           if (m.map && m.map !== this._tex && !o.userData.modelAsset) m.map.dispose();
           if (m.normalMap && !o.userData.modelAsset) m.normalMap.dispose();
           if (m.bumpMap && !o.userData.modelAsset) m.bumpMap.dispose();
+          if (m.userData?.fieldPaper && m.roughnessMap && !o.userData.modelAsset) m.roughnessMap.dispose();
           if (!o.userData.modelAsset) m.dispose();
         });
       });
+      releaseZoneArt(leaving,[this.scene,...Object.values(this.modelAssets||{})]);
     }
     this.zone = zone;
     this.bayouMarket=null;
@@ -1854,6 +1984,7 @@ class World3D extends HTMLElement {
     this.zoneGroup.name = 'zone-' + zone.id;
     this.scene.add(this.zoneGroup);
     this.water=null; this.waterBase=null; this.ambientFX=null; this.mistFX=null;
+    this.fjartsRockNests=null;
     this.realm = null; this.realmHazards = []; this.realmBursts = []; this.realmCaches = []; this.realmSeep = null; this.realmRunes = null; this.ajolFalls = null; this.ajolLanterns = null;
     this.locoSpeed = 0; this.locoPhase = 0;
     // Guardian realms are laid out afresh on every traverse. The Realm Workshop keeps the authored 2.6 scenes.
@@ -1862,9 +1993,13 @@ class World3D extends HTMLElement {
     const loader = new THREE.TextureLoader();
     if(isFieldSite(zone.id)){
       this._tex=null;this.type=new Uint8Array(this.cols*this.rows);this.height=new Float32Array(this.cols*this.rows);
-      if(zone.id==='gauge')this.mountGaugeScene();else this.mountSluiceScene();
+      if(zone.id==='gauge')this.mountGaugeScene();else if(zone.id==='wick')this.mountWickScene();else this.mountSluiceScene();
     }else if (procedural) {
       this.beginRealm(zone);
+      if(zone.id==='fords'&&wantsFjartsRockNests()){
+        const scrap=atlasScrapTile(this.realm,(x,y)=>this.walkable(x,y));
+        this.fjartsRockNests=fjartsRockNestPlan(this.realm,[scrap]);
+      }
       this._tex = null;
     } else {
       const maskTex = await loader.loadAsync(zone.mask || zone.map);
@@ -1886,17 +2021,23 @@ class World3D extends HTMLElement {
     if(!isFieldSite(zone.id)){
       if (zone.id === 'stillwater') this.buildStillwaterWater(); else this.buildWater();
       this.buildRealmHorizon();
-      if (procedural) this.buildRealmScenery(); else this.buildProps();
+      if (procedural) {
+        this.buildRealmScenery();
+        this.fjartsBankFog=mountFjartsBankFog(this);
+        try{this.fjartsPaperFlora=await mountFjartsPaperFlora(this);}catch(error){console.warn('Optional Fjarts paper flora unavailable',error);}
+        try{this.fjartsMatureWillows=await mountFjartsMatureWillows(this);}catch(error){console.warn('Optional mature Fjarts willows unavailable',error);}
+        try{this.fjartsKraftWillow=await mountFjartsKraftWillow(this);}catch(error){console.warn('Optional Fjarts willow unavailable',error);}
+      } else this.buildProps();
     }
     if(zone.id==='stillwater')this.buildStillwaterPier();
     await this.buildActors(fromDir);
     this.zoneVisit=(this.zoneVisit||0)+1;this.guardianDown=false;
-    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.ajolCamp=null;this.ajolForge=null;this.ajolTraining=null;this.state.interact=null;
+    this.interactables = [];this.hearthPortal=null;this.hearthCrystal=null;this.merchantBillboard=null;this.ajolCamp=null;this.ajolForge=null;this.ajolStall=null;this.ajolTraining=null;this.state.interact=null;
     if (zone.id === 'hearth') { this.buildHearthFeatures(); this.buildAjolDressing(); } else if(zone.id==='stillwater'){
       this.buildPootal(.23,.73);
       if(this.bayouMarket?.stairs){const {name,verb}=GULLET_STAIR_SPOTS[GULLET_STAIR_ID];this.addInteract(GULLET_STAIR_ID,name,verb,this.bayouMarket.stairs,1.70,()=>this.enterGulletHold());}
       for(const f of this.bayouMarket?.stalls||[])this.addInteract('bayou-'+f.id,f.name,f.id==='exchange'?'Read':'Browse',f.obj,f.radius,()=>this.dispatchEvent(new CustomEvent('bayou-market-open',{detail:f.id})));
-    }else if(zone.id==='gauge'){this.wireGaugeInteractions();}else if(zone.id==='sluice'){this.wireSluiceInteractions();}else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();this.buildAtlasScrap();}else this.buildPootal();
+    }else if(zone.id==='gauge'){this.wireGaugeInteractions();}else if(zone.id==='wick'){this.wireWickInteractions();}else if(zone.id==='sluice'){this.wireSluiceInteractions();}else if(procedural){this.buildPootal(.5,.86,this.realm.pootal);this.buildRealmHazards();this.buildRealmCaches();this.buildAtlasScrap();}else this.buildPootal();
     if (procedural) this.buildRealmMinimap(); else this.removeRealmMinimap();
     // Leave character shadows intact, but exclude all static props and portal
     // details from the expensive second (shadow-map) render pass.
@@ -1908,11 +2049,13 @@ class World3D extends HTMLElement {
       if (!parent&&!o.userData?.hubHeroShadow) o.castShadow=false;
     });
     if(zone.id==='gauge')this.spawnGaugePlayer(this._travelling);
+    else if(zone.id==='wick')this.spawnWickPlayer(this._travelling);
     else if(zone.id==='sluice')this.spawnSluicePlayer();
     else if(fromDir==='pootal'){const t=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+(zone.id==='stillwater'?1:2))||this.pootalTile;this.spawn=t;this.playerObj.position.copy(this.worldPos(t.x,t.y));}
 
     this._mood = null;
     this.setMood(zone.mood);
+    if(isFieldSite(zone.id))this.fieldHorizon=await mountFieldHorizon(this,this.zoneGroup,zone.id);
     if (zone.id === 'ember') {
       const fillA = new THREE.PointLight(0xff7a42, 1.35, 34, 2); fillA.position.set(-this.w * 0.22, 6, -this.h * 0.12); this.zoneGroup.add(fillA);
       const fillB = new THREE.PointLight(0xffad6a, 1.0, 30, 2); fillB.position.set(this.w * 0.25, 5, this.h * 0.18); this.zoneGroup.add(fillB);
@@ -1920,6 +2063,7 @@ class World3D extends HTMLElement {
     }
     this.state.zone = zone.id;
     if(zone.id==='gauge'&&!this._travelling)this.state.log='You return to the Burden Gauge. The instruments and latch are where you left them.';
+    if(zone.id==='wick'&&!this._travelling)this.state.log='You return to Last Wick Refuge. The hearth is still warm.';
     if(zone.id==='sluice'&&!this._travelling)this.state.log='You step onto the Sluice bank. The keeper’s station is where you left it.';
     if(zone.id==='stillwater'&&!this._travelling)this.state.log='Stillwater Basin. Follow the lantern pier to the Gullet.';
     this.state.zoneName = this.realm?.blend ? `${zone.name} · ${ZONES[this.realm.blend]?.name||''} verge` : zone.name;
@@ -1929,7 +2073,7 @@ class World3D extends HTMLElement {
       this.resetMageCombat();
       this.state.flasks=this.state.flasksMax; this.state.shield=0; this.shieldT=0;if(this.shieldVisual)this.shieldVisual.visible=false;
     }
-    this.state.objective=zone.id==='gauge'?gaugeObjective(this.state.gauge):zone.id==='sluice'?sluiceObjective(this.state.sluice):zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
+    this.state.objective=zone.id==='wick'?wickObjective(this.state.wick):zone.id==='gauge'?gaugeObjective(this.state.gauge):zone.id==='sluice'?sluiceObjective(this.state.sluice):zone.id==='hearth'?'Approach or select the Pootal to choose your next realm.':zone.id==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':`Defeat ${realmInfo(zone.id).boss} to claim its sigil. You may return to A’jol through the Pootal at any time.`;
     this.lockOn = null;
     this.lockRing.visible = false;
     this.tellRing.material.opacity = 0;
@@ -1942,10 +2086,13 @@ class World3D extends HTMLElement {
     else { captureLevel(this); await applyProject(this, this.levelProject); }
     if(zone.id==='hearth') {
       releaseAjolYard(this,(entry,patch)=>setEntry(this,entry,{...serializeEntry(entry),...patch}));
-      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]]]);
+      const crowded=new Map([['scenery:Root mound:15.000,0.013,-15.000:0',[15,-15]],['instance:boulders:11',[15,15]],['instance:boulders:12',[15,17]],['instance:boulders:7',[-19,-5]],['instance:boulders:9',[-17,-4]],['instance:boulders:1',[-3,-21]],['scenery:Mushrooms:1.000,-0.120,1.000:0',[1,1]]]);
       for(const e of this.levelEntries){const old=crowded.get(e.id);if(!old)continue;
         const p=e.obj.position;if(Math.hypot(p.x-old[0],p.z-old[1])<.35)setEntry(this,e,{...serializeEntry(e),hidden:true});
       }
+      try{this.ajolPaperGrove=await mountAjolPaperGrove(this);}catch(error){console.warn('Optional A’jol paper grove unavailable',error);}
+      try{this.ajolPaperTrees=await mountAjolPaperTrees(this);}catch(error){console.warn('Optional A’jol paper trees unavailable',error);}
+      try{this.ajolPaperReeds=await mountAjolPaperReeds(this);}catch(error){console.warn('Optional A’jol paper reeds unavailable',error);}
     }
     if (fromDir === 'pootal'&&!isFieldSite(zone.id)) {const tile=this.nearestWalkable(this.pootalTile.x,this.pootalTile.y+2)||this.pootalTile;this.spawn=tile;this.playerObj.position.copy(this.worldPos(tile.x,tile.y));}
     this.storyAfterZone(zone);
@@ -1968,7 +2115,7 @@ class World3D extends HTMLElement {
   }
   async traversePootal(next,opts={}){
     const from=this.zone.id;
-    const allowed=next==='gauge'?from==='hearth'&&gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):next==='sluice'?from==='hearth'&&sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):isFieldSite(from)?next==='hearth':canTraverse(from,next,this.state.pootalKeys);
+    const allowed=next==='wick'?from==='hearth'&&wickUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):next==='gauge'?from==='hearth'&&gaugeUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):next==='sluice'?from==='hearth'&&sluiceUnlocked(this.state.atlas,this.state.pootalKeys,this.storyMM().stage):isFieldSite(from)?next==='hearth':canTraverse(from,next,this.state.pootalKeys);
     if(!ZONES[next]||!this.state.pootalDialog||!this.atPootal()||this._travelling||this.state.mode!=='roam'||(!opts.brown&&!allowed))return;
     const previous=this.zone,zone=ZONES[next];this._travelling=true;
     // A direct jump into a Guardian realm (tests, Realm Workshop links) keeps the older rules: Guardian unless slain.
@@ -1978,7 +2125,7 @@ class World3D extends HTMLElement {
       await this.buildZone(zone,'pootal');
       const r=this.realm;
       this.state.log=r?`${r.movement.omen} ${r.guardian?`${realmInfo(next).boss} stirs at the far end.`:'No Guardian answers here. Its ring holds a hoard instead.'}`:zone.blurb;
-      this.state.objective=next==='gauge'?gaugeObjective(this.state.gauge):next==='sluice'?sluiceObjective(this.state.sluice):next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
+      this.state.objective=next==='wick'?wickObjective(this.state.wick):next==='gauge'?gaugeObjective(this.state.gauge):next==='sluice'?sluiceObjective(this.state.sluice):next==='hearth'?'Approach the Pootal to Traverse the Brown.':next==='stillwater'?'Follow the lantern pier to the Gullet. The Pootal returns to A’jol.':r?.guardian?`Defeat ${realmInfo(next).boss}. You may return to A’jol through the Pootal at any time.`:'Explore, loot and gather resin. The Pootal returns to A’jol.';
       this.storyObjective();
       this.useSluiceReport(previous);
       this.saveProgress();
@@ -2155,7 +2302,7 @@ class World3D extends HTMLElement {
       ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
       ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
       ray.setFromCamera(ndc, this.camera);
-      if(this.ajolInterior||this.bayouBelow)return;
+      if(this.ajolInterior||this.bayouBelow||this.fieldInterior)return;
       const candidates = [...(this.hearthPortal?[this.hearthPortal]:[]), ...(this.enemies?.filter(e => e.hp > 0 || (e.lootable && !e.looted)).map(e => e.obj) || []), ...(this.realmCaches||[]).filter(c=>!c.opened).map(c=>c.obj)];
       const hits = ray.intersectObjects(candidates, true);
       if (!hits.length) { this.clearTarget(); return; }
@@ -2337,6 +2484,7 @@ class World3D extends HTMLElement {
     }
     foe.hp = Math.max(0, foe.hp - dmg);
     foe.flash = 0.3;
+    if(foe.obj?.userData?.guardianActor)foe.guardianHitPending=true;
     foe.staggerT = foe.affix === 'burdened' ? 0 : 0.24;
     this.hitStop = Math.max(this.hitStop || 0, 0.045);
     this.cameraKick = Math.max(this.cameraKick || 0, 0.16);
@@ -2384,7 +2532,7 @@ class World3D extends HTMLElement {
     if(!foe)return;
     foe.looted=true;
     foe.lootable=false;
-    foe.obj.visible=false;
+    if(!foe.obj?.userData?.guardianActor)foe.obj.visible=false;
     this.say(`${foe.name}'s remains have been searched.`);
   }
 
@@ -2445,6 +2593,7 @@ class World3D extends HTMLElement {
 
   act(kind) {
     if(this.resting)return;
+    if(this.fieldInterior&&!['interact','recenter'].includes(kind))return;
     if((this.ajolInterior||this.bayouBelow)&&(!['interact','rest','recenter'].includes(kind)))return;
     if(kind==='boss-intro-close'){this.beginPendingBoss();return;}
     if(kind==='pootal-close'){this.closePootal();return;}
@@ -2472,11 +2621,12 @@ class World3D extends HTMLElement {
   }
 
   recenter(arrival=false) {
+    if(this.fieldInterior){this.recenterSluiceKeeper();return;}
     if(this.bayouBelow){this.recenterGullet();return;}
     if(this.ajolInterior){this.camera.position.set(0,9,8.4);this.controls.target.set(0,.85,0);this.controls.update();return;}
     const t = this.playerObj.position.clone().add(new THREE.Vector3(0, 1.3, 0));
     this._sluiceArrival=null;
-    if(this.zone?.id==='gauge'){
+    if(this.zone?.id==='gauge'||this.zone?.id==='wick'){
       const portrait=(this.clientWidth||innerWidth)<(this.clientHeight||innerHeight);
       this.controls.target.copy(t).add(new THREE.Vector3(portrait?1.1:3.4,0,portrait?-.65:-2.8));
       this.camera.position.copy(t).add(new THREE.Vector3(-8,13,14));
@@ -2511,10 +2661,11 @@ class World3D extends HTMLElement {
     this.playerObj.position.copy(this.worldPos(this.spawn.x, this.spawn.y));
     this.enemies.forEach(e => {
       if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
-      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
+      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = !!e.obj.userData.guardianActor; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
+      this.resetGuardianActor(e);
     });
     this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
     this.say('You wake again at the crossroads.');
@@ -2562,10 +2713,11 @@ class World3D extends HTMLElement {
     this.slowT=0;this.state.slowed=false;
     this.enemies.forEach(e => {
       if(e.training){e.hp=e.hpMax;e.engaged=false;e.ai='idle';return;}
-      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = false; return; }
+      if (e.boss && this.guardianDown) { e.hp = 0; e.obj.visible = !!e.obj.userData.guardianActor; return; }
       this.clearEnemyAttack(e);e.hp = e.hpMax; e.engaged = false; e.ai = 'idle'; e.cool = 5; e.dest = null;
       e.obj.visible = true; e.obj.position.copy(e.home); e.obj.rotation.x = 0; e.obj.rotation.z = 0; e.obj.scale.setScalar(this.foeScale(e));
       e.obj.userData.arm.rotation.x = -0.35;
+      this.resetGuardianActor(e);
     });
     this.state.enemies = this.enemies.filter(e=>e.hp>0&&!e.training).length;
     this.say(message||(this.zone.id==='sluice'?'You rest on the bank. The river keeps its own time.':'You kneel a while. The fords stir back to life around you.'));
@@ -2576,6 +2728,7 @@ class World3D extends HTMLElement {
     this._mood = m;
     const P = {
       gauge:{fog:0x514b4a,sun:0xffdba1,si:1.55,hemi:0xb7bac3,hi:1.03,exp:1.09,pos:[-12,23,10]},
+      wick:{fog:0x2f1e1a,sun:0xffd2a6,si:1.75,hemi:0x9b9cb4,hi:2.15,exp:1.22,pos:[-13,24,11]},
       sluice:{fog:0x203632,sun:0xffdfb6,si:1.65,hemi:0x9abdb0,hi:.96,exp:1.17,pos:[-16,29,8]},
       dusk: { fog: 0x101710, sun: 0xffcc82, si: 1.85, hemi: 0x8da48b, hi: 0.74, exp: 1.02, pos: [-30, 42, 14] },
       overcast: { fog: 0x292625, sun: 0xd8c4a0, si: 1.15, hemi: 0xb0a998, hi: 0.84, exp: 0.98, pos: [-8, 58, 18] },
@@ -2603,7 +2756,7 @@ class World3D extends HTMLElement {
       if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(k)) ev.preventDefault();
       if (this.resting || this.paused) return;
       if (this.state.mode === 'dead') return;
-      if(this.bayouBelow){if(k==='x')this.interactAt();return;}
+      if(this.bayouBelow||this.fieldInterior){if(k==='x')this.interactAt();return;}
       // 2.10.1: keys 1-8 fire the action bar. The app owns what sits in each slot. F still drinks.
       if (k >= '1' && k <= '8' && k.length === 1) { this.dispatchEvent(new CustomEvent('hotbar-key', { detail: { index: Number(k) - 1 } })); return; }
       if(this.ajolInterior){if(k==='x')this.interactAt();return;}
@@ -2649,9 +2802,10 @@ class World3D extends HTMLElement {
       const lod=foe.obj?.userData?.lod;
       if (!lod || !foe.obj.visible) continue;
       const distance=foe.obj.position.distanceTo(this.camera.position);
-      const far=distance>(lod.proxy.visible?25:29);
+      const far=lod.ready===false||distance>(lod.proxy.visible?25:29);
       lod.model.visible=!far;
       lod.proxy.visible=far;
+      if(far&&foe.obj?.userData?.guardianActor)foe.obj.userData.guardianActor.puffs.mesh.visible=false;
     }
   }
 
@@ -2659,10 +2813,10 @@ class World3D extends HTMLElement {
     if(this.resting)return;
     this.tickBuffs(dt);
     if (this.editorMode) return;
-    if(this.ajolInterior||this.bayouBelow){
+    if(this.ajolInterior||this.bayouBelow||this.fieldInterior){
       if(this.bayouBelow)this.playerObj?.userData.syncGear?.(this.characterGear);
       if(!this.paused){this.movePlayer(dt,time);this.playerAction(dt);this.regen(dt);this.updateInteract();}
-      (this.ajolInterior||this.bayouBelow).update?.(time);
+      (this.ajolInterior||this.bayouBelow||this.fieldInterior).update?.(time);
       this.updateCamera(dt);this.updatePopups(dt);
       this._emitT=(this._emitT||0)+dt;
       if(this._dirty&&this._emitT>.09){this._emitT=0;this.emit();}
@@ -2680,6 +2834,7 @@ class World3D extends HTMLElement {
       this.water.material.opacity = (this.zone.id === 'steppe' ? 0.52 : this.zone.id === 'ember' ? 0.62 : 0.74) + Math.sin(time * 0.55) * 0.03;
     }
     if (this.ambientFX) this.ambientFX.forEach((f,i)=>{ f.sp.position.y += Math.sin(time*f.speed+f.phase)*0.0018; f.sp.material.opacity = (this.zone.id === 'steppe' ? 0.08 : 0.16) + (Math.sin(time*(0.8+f.speed)+f.phase)+1)*0.18; });
+    this.fjartsBankFog?.update(time);
     if (this.mistFX) this.mistFX.forEach((m,i)=>{ m.sp.position.x += Math.sin(time*m.speed+m.phase)*0.002; m.sp.position.z += Math.cos(time*m.speed*0.8+m.phase)*0.002; m.sp.material.opacity = (this.zone.id === 'steppe' ? 0.04 : 0.08) + (Math.sin(time*m.speed+m.phase)+1)*0.025; });
     if (this.merchantBillboard?.userData?.billboard) {
       const dx = this.camera.position.x - this.merchantBillboard.position.x;
@@ -2704,8 +2859,11 @@ class World3D extends HTMLElement {
       this.regen(dt);
       this.updateInteract();
     }
+    const bw=this.hearthCrystal?.userData.brownwell;if(bw)bw.update(time,this.state.pootalKeys,this.playerObj?.position.distanceTo(this.hearthCrystal.position)??0);
     if(!this.hubTour)this.updateStory(dt, time);
-    if (this.hearthPortal) {
+    const gate = this.hearthPortal?.userData.gate;
+    if (gate) gate.update(time, this.playerObj ? this.playerObj.position.distanceTo(this.hearthPortal.position) : 0);
+    else if (this.hearthPortal) {
       this.hearthPortal.userData.disc.material.emissiveIntensity = 0.95 + Math.sin(time*3)*.2;
       this.hearthPortal.userData.disc.rotation.z = time * 0.12;
       this.hearthPortal.userData.inner.rotation.z = time * 0.2;
@@ -2719,7 +2877,9 @@ class World3D extends HTMLElement {
     this.updateRealm(dt, time);
     if (this.zone.id === 'hearth'){this.updateAjolDressing(time);updateAjolCamp(this.ajolCamp,time);tickAjolForge(this.ajolForge,this.camera,time);}
     if(this.zone.id==='stillwater')this.bayouMarket?.update?.(time);
+    this.updateFolk(dt);
     if(this.zone.id==='gauge'&&!document.hidden)this.updateGauge(dt);
+    if(this.zone.id==='wick'&&!document.hidden)this.updateWick(dt);
     if(this.zone.id==='sluice'&&!document.hidden)this.updateSluice(Math.max(0,Math.min(elapsed,.32)));
     this.updateCamera(dt);
     this.updatePopups(dt);
@@ -3004,6 +3164,9 @@ class World3D extends HTMLElement {
     let tell = 0;
 
     for (const e of this.enemies) {
+      const actor=e.obj?.userData?.guardianActor;
+      const previousX=actor?e.obj.position.x:0,previousZ=actor?e.obj.position.z:0;
+      try{
       if(e.training){
         e.engaged=this.lockOn===e;
         tickAjolTrainingDummy(e,dt);
@@ -3011,6 +3174,7 @@ class World3D extends HTMLElement {
         continue;
       }
       if (e.hp <= 0) {
+        if(actor)continue;
         if (e.obj.visible && (e.deathT || 0) < 0.62) {
           e.deathT = (e.deathT || 0) + dt;
           const k = Math.min(1, e.deathT / 0.62);
@@ -3162,12 +3326,15 @@ class World3D extends HTMLElement {
       if (e.obj.userData.core) {
         e.obj.userData.core.material.opacity = 0.66 + (Math.sin(time * 3 + e.home.x) + 1) * 0.08;
       }
-      if(e.obj.userData.guardianRig){
+      if(e.obj.userData.guardianRig&&!actor){
         const root=e.obj.userData.bones.root;
         root.position.y=Math.sin(time*1.15+e.home.x)*.045;
         root.rotation.z=Math.sin(time*.72+e.home.z)*.018;
         root.rotation.x=e.ai==='wind'?-.08*Math.min(1,e.at/.62):e.ai==='strike'?.12:e.ai==='boughWind'?-.1*Math.min(1,e.at/BOUGH_SWEEP.windup):e.ai==='boughStrike'?.1:e.ai==='bombChannel'?-.08:0;
         root.rotation.y=e.ai==='boughWind'?-.55*Math.min(1,e.at/BOUGH_SWEEP.windup):e.ai==='boughStrike'?-.55+1.1*Math.min(1,e.at/BOUGH_SWEEP.strike):e.ai==='boughRecover'?.55*(1-Math.min(1,e.at/BOUGH_SWEEP.recovery)):0;
+      }
+      }finally{
+        if(actor)this.updateGuardianActor(e,dt,Math.hypot(e.obj.position.x-previousX,e.obj.position.z-previousZ)>.001);
       }
     }
 
@@ -3184,6 +3351,7 @@ class World3D extends HTMLElement {
   }
 
   updateCamera(dt) {
+    if(this.fieldInterior)return;
     const p = this.playerObj.position;
     if(this.bayouBelow){
       if(!this.paused&&this.inputDir().lengthSq()>.01){
@@ -3223,7 +3391,7 @@ class World3D extends HTMLElement {
         const shift=focus.sub(this.controls.target).multiplyScalar(arrival.blend??k);
         this.camera.position.add(shift);this.controls.target.add(shift);return;
       }
-      if(this.zone?.id==='gauge'){
+      if(this.zone?.id==='gauge'||this.zone?.id==='wick'){
         const portrait=(this.clientWidth||innerWidth)<(this.clientHeight||innerHeight);
         const shift=focus.add(new THREE.Vector3(portrait?1.1:3.4,0,portrait?-.65:-2.8)).sub(this.controls.target).multiplyScalar(k);
         this.camera.position.add(shift);this.controls.target.add(shift);return;
@@ -3258,9 +3426,11 @@ class World3D extends HTMLElement {
   }
 }
 
-Object.assign(World3D.prototype,sluiceMethods,gaugeMethods);
+Object.assign(World3D.prototype,sluiceMethods,gaugeMethods,wickMethods);
+// The keeper's house and Pump House 03 share one room lifecycle.
+Object.defineProperty(World3D.prototype,'fieldInterior',{get(){return this.sluiceInterior||this.gaugeInterior||null;}});
 Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
-Object.assign(World3D.prototype,ajolPrologueMethods);
+Object.assign(World3D.prototype,ajolPrologueMethods,folkMethods);
 Object.assign(World3D.prototype, mageMethods);
 
 if (!customElements.get('world-3d')) customElements.define('world-3d', World3D);
