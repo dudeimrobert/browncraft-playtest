@@ -2,13 +2,14 @@
 // Widened to 9 m with a real shaft on 2026-12-25, at Rob's request.
 // Built by tools/blender/brownwell/. Add ?brownwell=0 to the address to see the older fountain.
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MODEL='assets/models/brownwell.glb?v=3';
 // solid is where the raised rim stops the player. The apron outside it is walkable.
 export const WELL={water:-1.95,drained:-2.75,surge:2.1,radius:2.69,lid:.32,cut:2.99,solid:3.36,apron:4.4,step:.10,reach:5.4,standOff:4.1,wake:11};
 // One cut for each Guardian realm. The fourth space, on the south side, is left plain on purpose.
 export const CUTS=Object.freeze({fords:Math.PI,steppe:0,ember:-Math.PI/2});
-export const KEEPER_STONE=Object.freeze({x:-3.2,z:2.55,turn:.16});
+export const KEEPER_STONE=Object.freeze({x:-3.2,z:2.55,turn:.16,sink:.12});
 export const brownwellEnabled=()=>!['0','off','false'].includes(new URLSearchParams(globalThis.location?.search||'').get('brownwell'));
 const still=()=>!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
@@ -85,8 +86,26 @@ export function buildBrownwell(kit){
   }});
  return group;
 }
+// Low mats of moss and a few blades, gathered where the stone meets the dirt. One mesh, vertex colours.
+function keeperMoss(){
+ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+ const parts=[],shade=[0x56652a,0x6b7a34,0x43522a,0x7f8a3e].map(c=>new T.Color(c));
+ const add=(g,c,lift)=>{const n=g.attributes.position.count,k=new Float32Array(n*3),q=new T.Color();for(let i=0;i<n;i++){q.copy(c).multiplyScalar(.72+lift*g.attributes.position.getY(i)+rnd()*.16);q.toArray(k,i*3);}g.setAttribute('color',new T.BufferAttribute(k,3));g.deleteAttribute('uv');parts.push(g);};
+ const mat=(x,z,w,h,d)=>{const g=new T.IcosahedronGeometry(1,2),p=g.attributes.position,v=new T.Vector3();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=1+.16*Math.sin(v.x*5+x*9)*Math.cos(v.z*6+z*7)+.09*Math.sin(v.y*9+v.x*8);p.setXYZ(i,v.x*w*n,v.y*h*n,v.z*d*n);}
+  g.computeVertexNormals();g.rotateY(rnd()*.6-.3);g.translate(x,.0,z);add(g,shade[Math.floor(rnd()*4)],2.2);};
+ // Front edge stays low so the whole mark can be read. The sides and corners climb a little.
+ for(const [x,z,w,h,d] of [[-.40,.27,.19,.085,.10],[-.17,.30,.17,.045,.085],[.06,.29,.15,.04,.075],[.27,.30,.17,.05,.09],[.45,.25,.17,.11,.11],[-.52,.10,.11,.15,.17],[-.51,-.12,.10,.12,.15],[.52,.04,.10,.17,.17],[.50,-.17,.10,.11,.14],[-.62,.30,.13,.04,.10],[.66,.22,.12,.035,.10],[-.05,.43,.12,.025,.07]])mat(x,z,w,h,d);
+ for(const [x,z] of [[-.55,.27],[-.50,.33],[.55,.29],[.60,.20],[.50,.35],[-.60,.16]])for(let i=0;i<4;i++){
+  const h=.13+rnd()*.13,g=new T.ConeGeometry(.010,h,3,1).toNonIndexed();g.translate(0,h/2,0);g.rotateZ(rnd()*.8-.4);g.rotateX(rnd()*.7-.2);g.translate(x+rnd()*.07-.035,0,z+rnd()*.07-.035);add(g,shade[1],1.6);}
+ const geo=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());
+ const o=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));o.name='Footing stone moss';o.receiveShadow=true;return o;
+}
+// The stone sits deep, with the foot of the mark just clear of the moss.
 export function buildKeeperStone(kit,gate,groundAt){
- const o=part(kit.keeper,'Footing stone');o.position.set(gate.x+KEEPER_STONE.x,0,gate.z+KEEPER_STONE.z);o.position.y=groundAt(o.position)+.05;o.rotation.set(-.045,KEEPER_STONE.turn,.035);return o;
+ const root=new T.Group(),o=part(kit.keeper,'Footing stone');root.name='Keeper footing stone';
+ root.position.set(gate.x+KEEPER_STONE.x,0,gate.z+KEEPER_STONE.z);root.position.y=groundAt(root.position)+.055;root.rotation.y=KEEPER_STONE.turn;
+ o.position.y=-KEEPER_STONE.sink;o.rotation.set(-.07,0,.05);root.add(o,keeperMoss());return root;
 }
 // How far the apron lifts the player above the dirt.
 export function brownwellStep(well,v){

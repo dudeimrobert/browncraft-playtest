@@ -26,5 +26,6 @@ assert(WELL.water+WELL.surge<WELL.lid,'a surge stays under the opening');assert(
 assert.equal(brownwellStep(well,{x:3.6,z:0}),WELL.step);assert.equal(brownwellStep(well,{x:5,z:0}),0);
 let lights=0;well.traverse(o=>{if(o.isLight)lights++;});assert.equal(lights,1,'no lights added');
 const stone=buildKeeperStone(kit,new T.Vector3(1,0,-23),()=>.2);assert(stone.position.x<-1&&!stone.userData.action,'the mark has no prompt');
+const moss=stone.getObjectByName('Footing stone moss'),mossTris=moss.geometry.attributes.position.count/3;assert(mossTris<5000&&tris+mossTris<12000);assert(stone.getObjectByName('Footing stone').position.y<0,'the stone is sunk');
 const world=read('assets/world3d.js');assert(/this\.brownwellKit \? buildBrownwell/.test(world)&&/cloneModelAsset\('fountain'/.test(world),'older fountain remains as the fallback');
 console.log(`PASS: Brownwell, ${tris} triangles, ${(b.length/1e6).toFixed(2)} MB, one cut per Fragment, plain fourth space, drain, footing stone, fallback.`);

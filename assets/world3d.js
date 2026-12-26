@@ -43,7 +43,7 @@ import {mountFjartsBankFog} from './fjarts-bank-fog.js';
 import { createCombatTextBitmap, containCombatText } from './combat-text.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadBrownwell, buildBrownwell, buildKeeperStone, brownwellStep } from './ajol-brownwell.js?v=2';
+import { loadBrownwell, buildBrownwell, buildKeeperStone, brownwellStep } from './ajol-brownwell.js?v=3';
 import { buildAjolStall, STALL_OFFSET } from './ajol-stall.js';
 import { zoneArt, releaseZoneArt } from './zone-release.js';
 import { realmMethods } from './realm-build.js?v=2.11.0';
