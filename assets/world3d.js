@@ -12,6 +12,7 @@ import {wickMethods} from './last-wick-world.js';
 const isFieldSite=id=>id==='gauge'||id==='sluice'||id==='wick';
 import { sluiceArrivalShot,advanceSluiceArrival } from './drowned-sluice-camera.js';
 import {GuardianActor, releaseGuardian} from './guardian-actor.js';
+import {folkMethods} from './folk-actors.js?v=1';
 import { guardianPhase, guardianStrikePattern, guardianPatternPoints, insideGuardianZones } from './guardian-encounters.js';
 import {normalizeAtlas,pendingScrap,collectScrap,atlasScrapTile} from './pootal-atlas.js';
 import {playRestTransition} from './rest-transition.js';
@@ -178,7 +179,7 @@ class World3D extends HTMLElement {
   }
 
   disconnectedCallback() {
-    this.releaseGuardianActors();
+    this.releaseGuardianActors();this.releaseFolk();
     this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
     this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
     this.fjartsMatureWillows?.dispose();this.fjartsMatureWillows=null;
@@ -703,6 +704,11 @@ class World3D extends HTMLElement {
     }
     if(this.zone?.id!=='hearth')return true;
     const p=obj.position;
+    for(const a of this.folk||[]){
+      const f=a.solid();if(!f)continue;
+      const r=f.r+.26,after=(x-f.x)**2+(z-f.z)**2;
+      if(after<r*r&&after<(p.x-f.x)**2+(p.z-f.z)**2)return false;
+    }
     for(const g of [this.hearthCrystal,this.ajolCamp,this.ajolForge,this.ajolStall,this.ajolTraining]){
       if(!g?.userData?.hubSolids?.length)continue;
       const a=g.rotation.y,c=Math.cos(a),k=Math.sin(a);
@@ -1043,6 +1049,8 @@ class World3D extends HTMLElement {
     this.bayouMarket=buildBayouMarketScene(c);
     this.zoneGroup.add(this.bayouMarket.group);
     this.bayouMarket.stairs=buildGulletStairwell(this.bayouMarket.group,this.bayouMarket.colliders);
+    const mudd=this.addFolk('mudd',this.bayouMarket.group,{x:0,z:0},0),boxes=this.bayouMarket.colliders;
+    mudd?.ready.then(ok=>{const f=ok&&mudd.solid();if(f)boxes.push({x:f.x,z:f.z+.05,w:f.r*2,d:f.r*2});});
     const points=STILLWATER_PIER;
     const coords=points.map(([x,y])=>this.worldPos(x,y));
     this.zoneGroup.add(buildBayouPierArt(coords,deckY));
@@ -1422,6 +1430,7 @@ class World3D extends HTMLElement {
     this.zoneGroup.add(forge);
     this.addInteract('anvil','the anvil','Work',forge,3.4,()=>this.workAnvil());
 
+    this.addFolk('trainer',this.zoneGroup,fountainGroup.position,p=>this.groundY(p));
     this.buildPootal(.5,.14);
   }
 
@@ -1933,7 +1942,7 @@ class World3D extends HTMLElement {
 
   async buildZone(zone, fromDir) {
     this.wickKit=zone.id==='wick'?await this.fetchWickArt():null;
-    this.releaseGuardianActors();
+    this.releaseGuardianActors();this.releaseFolk();
     const leaving=this.zoneGroup?zoneArt([this.scene]):null;
     this.fjartsBankFog?.dispose();this.fjartsBankFog=null;
     this.fjartsPaperFlora?.dispose();this.fjartsPaperFlora=null;
@@ -2868,6 +2877,7 @@ class World3D extends HTMLElement {
     this.updateRealm(dt, time);
     if (this.zone.id === 'hearth'){this.updateAjolDressing(time);updateAjolCamp(this.ajolCamp,time);tickAjolForge(this.ajolForge,this.camera,time);}
     if(this.zone.id==='stillwater')this.bayouMarket?.update?.(time);
+    this.updateFolk(dt);
     if(this.zone.id==='gauge'&&!document.hidden)this.updateGauge(dt);
     if(this.zone.id==='wick'&&!document.hidden)this.updateWick(dt);
     if(this.zone.id==='sluice'&&!document.hidden)this.updateSluice(Math.max(0,Math.min(elapsed,.32)));
@@ -3420,7 +3430,7 @@ Object.assign(World3D.prototype,sluiceMethods,gaugeMethods,wickMethods);
 // The keeper's house and Pump House 03 share one room lifecycle.
 Object.defineProperty(World3D.prototype,'fieldInterior',{get(){return this.sluiceInterior||this.gaugeInterior||null;}});
 Object.assign(World3D.prototype, realmMethods, knightMethods, missingMinuteMethods);
-Object.assign(World3D.prototype,ajolPrologueMethods);
+Object.assign(World3D.prototype,ajolPrologueMethods,folkMethods);
 Object.assign(World3D.prototype, mageMethods);
 
 if (!customElements.get('world-3d')) customElements.define('world-3d', World3D);
